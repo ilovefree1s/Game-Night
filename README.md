@@ -1,6 +1,6 @@
 # Game Night
 
-A hub of party, board and card games you play together on your phones. No accounts, no downloads: one person creates a room, everyone else joins with a 4-letter code.
+A hub of party, board and card games you play together on your phones. No accounts, no downloads, no room codes: one person creates a lobby, and everyone else who opens the page can join it.
 
 | Game | Players | What it is |
 | --- | --- | --- |
@@ -25,7 +25,9 @@ Repo **Settings → Pages → Build and deployment → Source: Deploy from a bra
 
 ### 3. Play
 
-Open the link, tap **Over or Under → Create game**, and share the room code or invite link.
+Open the link, tap **Over or Under**, type a name and tap **Create lobby**. Everyone else opens the same link, types a name and taps **Join lobby**.
+
+There is one shared lobby at a time: the newest one that still has someone connected. Anyone with the link can join it.
 
 The Supabase project URL and publishable key live in [`shared/config.js`](shared/config.js). The publishable key is designed to be public.
 

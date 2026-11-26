@@ -265,6 +265,21 @@ begin
   perform ou.bump(a.rid);
 end $$;
 
+-- No room codes on screen: the page asks "is there a lobby open right now?" and joins it.
+-- The open lobby is the newest room that still has someone connected.
+create or replace function public.ou_current_lobby() returns jsonb
+language sql stable security definer set search_path = ou, public, pg_temp as $$
+  select jsonb_build_object(
+    'code', r.code, 'phase', r.phase,
+    'host', (select nickname from ou.players where id = r.host_id),
+    'players', (select coalesce(jsonb_agg(nickname order by joined_at), '[]'::jsonb)
+                  from ou.players where room_id = r.id and not has_left))
+  from ou.rooms r
+  where exists (select 1 from ou.players p
+                 where p.room_id = r.id and not p.has_left and p.last_seen > now() - interval '45 seconds')
+  order by r.created_at desc limit 1
+$$;
+
 -- ---------------------------------------------------------------- permissions
 do $$
 declare f text;

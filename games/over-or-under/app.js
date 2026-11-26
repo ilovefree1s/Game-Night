@@ -228,7 +228,7 @@
     const r = S.room; const m = me();
     return `<header class="topbar">
       <button class="chip" data-act="leave" aria-label="Leave game">✕</button>
-      <div class="round-pill">${r.phase === 'lobby' ? `Room <b>${r.code}</b>` : r.phase === 'final' ? `Game over · Room <b>${r.code}</b>` : `Round <b>${r.round_no}</b> of ${r.rounds}${r.double_round ? ' <span class="x2">2× points</span>' : ''}`}</div>
+      <div class="round-pill">${r.phase === 'lobby' ? '<b>Lobby</b>' : r.phase === 'final' ? '<b>Game over</b>' : `Round <b>${r.round_no}</b> of ${r.rounds}${r.double_round ? ' <span class="x2">2× points</span>' : ''}`}</div>
       <div class="top-right">
         ${r.phase !== 'lobby' && m ? `<span class="chip score">${m.score.toLocaleString()}</span>` : ''}
         <button class="chip" data-act="mute" aria-label="Toggle sound">${muted ? '🔇' : '🔊'}</button>
@@ -242,6 +242,8 @@
     </section>`;
 
   // ------------------------------------------------------------------ screens (not in a room)
+  let openLobby = null;               // { code, host, players, phase } when someone has a lobby open
+
   function menuScreen() {
     return { key: 'menu', html: `
       <section class="menu">
@@ -250,45 +252,62 @@
           <span class="logo-over">OVER <i>▲</i></span><span class="logo-or">or</span><span class="logo-under">UNDER <i>▼</i></span>
         </div>
         <p class="tagline">One player guesses the number.<br>Everyone else calls it.</p>
-        <button class="btn primary big" data-go="create">Create game</button>
-        <button class="btn ghost big" data-go="join">Join game</button>
+        <form id="menu-form" autocomplete="off">
+          <input id="nick-in" maxlength="16" placeholder="Your name" aria-label="Your name" value="${esc(store.get('nick') || '')}" required>
+          <button class="btn primary big" id="main-btn" type="submit">Create lobby</button>
+        </form>
+        <p class="lobby-info" id="lobby-info">&nbsp;</p>
+        <button class="chip fresh" id="fresh-btn" data-act="fresh" hidden>Start a new lobby instead</button>
         <details class="how"><summary>How to play</summary>
           <ol><li>Each round one player sits in the <b>Hot Seat</b> and guesses a number.</li>
           <li>Everyone else votes: is the real answer <b>OVER</b> or <b>UNDER</b> that guess?</li>
           <li>Right calls score 100. A close Hot Seat guess scores up to 500.</li></ol>
         </details>
         <button class="chip sound-toggle" data-act="mute">${muted ? '🔇 Sound off' : '🔊 Sound on'}</button>
-      </section>` };
-  }
-
-  function entryScreen(kind) {
-    const nick = esc(store.get('nick') || '');
-    const pre = esc((params.get('room') || '').toUpperCase().slice(0, 4));
-    return { key: kind, html: `
-      <section class="entry">
-        <button class="chip back" data-go="menu">← Back</button>
-        <h1>${kind === 'create' ? 'Create a game' : 'Join a game'}</h1>
-        <form id="entry-form" autocomplete="off">
-          ${kind === 'join' ? `<label>Room code<input id="code-in" class="code-in" inputmode="text" autocapitalize="characters" maxlength="4" placeholder="ABCD" value="${pre}" required></label>` : ''}
-          <label>Your nickname<input id="nick-in" maxlength="16" placeholder="e.g. Grandma" value="${nick}" required></label>
-          <button class="btn primary big" type="submit">${kind === 'create' ? 'Create room' : 'Join room'}</button>
-        </form>
       </section>`,
       mount() {
-        const first = kind === 'join' && !pre ? $('#code-in') : $('#nick-in');
-        if (first && !first.value) first.focus();
-        $('#entry-form').addEventListener('submit', async (ev) => {
-          ev.preventDefault();
-          const btn = $('button[type=submit]', ev.target); btn.disabled = true;
-          const nickname = $('#nick-in').value.trim(); store.set('nick', nickname);
-          try {
-            const state = kind === 'create'
-              ? await rpc('ou_create_room', { p_nickname: nickname, p_token: token })
-              : await rpc('ou_join_room', { p_code: $('#code-in').value.trim(), p_nickname: nickname, p_token: token });
-            sfx.good(); S = null; accept(state);
-          } catch (e) { toast(e.message); btn.disabled = false; }
-        });
+        paintMenu(); checkLobby();
+        $('#nick-in').addEventListener('input', (ev) => store.set('nick', ev.target.value));
+        $('#menu-form').addEventListener('submit', (ev) => { ev.preventDefault(); enter(false); });
       } };
+  }
+
+  // Updates the menu in place so typing a name is never interrupted.
+  function paintMenu() {
+    const btn = $('#main-btn'); if (!btn) return;
+    const info = $('#lobby-info'); const fresh = $('#fresh-btn');
+    if (openLobby) {
+      const n = openLobby.players.length;
+      btn.textContent = openLobby.phase === 'lobby' ? 'Join lobby' : 'Join game in progress';
+      info.textContent = `${openLobby.host || 'Someone'}'s lobby is open · ${n} player${n === 1 ? '' : 's'}: ${openLobby.players.join(', ')}`;
+      fresh.hidden = false;
+    } else {
+      btn.textContent = 'Create lobby';
+      info.textContent = 'No lobby open yet. Create one and everyone else can join.';
+      fresh.hidden = true;
+    }
+  }
+
+  async function checkLobby() {
+    if (S) return openLobby;
+    try { openLobby = await rpc('ou_current_lobby', {}); paintMenu(); } catch { /* keep the last answer */ }
+    return openLobby;
+  }
+  setInterval(() => { if (!S && !document.hidden) checkLobby(); }, 3000);
+
+  // Join the open lobby, or create one if there is none (or the player asked for a fresh one).
+  async function enter(forceNew) {
+    const input = $('#nick-in'); const nickname = input.value.trim();
+    if (!nickname) { toast('Type your name first.'); input.focus(); return; }
+    store.set('nick', nickname);
+    const btn = $('#main-btn'); btn.disabled = true;
+    try {
+      const lobby = forceNew ? null : await checkLobby();
+      const state = lobby
+        ? await rpc('ou_join_room', { p_code: lobby.code, p_nickname: nickname, p_token: token })
+        : await rpc('ou_create_room', { p_nickname: nickname, p_token: token });
+      sfx.good(); S = null; accept(state);
+    } catch (e) { toast(e.message); if (btn.isConnected) btn.disabled = false; }
   }
 
   // ------------------------------------------------------------------ lobby + host settings
@@ -303,14 +322,15 @@
     const r = S.room; const host = isHost();
     if (local.screen === 'settings' && host) return settingsScreen();
     const online = S.players.filter((p) => p.connected).length;
-    const link = `${location.origin}${location.pathname}?room=${r.code}`;
+    const link = `${location.origin}${location.pathname}`;
     return {
       key: 'lobby|' + JSON.stringify([S.players.map((p) => [p.id, p.nickname, p.connected]), r.settings, r.host_id]),
       html: `${topbar()}
       <section class="lobby">
-        <p class="eyebrow">Join with this code</p>
-        <div class="room-code" aria-label="Room code ${r.code.split('').join(' ')}">${r.code.split('').map((c) => `<span>${c}</span>`).join('')}</div>
-        <button class="chip share" data-act="share" data-link="${esc(link)}">Share invite link</button>
+        <p class="eyebrow">Lobby open</p>
+        <h1 class="lobby-h">${host ? 'Get everyone in!' : "You're in!"}</h1>
+        <p class="lobby-how">Everyone else opens this page, types a name and taps <b>Join lobby</b>.</p>
+        <button class="chip share" data-act="share" data-link="${esc(link)}">Share the link</button>
         <h3 class="section-h">Players <span>${S.players.length}/20</span></h3>
         <ul class="player-grid">${S.players.map((p) => `
           <li class="${p.connected ? '' : 'away'} ${p.id === S.me ? 'me' : ''}">${avatar(p)}<span class="name">${esc(p.nickname)}</span>${p.id === r.host_id ? '<span class="tag">Host</span>' : ''}${p.id === S.me ? '<span class="tag dim">You</span>' : ''}${p.connected ? '' : '<span class="tag dim">Away</span>'}</li>`).join('')}
@@ -534,7 +554,7 @@
   let lastKey = '';
   function render() {
     let v;
-    if (!S) v = local.screen === 'create' || local.screen === 'join' ? entryScreen(local.screen) : menuScreen();
+    if (!S) v = menuScreen();
     else v = ({ lobby: lobbyScreen, guess: guessScreen, vote: voteScreen, reveal: revealScreen, leaderboard: leaderboardScreen, final: finalScreen }[S.room.phase] || lobbyScreen)();
     const key = v.key + '|' + muted + '|' + (S ? (me() || {}).score : '');
     if (key === lastKey) return;       // nothing visible changed: leave the DOM (and any typing) alone
@@ -566,13 +586,14 @@
     }
     switch (d.act) {
       case 'mute': muted = !muted; store.set('muted', muted ? '1' : '0'); if (!muted) sfx.tap(); render(); break;
+      case 'fresh': sfx.tap(); enter(true); break;
       case 'start': sfx.tap(); local.screen = 'lobby'; act('ou_start_game', {}, b); break;
       case 'next': sfx.tap(); act('ou_next', {}, b); break;
       case 'again': sfx.tap(); local.screen = 'lobby'; act('ou_play_again', {}, b); break;
       case 'share': {
         const url = d.link;
         try {
-          if (navigator.share) await navigator.share({ title: 'Over or Under', text: `Join my game! Room code ${S.room.code}`, url });
+          if (navigator.share) await navigator.share({ title: 'Over or Under', text: 'Join my Over or Under lobby!', url });
           else { await navigator.clipboard.writeText(url); toast('Invite link copied'); }
         } catch { /* share sheet dismissed */ }
         break;
@@ -586,13 +607,12 @@
   });
 
   // ------------------------------------------------------------------ boot
-  if (params.get('room') && !code) local.screen = 'join';
   render();
   if (code) {
-    refresh().then(() => {
-      // Followed an invite link for a different room than the one we were in.
-      const want = (params.get('room') || '').toUpperCase();
-      if (!S && want) { local.screen = 'join'; render(); }
+    // Resume our seat, unless a different lobby has opened since: then show the menu so we can join that one.
+    checkLobby().then((lobby) => {
+      if (lobby && lobby.code !== code) { code = null; store.set('code', null); return; }
+      refresh();
     });
   }
 })();

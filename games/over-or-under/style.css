@@ -280,3 +280,13 @@ body.offline::after { content: 'Reconnecting…'; position: fixed; top: calc(8px
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- one shared lobby (no room codes) ---------- */
+.menu form { gap: 12px; }
+.menu #nick-in { text-align: center; }
+.lobby-info { color: var(--ink-dim); font-size: 15px; min-height: 22px; margin-top: -4px; }
+.fresh { align-self: center; font-size: 13px; background: transparent; color: var(--ink-dim); text-decoration: underline; }
+.fresh[hidden] { display: none; }
+.lobby-h { font: 400 38px/1.05 var(--display); }
+.lobby-how { color: var(--ink-dim); }
+.lobby-how b { color: var(--ink); }
