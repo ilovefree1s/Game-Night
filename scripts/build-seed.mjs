@@ -33,3 +33,19 @@ const dir = join(root, 'supabase/over-or-under');
 writeFileSync(join(dir, 'seed.sql'), seed);
 writeFileSync(join(dir, 'install.sql'), readFileSync(join(dir, 'schema.sql'), 'utf8') + '\n' + seed);
 console.log(`${rows.length} questions written to seed.sql and install.sql`);
+
+// Also write the install script as four smaller files, for pasting from a phone. Run them in order.
+import { mkdirSync } from 'node:fs';
+const schema = readFileSync(join(dir, 'schema.sql'), 'utf8');
+const cut = schema.indexOf('-- ---------------------------------------------------------------- state');
+if (cut < 0) throw new Error('schema.sql split marker not found');
+const insertHead = 'insert into ou.questions (id, category, question, answer, unit, source, fun_fact, kid_friendly) values\n';
+const half = Math.ceil(rows.length / 2);
+const parts = [
+  schema.slice(0, cut),
+  schema.slice(cut),
+  insertHead + rows.slice(0, half).join(',\n') + '\non conflict (id) do nothing;\n',
+  insertHead + rows.slice(half).join(',\n') + '\non conflict (id) do nothing;\n',
+];
+mkdirSync(join(dir, 'parts'), { recursive: true });
+parts.forEach((p, i) => writeFileSync(join(dir, 'parts', `part-${i + 1}-of-4.sql`), `-- Over or Under install, part ${i + 1} of 4. Run the parts in order.\n` + p));
