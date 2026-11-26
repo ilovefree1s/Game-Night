@@ -5,6 +5,7 @@ A hub of party, board and card games you play together on your phones. No accoun
 | Game | Players | What it is |
 | --- | --- | --- |
 | [Over or Under](games/over-or-under/) | 3–20 | One player guesses a number, everyone else calls whether the real answer is over or under it. |
+| [In Sync](games/in-sync/) | 2–8 | Silent co-op: play every card in rising order with no turns and no talking. |
 
 The site is plain HTML/CSS/JS (no build step) hosted on GitHub Pages. Game rules, scoring and timers run inside a Supabase Postgres database, so phones can't cheat or drift out of sync.
 
@@ -16,6 +17,8 @@ The site is plain HTML/CSS/JS (no build step) hosted on GitHub Pages. Game rules
 2. Paste the whole of [`supabase/over-or-under/install.sql`](supabase/over-or-under/install.sql) and press **Run**.
 
 That creates the game's private tables and functions and loads the 300 questions. It is safe to run again later (it resets any games in progress).
+
+For In Sync, do the same with [`supabase/in-sync/install.sql`](supabase/in-sync/install.sql). Each game keeps to its own schema (`ou`, `insync`).
 
 ### 2. Turn on GitHub Pages
 

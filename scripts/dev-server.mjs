@@ -1,16 +1,19 @@
 // Local playground: serves the site and runs the game database in-process (no Supabase needed).
 //   npm install && npm run dev
-//   then open http://localhost:8787/games/over-or-under/?dev      (add &p=2, &p=3 ... for extra players)
+//   then open http://localhost:8787/games/<game>/?dev      (add &p=2, &p=3 ... for extra players)
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { dirname, extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const db = new PGlite();
-await db.exec(readFileSync(join(root, 'supabase/over-or-under/install.sql'), 'utf8'));
+for (const game of readdirSync(join(root, 'supabase'))) {
+  const file = join(root, 'supabase', game, 'install.sql');
+  if (existsSync(file)) await db.exec(readFileSync(file, 'utf8'));
+}
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
 
@@ -22,7 +25,7 @@ createServer(async (req, res) => {
     for await (const chunk of req) body += chunk;
     res.setHeader('content-type', 'application/json');
     try {
-      if (!/^ou_[a-z_]+$/.test(fn)) throw new Error('Unknown function');
+      if (!/^[a-z]+_[a-z_]+$/.test(fn)) throw new Error('Unknown function');
       const args = JSON.parse(body || '{}');
       const keys = Object.keys(args).filter((k) => /^p_[a-z_]+$/.test(k));
       const sql = `select public.${fn}(${keys.map((k, i) => `${k} => $${i + 1}`).join(', ')}) as r`;
