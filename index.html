@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14122b">
+  <title>Game Night</title>
+  <meta name="description" content="Party, board and card games to play together on your phones.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100dvh; color: #fff; font: 800 17px/1.4 'Nunito', system-ui, sans-serif;
+      background: radial-gradient(70% 45% at 50% 0%, #3a2f8f, transparent 70%), #14122b;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+    main { max-width: 720px; margin: 0 auto; padding: 36px 18px 48px; }
+    h1 { font: 400 clamp(44px, 13vw, 72px)/1 'Lilita One', system-ui, sans-serif; margin: 0 0 6px; text-wrap: balance; }
+    h1 span { color: #ffd23f; }
+    .lede { color: #c4bff0; margin: 0 0 28px; }
+    .games { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); padding: 0; margin: 0; list-style: none; }
+    .game { display: block; height: 100%; padding: 20px; border-radius: 22px; text-decoration: none; color: inherit;
+      background: #2a2470; box-shadow: 0 6px 0 rgba(0, 0, 0, 0.3); transition: transform 0.1s; }
+    a.game:hover, a.game:focus-visible { transform: translateY(-3px); outline: 3px solid #ffd23f; outline-offset: 2px; }
+    .game h2 { font: 400 30px/1.05 'Lilita One', system-ui, sans-serif; margin: 10px 0 6px; }
+    .game p { margin: 0; color: #c4bff0; font-size: 15px; }
+    .art { font: 400 26px 'Lilita One', system-ui, sans-serif; display: flex; gap: 8px; }
+    .art b { padding: 4px 12px; border-radius: 10px; font-weight: 400; }
+    .meta { display: inline-block; margin-top: 12px; font-size: 13px; padding: 3px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); }
+    .soon { background: transparent; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.16); color: #8f89c9; }
+    .soon h2 { color: #8f89c9; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Game <span>Night</span></h1>
+    <p class="lede">Pick a game, share the room code, play on your phones.</p>
+    <!-- Add a new game: copy an <li> below and point it at games/<your-game>/ -->
+    <ul class="games">
+      <li><a class="game" href="games/over-or-under/">
+        <div class="art"><b style="background:#1e88ff">OVER ▲</b><b style="background:#ff3b4e">UNDER ▼</b></div>
+        <h2>Over or Under</h2>
+        <p>One player guesses the number. Everyone else calls it: is the real answer over or under?</p>
+        <span class="meta">3–20 players · trivia</span>
+      </a></li>
+      <li><div class="game soon">
+        <div class="art">＋</div>
+        <h2>More games soon</h2>
+        <p>Board and card games will show up here as they're built.</p>
+      </div></li>
+    </ul>
+  </main>
+</body>
+</html>

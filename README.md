@@ -1,0 +1,62 @@
+# Game Night
+
+A hub of party, board and card games you play together on your phones. No accounts, no downloads: one person creates a room, everyone else joins with a 4-letter code.
+
+| Game | Players | What it is |
+| --- | --- | --- |
+| [Over or Under](games/over-or-under/) | 3–20 | One player guesses a number, everyone else calls whether the real answer is over or under it. |
+
+The site is plain HTML/CSS/JS (no build step) hosted on GitHub Pages. Game rules, scoring and timers run inside a Supabase Postgres database, so phones can't cheat or drift out of sync.
+
+## One-time setup
+
+### 1. Load the database (about a minute)
+
+1. Open your Supabase project → **SQL Editor** → **New query**.
+2. Paste the whole of [`supabase/over-or-under/install.sql`](supabase/over-or-under/install.sql) and press **Run**.
+
+That creates the game's private tables and functions and loads the 300 questions. It is safe to run again later (it resets any games in progress).
+
+### 2. Turn on GitHub Pages
+
+Repo **Settings → Pages → Build and deployment → Source: Deploy from a branch**, branch `main`, folder `/ (root)`, **Save**. After a minute the hub is live at:
+
+**https://ilovefree1s.github.io/Over-under/**
+
+### 3. Play
+
+Open the link, tap **Over or Under → Create game**, and share the room code or invite link.
+
+The Supabase project URL and publishable key live in [`shared/config.js`](shared/config.js). The publishable key is designed to be public.
+
+## How Over or Under works under the hood
+
+- **Authoritative server.** Phones can only call the `ou_*` functions in the database. Those functions check whose turn it is, enforce the timers on the server clock, reject late and duplicate submissions, and compute every score.
+- **Answers stay secret.** Questions and answers live in a private schema (`ou`) that the API can't read. A phone only receives the correct answer once the round has moved to the reveal.
+- **Real-time sync.** Supabase Realtime nudges every phone the moment the room changes; a light poll every 2.5 s is the heartbeat and the fallback.
+- **Dropped connections.** A phone that reloads or reconnects gets its seat and score back automatically. If the host disappears for 20 seconds, the longest-present player becomes host. Timers keep running no matter whose phone is asleep.
+
+## Editing the questions
+
+Questions are in [`supabase/over-or-under/questions.json`](supabase/over-or-under/questions.json), one per line:
+
+```json
+{"id": 301, "category": "Food", "question": "How many ...?", "answer": 42, "unit": "things", "source": "Where it came from", "fun_fact": "Optional.", "kid_friendly": true}
+```
+
+After editing, run `node scripts/build-seed.mjs` and paste the regenerated `supabase/over-or-under/seed.sql` into the SQL editor. Answers must be numbers of zero or more, and are best when they can't change over time (or the question names a date).
+
+## Adding another game
+
+1. Put its page in `games/<name>/` and load `../../shared/config.js` for the Supabase connection.
+2. Put its SQL in `supabase/<name>/`, using its own schema and function prefix (Over or Under uses schema `ou` and `ou_*`) so games never collide.
+3. Add a tile to the list in `index.html`.
+
+## Running locally
+
+```
+npm install
+npm run dev
+```
+
+Then open `http://localhost:8787/games/over-or-under/?dev`. This runs the same SQL in an in-memory Postgres, so no Supabase is needed. Add `&p=2`, `&p=3` to the URL in more tabs to act as extra players.
