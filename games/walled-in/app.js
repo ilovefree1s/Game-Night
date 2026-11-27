@@ -295,8 +295,9 @@
     const list = S.room.phase === 'lobby' ? S.players : [...pawns()].sort((a, b) => a.turn_order - b.turn_order);
     return `<ul class="players">${list.map((p) => `
       <li class="${S.room.turn_id === p.id ? 'turn' : ''} ${p.connected ? '' : 'away'}" style="--c:${COLORS[p.slot % 4]}">
-        ${swatch(p)}<span class="who">${esc(p.nickname)}${p.id === S.me ? ' (you)' : ''}</span>
-        ${S.room.phase === 'lobby' ? (p.id === S.room.host_id ? '<span class="tag">Host</span>' : '')
+        ${swatch(p)}<span class="who">${p.is_bot ? '🤖 ' : ''}${esc(p.nickname)}${p.id === S.me ? ' (you)' : ''}</span>
+        ${S.room.phase === 'lobby' ? (p.id === S.room.host_id ? '<span class="tag">Host</span>'
+            : p.is_bot ? `<span class="tag lvl">${p.bot_level}</span>${isHost() ? `<button class="x" data-unbot="${p.id}" aria-label="Remove ${esc(p.nickname)}">✕</button>` : ''}` : '')
           : `<span class="wl" aria-label="${p.walls_left} walls left"><i></i>${p.walls_left}</span>`}
       </li>`).join('')}</ul>`;
   }
@@ -311,7 +312,7 @@
     const note = ev && ev.type === 'skip' ? `<small>${esc(player(ev.player_id).nickname)}'s turn was skipped.</small>`
       : ev && ev.type === 'left' ? `<small>${esc(player(ev.player_id).nickname)} left the game.</small>` : '';
     return `<div class="status ${myTurn() ? 'mine' : ''}" style="--c:${COLORS[t.slot % 4]}">
-      ${myTurn() ? 'Your turn' : `${esc(t.nickname)}'s turn`}${r.turn_ends_at ? ' · <b id="turn-clock"></b>' : ''}${note}</div>`;
+      ${myTurn() ? 'Your turn' : t.is_bot ? `🤖 ${esc(t.nickname)} is thinking…` : `${esc(t.nickname)}'s turn`}${r.turn_ends_at ? ' · <b id="turn-clock"></b>' : ''}${note}</div>`;
   }
 
   function controlsHtml() {
@@ -370,9 +371,11 @@
       patch('r-lobby', `
         <p class="eyebrow">Lobby open</p>
         <h1>${host ? 'Get everyone in' : "You're in"}</h1>
-        <p class="dim">Everyone else opens this page, types a name and taps <b>Join lobby</b>. 2 to 4 players.</p>
+        <p class="dim">Everyone else opens this page, types a name and taps <b>Join lobby</b>. 2 to 4 players, and the host can add bots.</p>
         <button class="link" data-act="share">Share the link</button>
         ${playersHtml()}
+        ${host && S.players.length < 4 ? `<h3>Add a computer player</h3>
+          <div class="seg three">${['easy', 'medium', 'hard'].map((l) => `<button data-bot="${l}">+ ${l[0].toUpperCase() + l.slice(1)} bot</button>`).join('')}</div>` : ''}
         ${host ? `<h3>Time limit per turn</h3>
           <div class="seg">${[0, 30, 60, 120].map((v) => `<button data-timer="${v}" class="${r.turn_timer === v ? 'on' : ''}">${v ? v + 's' : 'None'}</button>`).join('')}</div>
           <button class="btn primary" data-act="start" ${n < 2 ? 'disabled' : ''}>${n < 2 ? 'Need 1 more player' : `Start ${Math.min(n, 4)}-player game`}</button>`
@@ -385,6 +388,29 @@
     patch('r-players', playersHtml());
     patch('r-board', boardSvg());
     patch('r-controls', controlsHtml());
+    driveBots();
+  }
+
+  // ------------------------------------------------------------------ bots
+  // When it is a bot's turn, one phone works out its move and sends it in. The host's phone does it
+  // after a short "thinking" pause; if the host is away, anyone else's phone steps in a few seconds later.
+  let botTimer = 0; let botKey = '';
+  function driveBots() {
+    const r = S && S.room; const bot = r && r.phase === 'play' ? player(r.turn_id) : null;
+    const key = bot && bot.is_bot ? `${r.id}:${r.turn_id}:${S.event_seq}` : '';
+    if (key === botKey) return;
+    botKey = key; clearTimeout(botTimer);
+    if (!key) return;
+    botTimer = setTimeout(async () => {
+      if (!S || S.room.phase !== 'play' || S.room.turn_id !== bot.id) return;
+      const game = { h: S.hwalls, v: S.vwalls,
+        pawns: pawns().map((p) => ({ id: p.id, r: p.r, c: p.c, goal: p.goal, walls: p.walls_left, order: p.turn_order })) };
+      const a = window.WalledBot.choose(game, bot.id, bot.bot_level || 'medium');
+      if (!a) return;                                   // boxed in with no walls: the server skips the turn
+      try {
+        accept(await rpc('walls_bot_act', { p_code: code, p_token: token, p_bot: bot.id, p_kind: a.kind, p_r: a.r, p_c: a.c, p_o: a.o || null }));
+      } catch { botKey = ''; refresh(); }               // someone else's phone got there first, or the board changed
+    }, isHost() ? 700 + Math.random() * 600 : 7000 + Math.random() * 2000);
   }
 
   setInterval(() => {
@@ -417,6 +443,8 @@
     const b = t.closest('button'); if (!b || b.disabled) return;
     const d = b.dataset;
     if (d.mode) { sfx.tap(); mode = d.mode; preview = null; render(); return; }
+    if (d.bot) { sfx.tap(); act('walls_add_bot', { p_level: d.bot }, b); return; }
+    if (d.unbot) { sfx.tap(); act('walls_remove_bot', { p_bot: d.unbot }, b); return; }
     if (d.timer !== undefined) { sfx.tap(); act('walls_set_timer', { p_seconds: Number(d.timer) }); return; }
     switch (d.act) {
       case 'rotate': sfx.tap(); if (preview) preview = { k: preview.k, o: preview.o === 'h' ? 'v' : 'h' }; render(); break;

@@ -130,3 +130,9 @@ body.offline::after { content: 'Reconnecting…'; position: fixed; top: calc(8px
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* bots */
+.seg.three { grid-template-columns: repeat(3, 1fr); }
+.tag.lvl { background: rgba(255, 255, 255, 0.12); color: var(--dim); text-transform: capitalize; }
+.players .x { flex: none; width: 28px; height: 28px; border-radius: 50%; background: rgba(255, 255, 255, 0.08); color: var(--dim); font-size: 13px; }
+.screen-lobby .players { grid-template-columns: 1fr; }
