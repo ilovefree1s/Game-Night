@@ -8,7 +8,7 @@
   <meta name="description" content="Party, board and card games to play together on your phones.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Tilt+Neon&family=Yellowtail&family=Outfit:wght@500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Monoton&family=Tilt+Neon&family=Yellowtail&family=Outfit:wght@500;700&display=swap" rel="stylesheet">
   <style>
     * { box-sizing: border-box; margin: 0; }
     body {
@@ -25,22 +25,25 @@
     }
     main { max-width: 760px; margin: 0 auto; }
 
-    /* the sign */
-    .sign { text-align: center; margin-bottom: 30px; }
-    .sign h1 { font-weight: 400; line-height: 0.9; }
+    /* the sign: a script "Game" tucked over retro tube lettering, with the version tagged on the end */
+    .sign { text-align: center; margin: 6px 0 34px; }
+    .sign h1 { font-weight: 400; display: inline-block; }
     .sign .game {
-      display: block; font: 400 clamp(92px, 30vw, 150px)/0.9 'Yellowtail', cursive; color: #ffe6f4; transform: rotate(-5deg);
-      text-shadow: 0 0 6px #fff, 0 0 14px #ff4fa3, 0 0 34px #ff2d92, 0 0 70px #ff2d92;
+      display: block; position: relative; z-index: 1; margin-bottom: -0.1em;
+      font: 400 clamp(96px, 31vw, 160px)/0.95 'Yellowtail', cursive; color: #fff0f8; transform: rotate(-6deg) translateX(-4%);
+      text-shadow: 0 0 4px #fff, 0 0 12px #ff5fae, 0 0 28px #ff2d92, 0 0 60px #ff2d92, 0 0 110px rgba(255, 45, 146, 0.6);
       animation: flicker 7s infinite;
     }
     .sign .night {
-      display: block; margin-top: 16px; font: 400 clamp(50px, 16vw, 84px)/1 'Tilt Neon', sans-serif; letter-spacing: 0.18em; margin-right: -0.18em; color: #e2fbff;
-      text-shadow: 0 0 5px #fff, 0 0 14px #2de2ff, 0 0 34px #18c6ff, 0 0 60px #18c6ff;
+      display: inline-block; position: relative;
+      font: 400 clamp(54px, 17.5vw, 96px)/1 'Monoton', 'Tilt Neon', sans-serif; letter-spacing: 0.04em; color: #eafcff;
+      text-shadow: 0 0 4px #fff, 0 0 12px #2de2ff, 0 0 30px #18c6ff, 0 0 64px #18c6ff;
     }
-    /* the version number, as its own yellow tube sign */
+    /* version number: a small yellow tube hanging off the end of NIGHT */
     .version {
-      display: inline-block; margin-top: 20px; padding: 4px 18px 6px; border-radius: 12px; font: 400 38px/1 'Tilt Neon', sans-serif; letter-spacing: 0.08em;
-      color: #fff7d6; border: 3px solid #ffd447; box-shadow: 0 0 14px #ffc400, inset 0 0 12px #ffc400; text-shadow: 0 0 8px #ffc400, 0 0 20px #ffc400;
+      position: absolute; left: 100%; bottom: 0.2em; margin-left: 8px; white-space: nowrap;
+      font: 400 clamp(15px, 4.6vw, 22px)/1 'Tilt Neon', sans-serif; letter-spacing: 0.06em; color: #fff7d6;
+      text-shadow: 0 0 6px #ffc400, 0 0 16px #ffc400;
     }
     @keyframes flicker { 0%, 41%, 43%, 45%, 100% { opacity: 1; } 42%, 44% { opacity: 0.55; } }
 
@@ -75,9 +78,8 @@
 <body>
   <main>
     <div class="sign">
-      <h1><span class="game">Game</span><span class="night">NIGHT</span></h1>
       <!-- Version: bump this number by 0.01 every time the site changes, so everyone can tell they have the latest. -->
-      <span class="version" aria-label="Version 1.01">v1.01</span>
+      <h1><span class="game">Game</span><span class="night">NIGHT<span class="version" aria-label="Version 1.02">v1.02</span></span></h1>
     </div>
     <!-- Add a new game: copy an <li>, point it at games/<your-game>/, and pick a glow color with --c. -->
     <ul class="grid">
