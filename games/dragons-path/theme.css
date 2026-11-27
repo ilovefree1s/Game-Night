@@ -1,0 +1,42 @@
+/* Dragon's Path: neon theme. Emerald sign. */
+:root { --neon: #19e68c; }
+.row, .pl { background: var(--glass); border: 1.5px solid var(--glass-line); }
+.tag { background: rgba(255, 255, 255, 0.1); color: var(--muted); }
+.tag.host { background: var(--neon); color: #120f18; font-weight: 800; }
+.tag.bad { background: #ff3d5a; color: #fff; }
+.logo span:first-child { color: #eafff5; }
+.logo-tile { filter: drop-shadow(0 0 6px var(--neon)) drop-shadow(0 0 18px var(--neon)); }
+.status { font-family: var(--tube); text-shadow: 0 0 10px color-mix(in srgb, var(--c, var(--neon)) 80%, transparent); }
+.status b { font-weight: 400; color: var(--c, #fff); text-shadow: 0 0 10px var(--c, var(--neon)); }
+.pl.turn { border-color: var(--c); box-shadow: 0 0 10px var(--c), inset 0 0 8px color-mix(in srgb, var(--c) 45%, transparent); }
+
+/* board */
+.board .frame { fill: rgba(8, 6, 12, 0.72); stroke: var(--neon); stroke-width: 3; filter: drop-shadow(0 0 6px var(--neon)); }
+.board .grid { stroke: rgba(255, 255, 255, 0.09); stroke-width: 1; }
+.board .notch { fill: rgba(255, 255, 255, 0.28); }
+.tile-bg { fill: rgba(60, 66, 92, 0.55); stroke: rgba(255, 255, 255, 0.22); stroke-width: 1.5; }
+.tile-path { fill: none; stroke: #e9ecff; stroke-width: 6; stroke-linecap: round; opacity: 0.8; }
+.tile-new .tile-bg { fill: rgba(90, 100, 140, 0.6); stroke: rgba(255, 255, 255, 0.6); }
+.trail { fill: none; stroke: var(--c); stroke-width: 8; stroke-linecap: round; filter: drop-shadow(0 0 4px var(--c)); }
+.ghost .tile-bg { fill: rgba(25, 230, 140, 0.14); stroke: var(--neon); stroke-width: 2.5; stroke-dasharray: 7 6; }
+.ghost .tile-path { opacity: 0.5; }
+.route { fill: none; stroke: var(--c); stroke-width: 9; stroke-linecap: round; filter: drop-shadow(0 0 5px var(--c)); }
+.route.dead { stroke-dasharray: 4 12; }
+.aim { fill: color-mix(in srgb, var(--c) 16%, transparent); stroke: var(--c); stroke-width: 3; animation: aim 1.2s ease-in-out infinite; }
+@keyframes aim { 50% { opacity: 0.35; } }
+.dragon circle { fill: var(--c); stroke: #fff; stroke-width: 3; filter: drop-shadow(0 0 5px var(--c)); }
+.dragon.me circle.ring { fill: none; stroke: #fff; stroke-width: 2; opacity: 0.9; filter: none; }
+.dragon text { font: 800 19px 'Outfit', sans-serif; fill: #120f18; text-anchor: middle; dominant-baseline: central; }
+.dragon.out { opacity: 0.45; }
+.dragon.out circle { filter: none; }
+.end-x { stroke: #ff3d5a; stroke-width: 5; stroke-linecap: round; filter: drop-shadow(0 0 4px #ff3d5a); }
+
+/* hand */
+.hand button { background: var(--glass); border: 2px solid rgba(255, 255, 255, 0.25); }
+.hand button.on { border-color: var(--neon); box-shadow: var(--glow); }
+.hand button:active { transform: scale(0.96); }
+.hand.waiting button { opacity: 0.7; }
+.hand .empty { border: 2px dashed rgba(255, 255, 255, 0.15); }
+.warn { color: #ff8095; text-shadow: 0 0 8px rgba(255, 61, 90, 0.7); }
+.banner { background: var(--glass); border: 3px solid var(--c, var(--neon)); box-shadow: 0 0 20px var(--c, var(--neon)), inset 0 0 16px color-mix(in srgb, var(--c, var(--neon)) 40%, transparent); }
+.banner .eyebrow { color: var(--c, var(--neon)); text-shadow: 0 0 10px var(--c, var(--neon)); }
