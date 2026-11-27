@@ -1,0 +1,98 @@
+/* Wrong Question: layout. Colors and glow come from ../../shared/neon.css and theme.css. */
+:root { --bg: #120f18; --ink: #fff; --dim: #b9b3c7; --font: 'Outfit', system-ui, -apple-system, 'Segoe UI', sans-serif; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; min-height: 100dvh; color: var(--ink); font: 400 17px/1.45 var(--font); background: var(--bg);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+button:disabled { cursor: not-allowed; }
+h1, h2, h3, p, ul, ol { margin: 0; padding: 0; }
+ul { list-style: none; }
+b { font-weight: 800; }
+em { font-style: normal; color: var(--dim); font-weight: 400; }
+
+#app { max-width: 520px; margin: 0 auto; padding: 12px 16px 40px; min-height: 100dvh; display: flex; flex-direction: column; }
+section, #r-menu, #r-main { display: flex; flex-direction: column; gap: 13px; flex: 1; }
+.dim { font-size: 15px; }
+.center { text-align: center; }
+.eyebrow { font-size: 13px; letter-spacing: 0.18em; text-transform: uppercase; }
+h1 { font-size: 32px; line-height: 1.1; }
+h3 { display: flex; justify-content: space-between; font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; margin-top: 6px; }
+
+.btn { display: block; width: 100%; padding: 16px; border-radius: 16px; font-size: 20px; text-align: center; transition: transform 0.08s, box-shadow 0.08s, opacity 0.15s; }
+.chip { min-width: 40px; min-height: 40px; padding: 6px 12px; border-radius: 999px; font-size: 15px; }
+.chip.danger { background: #ff3d3d; color: #fff; font-weight: 800; }
+.link { align-self: center; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; padding: 6px; }
+.link[hidden] { display: none; }
+
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.title { letter-spacing: 0.1em; text-transform: uppercase; font-size: 15px; }
+
+/* menu */
+.menu { text-align: center; justify-content: center; }
+.hub-link { align-self: flex-start; text-decoration: none; font-size: 15px; padding: 8px 0; }
+.logo { font-size: clamp(50px, 16vw, 80px); line-height: 0.95; margin-top: 10px; }
+.logo span { display: block; }
+.tagline { font-size: 18px; margin: 4px 0 8px; }
+form { display: flex; flex-direction: column; gap: 14px; }
+input { width: 100%; padding: 15px; border-radius: 16px; font-size: 21px; font-weight: 600; text-align: center; }
+.lobby-info { font-size: 15px; min-height: 22px; }
+.how { text-align: left; border-radius: 16px; padding: 12px 16px; }
+.how summary { cursor: pointer; font-weight: 700; }
+.how ol { padding: 10px 0 2px 20px; display: grid; gap: 8px; font-size: 15px; }
+
+/* lobby: question style */
+.styles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.style { display: grid; gap: 1px; text-align: left; padding: 11px 13px; border-radius: 14px; min-width: 0; }
+.style:first-child { grid-column: 1 / -1; }
+.style b { font-size: 17px; font-weight: 700; }
+.style small { font-size: 13px; }
+
+/* people */
+.roster { display: grid; gap: 6px; }
+.row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border-radius: 14px; text-align: left; min-width: 0; }
+button.row { padding: 12px; }
+.who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.face { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: #fff; font-weight: 800; font-size: 17px; border: 2px solid rgba(255, 255, 255, 0.85); }
+.tag { flex: none; font-size: 12px; padding: 2px 8px; border-radius: 999px; font-weight: 600; }
+.count { flex: none; min-width: 26px; text-align: right; font-weight: 800; font-size: 20px; font-variant-numeric: tabular-nums; }
+.plus { flex: none; font-weight: 800; font-size: 14px; }
+.ans { flex: none; max-width: 52%; text-align: right; font-size: 21px; line-height: 1.1; overflow-wrap: anywhere; }
+.ans.num { font-size: 28px; font-variant-numeric: tabular-nums; }
+
+/* the question */
+.q-card { display: grid; gap: 8px; text-align: center; padding: 20px 16px; border-radius: 22px; }
+.q-card h2 { font-size: clamp(24px, 7vw, 30px); line-height: 1.15; overflow-wrap: anywhere; }
+.q-card.small h2 { font-size: 22px; }
+.whisper { text-align: center; font-size: 15px; padding: 9px 12px; border-radius: 12px; }
+.num-form { flex-direction: row; gap: 10px; }
+.num-form input { flex: 1; min-width: 0; font-size: 30px; padding: 12px; font-variant-numeric: tabular-nums; }
+.num-form .btn { width: auto; padding: 12px 22px; }
+.rate { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.rate button { aspect-ratio: 1; border-radius: 14px; font-size: 24px; }
+.rate-ends { display: flex; justify-content: space-between; font-size: 13px; margin-top: -6px; }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.choices button { padding: 16px 8px; border-radius: 14px; font-size: 18px; font-weight: 600; line-height: 1.15; min-width: 0; overflow-wrap: anywhere; }
+.note { border-radius: 16px; padding: 14px; text-align: center; }
+.note b { font-size: 22px; }
+
+/* result */
+.verdict { text-align: center; padding: 20px 16px; border-radius: 22px; display: grid; gap: 6px; }
+.versus { display: grid; gap: 8px; }
+.versus div { display: grid; gap: 2px; padding: 12px 14px; border-radius: 16px; }
+.versus small { font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 700; }
+.versus b { font-size: 18px; font-weight: 600; line-height: 1.2; }
+
+#toast { position: fixed; left: 50%; bottom: calc(30px + env(safe-area-inset-bottom)); transform: translate(-50%, 30px); opacity: 0; pointer-events: none;
+  max-width: min(90vw, 460px); padding: 12px 18px; border-radius: 14px; font-weight: 600; text-align: center; transition: transform 0.2s, opacity 0.2s; z-index: 60; }
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+body.offline::after { content: 'Reconnecting…'; position: fixed; top: calc(8px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  padding: 6px 14px; border-radius: 999px; background: #ff3d3d; color: #fff; font-size: 13px; font-weight: 800; z-index: 40; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+.ans small, .note small { font-size: 13px; opacity: 0.7; margin-left: 1px; }

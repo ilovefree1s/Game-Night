@@ -1,0 +1,29 @@
+/* Wrong Question: neon theme. Lime green sign. */
+:root { --neon: #a6ff4d; --odd: #ff3d7f; }
+.logo span:last-child { color: #f4ffe6; }
+.logo span:first-child { text-shadow: 0 0 6px #fff, 0 0 16px var(--odd), 0 0 40px var(--odd), 0 0 80px var(--odd); transform: rotate(-3deg); }
+.row, .style, .note, .versus div, .rate button, .choices button { background: var(--glass); border: 1.5px solid var(--glass-line); }
+.tag { background: rgba(255, 255, 255, 0.1); color: var(--muted); }
+.tag.host { background: var(--neon); color: #120f18; font-weight: 800; }
+.tag.bad { background: var(--odd); color: #fff; box-shadow: 0 0 10px var(--odd); }
+.tag.wait { background: none; }
+.style small, .rate-ends, .versus small { color: var(--muted); }
+.style.on, .rate button.on, .choices button.on, button.row.on {
+  border-color: var(--neon); background: rgba(14, 30, 4, 0.75); box-shadow: 0 0 14px var(--neon), inset 0 0 12px rgba(166, 255, 77, 0.4); }
+.style.on b, .rate button.on, .choices button.on { text-shadow: var(--text-glow); }
+.rate button, .ans, .count { font-family: var(--tube); }
+.rate button:active, .choices button:active, button.row:active { transform: scale(0.97); }
+.q-card { background: var(--glass); border: 3px solid var(--neon); box-shadow: var(--glow); }
+.q-card h2 { text-shadow: 0 0 8px rgba(255, 255, 255, 0.6), 0 0 22px var(--neon); }
+.ans { color: #eaffd2; text-shadow: 0 0 10px var(--neon); }
+.plus { color: var(--neon); text-shadow: 0 0 8px var(--neon); }
+.whisper { background: rgba(40, 4, 18, 0.7); border: 1.5px solid var(--odd); color: #ffd3e2; box-shadow: 0 0 10px rgba(255, 61, 127, 0.5); }
+button.row.accused { border-color: var(--odd); background: rgba(40, 4, 18, 0.75); box-shadow: 0 0 14px var(--odd), inset 0 0 12px rgba(255, 61, 127, 0.45); }
+.row.was-odd { border-color: var(--odd); background: rgba(40, 4, 18, 0.75); box-shadow: 0 0 14px var(--odd), inset 0 0 12px rgba(255, 61, 127, 0.45); }
+.row.was-odd .ans { color: #ffd3e2; text-shadow: 0 0 10px var(--odd); }
+.verdict { background: var(--glass); border: 3px solid var(--c); box-shadow: 0 0 20px var(--c), inset 0 0 16px color-mix(in srgb, var(--c) 45%, transparent); }
+.verdict.caught { --c: #a6ff4d; } .verdict.escaped { --c: #ff3d7f; }
+.verdict .eyebrow { color: var(--c); text-shadow: 0 0 10px var(--c); }
+.verdict h1 { text-shadow: 0 0 12px var(--c); }
+.versus .theirs { border-color: var(--odd); }
+.versus .theirs small { color: #ffb3cd; }
