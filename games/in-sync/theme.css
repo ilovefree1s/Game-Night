@@ -1,0 +1,29 @@
+/* One Mind: neon theme. Mint sign. */
+:root { --neon: #2dffd0; --font: 'Outfit', system-ui, sans-serif; --panel: rgba(8, 6, 12, 0.6); --panel-2: rgba(8, 6, 12, 0.75); --mint: #2dffd0; --mint-ink: #04201c; --dim: #b9b3c7; --line: rgba(255, 255, 255, 0.18); }
+.logo span { color: #dffff8; text-shadow: 0 0 6px #fff, 0 0 16px #2dffd0, 0 0 44px #2dffd0, 0 0 80px #2dffd0; }
+.logo { text-shadow: 0 0 6px #fff, 0 0 18px #fff, 0 0 40px rgba(255, 255, 255, 0.5); }
+.others li { background: var(--glass); border: 1.5px solid var(--glass-line); }
+.others li.me { border-color: rgba(45, 255, 208, 0.6); }
+.lives { text-shadow: 0 0 10px #fb7185; } .pings { text-shadow: 0 0 10px #fbbf24; }
+
+/* cards are dark glass with a glowing number */
+.card { background: rgba(8, 6, 12, 0.8); color: #fff; }
+.card b { text-shadow: 0 0 8px #fff, 0 0 22px var(--neon); }
+.card.top { border: 3px solid #fff; box-shadow: 0 0 22px rgba(255, 255, 255, 0.7), inset 0 0 18px rgba(45, 255, 208, 0.5); }
+.card.top.bad { background: rgba(50, 6, 18, 0.85); border-color: #ff3b6b; box-shadow: 0 0 24px #ff3b6b, inset 0 0 18px rgba(255, 59, 107, 0.6); }
+.card.top.bad b { text-shadow: 0 0 8px #fff, 0 0 22px #ff3b6b; }
+.card.mine { border: 2px solid rgba(255, 255, 255, 0.35); box-shadow: none; opacity: 0.9; }
+.card.mine b { text-shadow: 0 0 10px rgba(255, 255, 255, 0.6); }
+.card.mine.low { border: 3px solid var(--neon); box-shadow: var(--glow); opacity: 1; }
+.card.mine.low b { text-shadow: 0 0 8px #fff, 0 0 22px var(--neon); }
+.card.mine.low small { color: var(--muted); }
+.card.mine.low:disabled { border-color: rgba(255, 255, 255, 0.45); box-shadow: none; color: #fff; }
+.card.mine.low.held { border-color: #ffd447; box-shadow: 0 0 34px #ffc400, 0 0 70px rgba(255, 196, 0, 0.5), inset 0 0 22px rgba(255, 196, 0, 0.6); }
+.pile.empty span { border-color: rgba(255, 255, 255, 0.3); }
+.trail { text-shadow: 0 0 8px rgba(255, 255, 255, 0.4); }
+.count-num { color: #dffff8; text-shadow: 0 0 8px #fff, 0 0 24px #2dffd0, 0 0 60px #2dffd0; font-family: var(--tube); font-weight: 400; }
+.banner { background: var(--glass); border: 1.5px solid var(--glass-line); }
+.banner.bad { background: rgba(50, 6, 18, 0.7); border-color: #ff3b6b; box-shadow: 0 0 14px rgba(255, 59, 107, 0.6); }
+.banner.good, .vote { background: rgba(40, 30, 4, 0.7); border: 1.5px solid #ffd447; box-shadow: 0 0 14px rgba(255, 196, 0, 0.5); }
+.ping-btn { color: #fff7d6; border-color: #ffd447; text-shadow: 0 0 8px #ffc400; }
+.reward { text-shadow: 0 0 10px #ffc400; }

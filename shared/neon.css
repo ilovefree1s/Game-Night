@@ -1,0 +1,66 @@
+/* Game Night: the shared neon look.
+   Every game loads three stylesheets in this order:
+     1. its own style.css   (layout)
+     2. this file           (the brick wall, fonts, neon buttons and panels every game shares)
+     3. its own theme.css   (sets --neon, the game's glow color, and restyles its special pieces)
+   --neon matches the color of the game's sign on the home screen. */
+:root {
+  --neon: #2d8cff;
+  --glass: rgba(8, 6, 12, 0.6);
+  --glass-line: rgba(255, 255, 255, 0.16);
+  --muted: #b9b3c7;
+  --tube: 'Tilt Neon', 'Outfit', system-ui, sans-serif;
+  --glow: 0 0 16px var(--neon), inset 0 0 14px color-mix(in srgb, var(--neon) 55%, transparent);
+  --glow-hot: 0 0 30px var(--neon), 0 0 60px color-mix(in srgb, var(--neon) 55%, transparent), inset 0 0 22px color-mix(in srgb, var(--neon) 70%, transparent);
+  --text-glow: 0 0 6px var(--neon), 0 0 18px var(--neon);
+}
+
+/* a dim brick wall, same as the home screen */
+body {
+  color: #fff; font-family: 'Outfit', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  background-color: #120f18;
+  background-image:
+    linear-gradient(rgba(10, 8, 14, 0.6), rgba(10, 8, 14, 0.85)),
+    linear-gradient(335deg, #3a2a2e 23px, transparent 23px), linear-gradient(155deg, #33252a 23px, transparent 23px),
+    linear-gradient(335deg, #3a2a2e 23px, transparent 23px), linear-gradient(155deg, #33252a 23px, transparent 23px);
+  background-size: auto, 58px 58px, 58px 58px, 58px 58px, 58px 58px;
+  background-position: 0 0, 0 2px, 4px 35px, 29px 31px, 34px 6px;
+}
+:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+/* lettering */
+h1, h2 { font-family: var(--tube); font-weight: 400; letter-spacing: 0.02em; color: #fff; text-shadow: 0 0 12px color-mix(in srgb, var(--neon) 75%, transparent); }
+h3 { color: var(--muted); font-family: var(--tube); font-weight: 400; }
+.logo { font-family: var(--tube); font-weight: 400; color: #fff; letter-spacing: 0.06em; text-shadow: 0 0 6px #fff, 0 0 16px var(--neon), 0 0 40px var(--neon), 0 0 80px var(--neon); }
+.eyebrow { font-family: var(--tube); font-weight: 400; color: var(--neon); text-shadow: 0 0 10px var(--neon); }
+.topbar .title, .title { font-family: var(--tube); font-weight: 400; color: var(--muted); }
+.tagline, .lobby-info, .dim, .hub-link, .link { color: var(--muted); }
+.dim b, .how b { color: #fff; }
+
+/* buttons: every main button is a little neon sign */
+.btn { font-family: var(--tube); font-weight: 400; letter-spacing: 0.05em; border: 0; box-shadow: none; }
+.btn.primary { background: var(--glass); color: #fff; border: 3px solid var(--neon); box-shadow: var(--glow); text-shadow: var(--text-glow); }
+.btn.primary:active:not(:disabled) { transform: scale(0.98); box-shadow: var(--glow-hot); }
+.btn.primary:disabled { opacity: 0.4; box-shadow: none; text-shadow: none; filter: none; }
+.btn.ghost { background: rgba(8, 6, 12, 0.4); color: #fff; border: 2px solid rgba(255, 255, 255, 0.3); box-shadow: none; }
+.btn.ghost:active:not(:disabled) { transform: scale(0.98); box-shadow: none; }
+.chip { background: rgba(255, 255, 255, 0.09); color: #fff; }
+
+/* form + panels */
+input { background: var(--glass); color: #fff; border: 2px solid rgba(255, 255, 255, 0.28); }
+input::placeholder { color: rgba(185, 179, 199, 0.6); }
+input:focus { outline: none; border-color: var(--neon); box-shadow: 0 0 14px var(--neon); }
+.how { background: var(--glass); border: 1.5px solid var(--glass-line); color: #fff; }
+.how ol { color: var(--muted); }
+.seg { background: var(--glass); }
+.seg button { background: transparent; color: var(--muted); font-family: var(--tube); font-weight: 400; }
+.seg button.on { background: transparent; color: #fff; text-shadow: var(--text-glow); box-shadow: inset 0 0 0 2px var(--neon), 0 0 12px var(--neon); }
+.toggle { background: var(--glass); border: 1.5px solid var(--glass-line); color: #fff; }
+.toggle small { color: var(--muted); }
+.toggle.on i { background: var(--neon); box-shadow: 0 0 12px var(--neon); }
+#toast { background: #fff; color: #120f18; box-shadow: 0 0 24px rgba(255, 255, 255, 0.35); }
+
+/* "Playing as …" line on each game's first screen */
+.playing-as { text-align: center; font-size: 18px; color: var(--muted); }
+.playing-as b { color: #fff; font-family: var(--tube); font-weight: 400; font-size: 22px; text-shadow: var(--text-glow); margin: 0 4px; }
+.playing-as .link { display: inline; padding: 2px 4px; }

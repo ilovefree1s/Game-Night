@@ -42,6 +42,15 @@
   const app = $('#app');
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+  // The player's name is picked once (in Settings on the home screen) and shared by every game.
+  const NAME_KEY = 'gn_name' + (params.get('p') || '');
+  const savedName = () => { try { return (localStorage.getItem(NAME_KEY) || '').trim(); } catch { return ''; } };
+  const saveName = (v) => { try { localStorage.setItem(NAME_KEY, v); } catch { /* private mode */ } };
+  let renaming = false;
+  const nameField = () => (savedName() && !renaming
+    ? `<p class="playing-as">Playing as <b>${esc(savedName())}</b> <button type="button" class="link" data-act="rename">Change</button></p><input id="nick-in" type="hidden" value="${esc(savedName())}">`
+    : `<input id="nick-in" maxlength="16" placeholder="Your name" aria-label="Your name" value="${esc(savedName())}" required>`);
+
   // ------------------------------------------------------------------ sound + toast
   let muted = store.get('muted') === '1';
   let actx = null;
@@ -159,7 +168,7 @@
       <h1 class="logo">WALLED<span>IN</span></h1>
       <p class="tagline">Race to the far side.<br>Or build a wall in their way.</p>
       <form id="menu-form" autocomplete="off">
-        <input id="nick-in" maxlength="16" placeholder="Your name" aria-label="Your name" value="${esc(store.get('nick') || '')}" required>
+        ${nameField()}
         <button class="btn primary" id="main-btn" type="submit">Create lobby</button>
       </form>
       <p class="lobby-info" id="lobby-info">&nbsp;</p>
@@ -201,7 +210,7 @@
   async function enter(forceNew) {
     const input = $('#nick-in'); const nickname = input.value.trim();
     if (!nickname) { toast('Type your name first.'); input.focus(); return; }
-    store.set('nick', nickname);
+    saveName(nickname); renaming = false;
     const btn = $('#main-btn'); btn.disabled = true;
     try {
       const lobby = forceNew ? null : await checkLobby();
@@ -358,7 +367,7 @@
       if (!$('#menu-form').dataset.bound) {
         $('#menu-form').dataset.bound = '1';
         $('#menu-form').addEventListener('submit', (ev) => { ev.preventDefault(); enter(false); });
-        $('#nick-in').addEventListener('input', (ev) => store.set('nick', ev.target.value));
+        
       }
       paintMenu(); if (first) checkLobby();
       return;
@@ -456,6 +465,7 @@
         break;
       }
       case 'mute': muted = !muted; store.set('muted', muted ? '1' : '0'); if (!muted) sfx.tap(); regions = {}; render(); break;
+      case 'rename': renaming = true; regions = {}; render(); { const el = $('#nick-in'); if (el) { el.focus(); el.select(); } } break;
       case 'fresh': enter(true); break;
       case 'start': sfx.tap(); act('walls_start_game', {}, b); break;
       case 'again': sfx.tap(); act('walls_play_again', {}, b); break;

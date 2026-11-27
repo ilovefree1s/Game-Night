@@ -1,0 +1,54 @@
+/* Over or Under: neon theme. Blue sign, with red for UNDER. */
+:root {
+  --neon: #2d8cff; --display: 'Tilt Neon', 'Outfit', sans-serif; --body: 'Outfit', system-ui, sans-serif;
+  --gold: #ffd447; --gold-ink: #120f18; --over: #2d8cff; --under: #ff3b5c; --ink-dim: #b9b3c7; --panel: #2a2440; --line: rgba(255, 255, 255, 0.16);
+}
+.stage-lights { display: none; }
+.logo span { -webkit-text-stroke: 0; }
+.logo .logo-over { color: #e6f2ff; text-shadow: 0 0 6px #fff, 0 0 16px #2d8cff, 0 0 44px #2d8cff; }
+.logo .logo-under { color: #ffe6ea; text-shadow: 0 0 6px #fff, 0 0 16px #ff3b5c, 0 0 44px #ff3b5c; }
+.logo .logo-or { color: #fff7d6; text-shadow: 0 0 8px #ffc400, 0 0 20px #ffc400; }
+.lobby-h, .board-h { text-shadow: 0 0 12px var(--neon); }
+.player-grid li, .board li, .vote-list li, .titles li { background: var(--glass); border: 1.5px solid var(--glass-line); }
+.player-grid li.me, .board li.me { border-color: var(--gold); box-shadow: 0 0 10px rgba(255, 212, 71, 0.5); }
+.settings-summary span { background: var(--glass); border: 1px solid var(--glass-line); }
+.cat { background: var(--glass); color: var(--muted); box-shadow: inset 0 0 0 1.5px var(--glass-line); }
+.cat.on { background: transparent; color: #fff; box-shadow: inset 0 0 0 2px var(--neon), 0 0 10px var(--neon); }
+
+/* the question card */
+.q-card { background: var(--glass); color: #fff; border: 3px solid var(--neon); box-shadow: var(--glow); }
+.q-cat { background: transparent; color: var(--neon); box-shadow: inset 0 0 0 1.5px var(--neon); text-shadow: 0 0 8px var(--neon); }
+.q-text { font-weight: 700; }
+.guess-show { border-top-color: rgba(255, 255, 255, 0.22); }
+.guess-show small, .guess-show span { color: var(--muted); }
+.guess-show strong { color: #fff; text-shadow: 0 0 8px #ffc400, 0 0 26px #ffc400; }
+.hot-banner { background: var(--glass); border: 3px solid #ff9f1c; box-shadow: 0 0 16px #ff9f1c, inset 0 0 14px rgba(255, 159, 28, 0.5); text-shadow: 0 0 8px #ff9f1c; }
+.hot-banner.other { border: 1.5px solid var(--glass-line); box-shadow: none; text-shadow: none; }
+.guess-row input { font-family: var(--display); }
+.timer-track { background: rgba(255, 255, 255, 0.12); }
+.timer-fill { background: var(--gold); box-shadow: 0 0 12px #ffc400; }
+.timer.urgent .timer-fill { box-shadow: 0 0 12px var(--under); }
+
+/* OVER / UNDER: two big signs */
+.ou.over, .ou.under { background: var(--glass); border: 4px solid var(--c); text-shadow: 0 0 8px var(--c), 0 0 22px var(--c); }
+.ou.over { --c: #2d8cff; box-shadow: 0 0 20px #2d8cff, inset 0 0 20px rgba(45, 140, 255, 0.55); }
+.ou.under { --c: #ff3b5c; box-shadow: 0 0 20px #ff3b5c, inset 0 0 20px rgba(255, 59, 92, 0.55); }
+.ou.over:active, .ou.under:active { transform: scale(0.97); box-shadow: 0 0 40px var(--c), inset 0 0 30px var(--c); }
+.wager { background: var(--glass); box-shadow: inset 0 0 0 1.5px var(--glass-line); }
+.wager.on { background: transparent; color: #fff; box-shadow: inset 0 0 0 2px var(--gold), 0 0 12px #ffc400; }
+.wager.on small { color: #fff7d6; }
+.locked.over, .locked.under { background: var(--glass); border: 3px solid var(--c); box-shadow: 0 0 18px var(--c), inset 0 0 16px var(--c); }
+.locked.over { --c: #2d8cff; } .locked.under { --c: #ff3b5c; }
+
+/* reveal + results */
+.num-box { background: var(--glass); border: 1.5px solid var(--glass-line); }
+.num-box.answer { background: var(--glass); color: #fff; border: 3px solid var(--gold); box-shadow: 0 0 18px #ffc400, inset 0 0 14px rgba(255, 196, 0, 0.45); }
+.num-box.answer small, .num-box.answer span { color: var(--muted); }
+.num-box.answer strong { color: #fff; text-shadow: 0 0 8px #ffc400, 0 0 24px #ffc400; }
+.verdict.over, .verdict.under, .verdict.exact, .verdict.none { background: var(--glass); border: 3px solid var(--c); box-shadow: 0 0 18px var(--c), inset 0 0 14px var(--c); color: #fff; }
+.verdict.over { --c: #2d8cff; } .verdict.under { --c: #ff3b5c; } .verdict.exact { --c: #ffd447; color: #fff; } .verdict.none { --c: rgba(255, 255, 255, 0.3); box-shadow: none; }
+.fact { background: var(--glass); border: 1.5px solid rgba(255, 212, 71, 0.5); }
+.rank, .pts, .titles b { text-shadow: 0 0 10px currentColor; }
+.block { box-shadow: 0 0 18px currentColor; }
+.pick { background: transparent !important; box-shadow: inset 0 0 0 1.5px currentColor; }
+.pick.over { color: #7db8ff; } .pick.under { color: #ff8a9c; }

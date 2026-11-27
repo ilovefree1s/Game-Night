@@ -1,0 +1,23 @@
+/* Walled In: neon theme. Amber sign. */
+:root { --neon: #ffb62d; --font: 'Outfit', system-ui, sans-serif; --panel: rgba(8, 6, 12, 0.6); --cell: rgba(255, 255, 255, 0.075); --cell-hi: rgba(255, 255, 255, 0.17); --dim: #b9b3c7; --wall: #ffb62d; --wall-ink: #120f18; --line: rgba(255, 255, 255, 0.18); }
+.logo span { background: none; color: #fff3d6; padding: 0 0.14em; border: 3px solid #ffb62d; border-radius: 0.16em; box-shadow: 0 0 16px #ffb62d, inset 0 0 14px rgba(255, 182, 45, 0.55); text-shadow: 0 0 6px #fff, 0 0 16px #ffb62d; }
+.players li { background: var(--glass); border: 1.5px solid var(--glass-line); }
+.players li.turn { background: var(--glass); border-color: var(--c); box-shadow: 0 0 12px var(--c); }
+.status { background: var(--glass); border: 1.5px solid var(--glass-line); border-left: 5px solid var(--c); border-right: 5px solid var(--c); font-family: var(--tube); font-weight: 400; letter-spacing: 0.04em; }
+.status.mine, .status.done { background: var(--glass); border-color: var(--c); box-shadow: 0 0 16px var(--c), inset 0 0 14px color-mix(in srgb, var(--c) 45%, transparent); text-shadow: 0 0 10px var(--c); }
+.tabs { background: var(--glass); }
+.tabs button { font-family: var(--tube); font-weight: 400; color: var(--muted); }
+.tabs button.on { background: transparent; color: #fff; text-shadow: var(--text-glow); box-shadow: inset 0 0 0 2px var(--neon), 0 0 12px var(--neon); }
+.tag { color: #120f18; }
+.tag.lvl { color: var(--muted); }
+
+/* the board glows */
+.cell.legal { fill: rgba(61, 220, 132, 0.2); }
+.dot { filter: drop-shadow(0 0 1.5px #69db7c); }
+.wall { fill: #ffd27a; filter: drop-shadow(0 0 1.2px #ffb62d) drop-shadow(0 0 2.5px #ffb62d); }
+.wall.fresh { fill: #fff; }
+.wall.preview.ok { fill: #9dffb6; filter: drop-shadow(0 0 2px #3ddc84); }
+.wall.preview.bad { fill: #ff8fa0; filter: drop-shadow(0 0 2px #ff3b5c); }
+.pawn circle:not(.ring) { filter: drop-shadow(0 0 1.6px currentColor); }
+.pawn { filter: drop-shadow(0 0 1.4px rgba(255, 255, 255, 0.8)); }
+.goal { filter: drop-shadow(0 0 1.5px currentColor); opacity: 1; }

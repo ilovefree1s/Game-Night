@@ -1,0 +1,41 @@
+/* Fake It: neon theme. Hot pink sign. */
+:root, body[data-phase='vote'] {
+  --neon: #ff3d7f; --font: 'Outfit', system-ui, sans-serif;
+  --bg: #120f18; --panel: rgba(8, 6, 12, 0.6); --line: rgba(255, 255, 255, 0.16); --ink: #fff; --dim: #b9b3c7; --hot: #ff3d7f; --sun: #ffd447; --blue: #5aa9ff; --good: #3ddc84;
+}
+.logo span { background: none; transform: rotate(-4deg); border: 3px solid #ff3d7f; box-shadow: 0 0 18px #ff3d7f, inset 0 0 16px rgba(255, 61, 127, 0.55); color: #ffe6ef; text-shadow: 0 0 6px #fff, 0 0 16px #ff3d7f; }
+.mix { color: #fff; text-shadow: var(--text-glow); }
+.row, .steps, .note, .reveal, .tally li { background: var(--glass); border: 1.5px solid var(--glass-line); }
+.pickable .row.on, .row.was-imposter { background: rgba(40, 4, 18, 0.75); border-color: var(--neon); box-shadow: 0 0 14px var(--neon), inset 0 0 12px rgba(255, 61, 127, 0.45); }
+.face { border-color: rgba(255, 255, 255, 0.85); }
+.tag { background: rgba(255, 255, 255, 0.1); color: var(--muted); }
+.tag.host { color: #120f18; }
+.tag.bad { color: #fff; box-shadow: 0 0 10px var(--neon); }
+
+/* the secret */
+.card-back { background: var(--glass); border: 3px solid #5aa9ff; box-shadow: 0 0 18px #2d8cff, inset 0 0 16px rgba(45, 140, 255, 0.5); color: #fff; }
+.card-back b { text-shadow: 0 0 8px #2d8cff, 0 0 20px #2d8cff; font-family: var(--tube); font-weight: 400; }
+.card-back:active { transform: scale(0.98); box-shadow: 0 0 34px #2d8cff, inset 0 0 24px rgba(45, 140, 255, 0.7); }
+.peek-btn { background: rgba(8, 6, 12, 0.85); color: #fff; border: 0; box-shadow: inset 0 0 0 2px #5aa9ff, 0 0 12px #2d8cff; font-family: var(--tube); font-weight: 400; letter-spacing: 0.04em; }
+.secret { background: rgba(8, 6, 12, 0.92); color: #fff; border: 3px solid #5aa9ff; box-shadow: 0 0 30px #2d8cff, inset 0 0 22px rgba(45, 140, 255, 0.45); }
+.secret h2 { text-shadow: 0 0 8px #fff, 0 0 24px #2d8cff; }
+.secret .eyebrow { color: #9ccaff; text-shadow: 0 0 10px #2d8cff; }
+.secret .cat, .secret .small { color: var(--muted); }
+.secret.imposter { background: rgba(40, 4, 18, 0.94); border-color: #ff3d7f; box-shadow: 0 0 34px #ff3d7f, inset 0 0 24px rgba(255, 61, 127, 0.5); }
+.secret.imposter h2 { text-shadow: 0 0 8px #fff, 0 0 24px #ff3d7f, 0 0 60px #ff3d7f; }
+.secret.imposter .eyebrow { color: #ffb3cd; text-shadow: 0 0 10px #ff3d7f; }
+.secret.imposter .cat, .secret.imposter .small { color: #f3c6d6; }
+.motto { text-shadow: 0 0 10px #ff3d7f; }
+
+/* calling the vote */
+.btn.danger { background: var(--glass); color: #fff; border: 3px solid var(--neon); box-shadow: var(--glow); text-shadow: var(--text-glow); }
+.btn.danger:active:not(:disabled) { transform: scale(0.98); box-shadow: var(--glow-hot); }
+.btn.danger.armed { background: #ff3d7f; color: #fff; box-shadow: 0 0 40px #ff3d7f, 0 0 80px rgba(255, 61, 127, 0.6); text-shadow: none; }
+
+/* result */
+.verdict { background: var(--glass); color: #fff; border: 3px solid var(--c); box-shadow: 0 0 20px var(--c), inset 0 0 16px color-mix(in srgb, var(--c) 45%, transparent); }
+.verdict.caught { --c: #3ddc84; background: var(--glass); } .verdict.escaped { --c: #ff3d7f; background: var(--glass); }
+.verdict.caught .eyebrow { color: #9dffb6; text-shadow: 0 0 10px #3ddc84; } .verdict.escaped .eyebrow { color: #ffb3cd; }
+.verdict h1 { text-shadow: 0 0 12px var(--c); }
+.reveal.word b { color: #cfe6ff; text-shadow: 0 0 10px #2d8cff; }
+.reveal b { text-shadow: 0 0 10px rgba(255, 255, 255, 0.5); }
