@@ -345,7 +345,7 @@
       if (!p.alive && !justOut.includes(p.id)) continue;
       const [x, y] = spot(p.r, p.c, p.p);
       out += `<g class="dragon ${p.id === S.me ? 'me' : ''} ${p.alive ? '' : 'out'}" id="d-${p.id}" style="--c:${color(p)}"><g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">
-        ${p.id === S.me ? '<circle class="ring" r="24"/>' : ''}<circle r="17"/><text>${esc((p.nickname || '?').trim().charAt(0).toUpperCase())}</text></g></g>`;
+        ${p.id === S.me ? '<circle class="ring" r="19"/>' : ''}<circle r="13.5"/><text>${esc((p.nickname || '?').trim().charAt(0).toUpperCase())}</text></g></g>`;
     }
     return `<div class="board-wrap"><svg class="board" viewBox="-22 -22 644 644" role="img" aria-label="The board">${out}</svg></div>`;
   }

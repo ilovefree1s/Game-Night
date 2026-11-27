@@ -24,9 +24,9 @@
 .route.dead { stroke-dasharray: 4 12; }
 .aim { fill: color-mix(in srgb, var(--c) 16%, transparent); stroke: var(--c); stroke-width: 3; animation: aim 1.2s ease-in-out infinite; }
 @keyframes aim { 50% { opacity: 0.35; } }
-.dragon circle { fill: var(--c); stroke: #fff; stroke-width: 3; filter: drop-shadow(0 0 5px var(--c)); }
+.dragon circle { fill: var(--c); stroke: #fff; stroke-width: 2.5; filter: drop-shadow(0 0 5px var(--c)); }
 .dragon.me circle.ring { fill: none; stroke: #fff; stroke-width: 2; opacity: 0.9; filter: none; }
-.dragon text { font: 800 19px 'Outfit', sans-serif; fill: #120f18; text-anchor: middle; dominant-baseline: central; }
+.dragon text { font: 800 15px 'Outfit', sans-serif; fill: #120f18; text-anchor: middle; dominant-baseline: central; }
 .dragon.out { opacity: 0.45; }
 .dragon.out circle { filter: none; }
 .end-x { stroke: #ff3d5a; stroke-width: 5; stroke-linecap: round; filter: drop-shadow(0 0 4px #ff3d5a); }
