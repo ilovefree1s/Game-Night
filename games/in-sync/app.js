@@ -1,4 +1,4 @@
-/* In Sync: game client.
+/* One Mind (folder: in-sync): game client.
    The rules live in the database (supabase/in-sync/install.sql). This file draws the state
    the server sends back and reports taps. Hands are private: the server only ever sends
    a phone its own cards. */
@@ -181,7 +181,7 @@
   function menuHtml() {
     return `<section class="menu">
       <a class="hub-link" href="../../">← All games</a>
-      <h1 class="logo">IN<span>SYNC</span></h1>
+      <h1 class="logo">ONE<span>MIND</span></h1>
       <p class="tagline">No talking. No signals.<br>Just feel the timing.</p>
       <form id="menu-form" autocomplete="off">
         <input id="nick-in" maxlength="16" placeholder="Your name" aria-label="Your name" value="${esc(store.get('nick') || '')}" required>
@@ -350,7 +350,7 @@
       patch('r-top', topbar());
       patch('r-end', `
         <p class="big-emoji">${r.phase === 'won' ? '🌟' : '💔'}</p>
-        <h1>${r.phase === 'won' ? 'Perfectly in sync' : 'Out of sync'}</h1>
+        <h1>${r.phase === 'won' ? 'You were one mind' : 'Not quite one mind'}</h1>
         <p class="dim center">${r.phase === 'won' ? `You cleared all ${r.max_level} levels with ${r.lives} ${r.lives === 1 ? 'life' : 'lives'} to spare.`
           : `You reached level ${r.level} of ${r.max_level}.`}</p>
         ${eventText()}
@@ -445,7 +445,7 @@
       case 'share': {
         const url = `${location.origin}${location.pathname}`;
         try {
-          if (navigator.share) await navigator.share({ title: 'In Sync', text: 'Join my In Sync lobby!', url });
+          if (navigator.share) await navigator.share({ title: 'One Mind', text: 'Join my One Mind lobby!', url });
           else { await navigator.clipboard.writeText(url); toast('Link copied'); }
         } catch { /* share sheet dismissed */ }
         break;

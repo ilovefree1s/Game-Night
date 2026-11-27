@@ -5,7 +5,7 @@ A hub of party, board and card games you play together on your phones. No accoun
 | Game | Players | What it is |
 | --- | --- | --- |
 | [Over or Under](games/over-or-under/) | 3–20 | One player guesses a number, everyone else calls whether the real answer is over or under it. |
-| [In Sync](games/in-sync/) | 2–8 | Silent co-op: play every card in rising order with no turns and no talking. |
+| [One Mind](games/in-sync/) | 2–8 | Silent co-op: play every card in rising order with no turns and no talking. |
 | [Walled In](games/walled-in/) | 2–4 | Race a pawn across a 9×9 board, or place walls to slow everyone else down. The host can add Easy, Medium or Hard bots. |
 | [Full Moon](games/full-moon/) | 5–16 | Werewolf with secret roles on each phone. No moderator needed. |
 | [Fake It](games/fake-it/) | 3–12 | Everyone gets the same secret word except the imposter(s). One-word hints, then a single group vote. |
