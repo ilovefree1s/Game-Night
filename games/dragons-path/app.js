@@ -127,6 +127,7 @@
   const myTurn = () => S && S.room.phase === 'play' && S.room.turn_id === S.me;
   const playing = () => S.players.filter((p) => p.playing).sort((a, b) => a.turn_order - b.turn_order);
   const color = (p) => DRAGONS[p.slot % 8];
+  const who = (p) => `${p.is_bot ? '🤖 ' : ''}${esc(p.nickname)}`;
   const dot = (p) => `<span class="dot" style="--c:${color(p)}"></span>`;
   const boardConn = () => Object.fromEntries(Object.entries(S.board).map(([k, v]) => [k, v.conn]));
 
@@ -139,6 +140,18 @@
     if (pickId !== null && !S.hand.some((h) => h.id === pickId)) pickId = null;
     render();
     react(prev, state);
+    nudgeBot();
+  }
+
+  // A bot's move is made by the server shortly after its turn starts, the next time any phone checks in.
+  // So when it's a bot's turn, check in again as soon as it has had its moment to "think".
+  let botKey = ''; let botTimer = 0;
+  function nudgeBot() {
+    const t = S && S.room.phase === 'play' ? player(S.room.turn_id) : null;
+    const key = t && t.is_bot ? `${S.room.id}:${S.event_seq}` : '';
+    if (key === botKey) return;
+    botKey = key; clearTimeout(botTimer);
+    if (key) botTimer = setTimeout(() => { botKey = ''; refresh(); }, 1400 + Math.random() * 300);
   }
 
   async function refresh() {
@@ -337,7 +350,7 @@
     return `<div class="board-wrap"><svg class="board" viewBox="-22 -22 644 644" role="img" aria-label="The board">${out}</svg></div>`;
   }
 
-  const whoRow = () => `<div class="who-row">${playing().map((p) => `<span class="pl ${p.alive ? '' : 'out'} ${S.room.turn_id === p.id ? 'turn' : ''}" style="--c:${color(p)}">${dot(p)}<span>${esc(p.nickname)}${p.id === S.me ? ' (you)' : ''}</span></span>`).join('')}</div>`;
+  const whoRow = () => `<div class="who-row">${playing().map((p) => `<span class="pl ${p.alive ? '' : 'out'} ${S.room.turn_id === p.id ? 'turn' : ''}" style="--c:${color(p)}">${dot(p)}<span>${who(p)}${p.id === S.me ? ' (you)' : ''}</span></span>`).join('')}</div>`;
 
   function handHtml() {
     const m = me(); if (!m.playing || !m.alive || S.room.phase !== 'play') return '';
@@ -359,31 +372,32 @@
     const n = Math.min(S.players.filter((p) => p.connected).length, 8);
     return `<p class="eyebrow">Lobby open</p>
       <h1>${host ? 'Get everyone in' : "You're in"}</h1>
-      <p class="dim">Everyone else opens this page and taps <b>Join lobby</b>. 2 to 8 players.</p>
+      <p class="dim">Everyone else opens this page and taps <b>Join lobby</b>. 2 to 8 players, and the host can add bots.</p>
       <button class="link" data-act="share">Share the link</button>
       <h3>Players <span>${S.players.length}</span></h3>
-      <ul class="roster">${S.players.map((p) => `<li class="row">${dot(p)}<span class="who">${esc(p.nickname)}${p.id === S.me ? ' <em>(you)</em>' : ''}</span>${p.id === r.host_id ? '<span class="tag host">Host</span>' : ''}${p.connected ? '' : '<span class="tag">away</span>'}</li>`).join('')}</ul>
-      ${host ? `<button class="btn primary" data-act="start" ${n < 2 ? 'disabled' : ''}>${n < 2 ? 'Need 1 more player' : 'Start the game'}</button>`
+      <ul class="roster">${S.players.map((p) => `<li class="row">${dot(p)}<span class="who">${who(p)}${p.id === S.me ? ' <em>(you)</em>' : ''}</span>${p.id === r.host_id ? '<span class="tag host">Host</span>' : ''}${p.is_bot ? `<span class="tag">${p.bot_level}</span>${host ? `<button class="x" data-unbot="${p.id}" aria-label="Remove ${esc(p.nickname)}">✕</button>` : ''}` : p.connected ? '' : '<span class="tag">away</span>'}</li>`).join('')}</ul>
+      ${host ? `${S.players.length < 8 ? `<div class="seg">${['easy', 'medium', 'hard'].map((l) => `<button data-bot="${l}">+ ${l[0].toUpperCase() + l.slice(1)} bot</button>`).join('')}</div>` : ''}
+        <button class="btn primary" data-act="start" ${n < 2 ? 'disabled' : ''}>${n < 2 ? 'Add a bot or wait for a player' : 'Start the game'}</button>`
       : `<p class="dim center">Waiting for <b>${esc(player(r.host_id).nickname)}</b> to start…</p>`}`;
   }
 
   function playHtml() {
     const r = S.room; const t = player(r.turn_id); const m = me();
     const status = myTurn() ? '<b>Your turn</b>: pick a tile, turn it, lay it'
-      : `<b>${esc(t.nickname)}</b> is choosing a tile…`;
+      : `<b>${who(t)}</b> is ${t.is_bot ? 'thinking' : 'choosing a tile'}…`;
     const note = !m.playing ? '<p class="dim center">A game is on. You\'ll be dealt in next time.</p>' : !m.alive ? '<p class="dim center">Your dragon left the board. You\'re watching now.</p>' : '';
     return `<p class="status" style="--c:${color(myTurn() ? m : t)}">${status}</p>${boardHtml()}${whoRow()}${note}${handHtml()}`;
   }
 
   function overHtml() {
     const r = S.room; const w = r.winner_ids.map(player); const iWon = r.winner_ids.includes(S.me);
-    const names = w.map((p) => esc(p.nickname)).join(' & ');
+    const names = w.map(who).join(' & ');
     const survived = w.some((p) => p.alive);
     const order = [...playing()].sort((a, b) => (b.alive - a.alive) || ((b.out_order || 0) - (a.out_order || 0)));
     return `<div class="banner" style="--c:${w[0] ? color(w[0]) : '#19e68c'}"><p class="eyebrow">${survived ? (w.length > 1 ? 'Still on the board' : 'Last dragon flying') : 'They went out together'}</p>
         <h1>${iWon ? (w.length > 1 ? 'You share the win!' : 'You win!') : `${names} win${w.length === 1 ? 's' : ''}!`}</h1></div>
       ${boardHtml()}
-      <ul class="roster">${order.map((p) => `<li class="row">${dot(p)}<span class="who">${esc(p.nickname)}${p.id === S.me ? ' <em>(you)</em>' : ''}</span>${r.winner_ids.includes(p.id) ? '<span class="tag host">Winner</span>' : `<span class="tag">${ORD[(p.out_order || 1) - 1] || ''} out</span>`}</li>`).join('')}</ul>
+      <ul class="roster">${order.map((p) => `<li class="row">${dot(p)}<span class="who">${who(p)}${p.id === S.me ? ' <em>(you)</em>' : ''}</span>${r.winner_ids.includes(p.id) ? '<span class="tag host">Winner</span>' : `<span class="tag">${ORD[(p.out_order || 1) - 1] || ''} out</span>`}</li>`).join('')}</ul>
       ${isHost() ? '<button class="btn primary" data-act="start">Play again</button><button class="link" data-act="lobby">Back to the lobby</button>'
         : `<p class="dim center">Waiting for <b>${esc(player(r.host_id).nickname)}</b> to start another game…</p>`}`;
   }
@@ -429,6 +443,8 @@
     if (ev.target.closest('[data-ghost]')) { turnPicked(); return; }       // tapping the tile on the board turns it too
     const b = ev.target.closest('button'); if (!b || b.disabled || (b.form && b.type === 'submit')) return;
     const ds = b.dataset;
+    if (ds.bot) { sfx.tap(); act('dpath_add_bot', { p_level: ds.bot }, b); return; }
+    if (ds.unbot) { sfx.tap(); act('dpath_remove_bot', { p_bot: ds.unbot }, b); return; }
     if (ds.tile) {
       const id = Number(ds.tile);
       if (pickId === id) turnPicked(); else { pickId = id; sfx.tap(); render(); }

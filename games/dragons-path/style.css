@@ -53,6 +53,11 @@ input { width: 100%; padding: 15px; border-radius: 16px; font-size: 21px; font-w
 .dot { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--c); border: 2px solid #fff; }
 .tag { flex: none; font-size: 12px; padding: 2px 8px; border-radius: 999px; font-weight: 600; }
 
+/* lobby: bots */
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 4px; border-radius: 14px; }
+.seg button { padding: 11px 2px; border-radius: 11px; font-size: 15px; }
+.row .x { flex: none; width: 30px; height: 30px; border-radius: 50%; font-size: 14px; }
+
 /* the game */
 .status { text-align: center; font-size: 19px; min-height: 28px; }
 .board-wrap { width: 100%; max-width: 440px; margin: 0 auto; }

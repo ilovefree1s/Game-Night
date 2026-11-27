@@ -40,3 +40,6 @@
 .warn { color: #ff8095; text-shadow: 0 0 8px rgba(255, 61, 90, 0.7); }
 .banner { background: var(--glass); border: 3px solid var(--c, var(--neon)); box-shadow: 0 0 20px var(--c, var(--neon)), inset 0 0 16px color-mix(in srgb, var(--c, var(--neon)) 40%, transparent); }
 .banner .eyebrow { color: var(--c, var(--neon)); text-shadow: 0 0 10px var(--c, var(--neon)); }
+.seg button { border: 1.5px solid var(--glass-line); color: #fff; }
+.seg button:active { box-shadow: inset 0 0 0 2px var(--neon), 0 0 12px var(--neon); }
+.row .x { background: rgba(255, 255, 255, 0.1); color: var(--muted); }
