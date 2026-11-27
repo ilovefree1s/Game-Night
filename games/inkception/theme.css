@@ -1,0 +1,16 @@
+/* Inkception: neon theme. Lemon-yellow sign; drawings are glowing ink on a dark board. */
+:root { --neon: #f2ff3d; }
+.row, .piece, .tool { background: var(--glass); border: 1.5px solid var(--glass-line); }
+.tag { background: rgba(255, 255, 255, 0.1); color: var(--muted); }
+.tag.host { background: var(--neon); color: #120f18; font-weight: 800; }
+.tag.wait { background: none; }
+.brief h2, .origin h2 { text-shadow: 0 0 8px rgba(255, 255, 255, 0.5), 0 0 22px var(--neon); }
+.pad-wrap, .art-card { background: #0b0910; border: 2.5px solid var(--neon); box-shadow: var(--glow); }
+.art-card { border-width: 1.5px; box-shadow: 0 0 10px color-mix(in srgb, var(--neon) 60%, transparent); }
+.art polyline, .art circle { filter: drop-shadow(0 0 3px currentColor); }
+.sw.on { box-shadow: 0 0 12px var(--c); }
+.tool:active { transform: scale(0.95); }
+.title b.low { color: #ff6b81; text-shadow: 0 0 8px #ff3d5a; }
+.origin { background: var(--glass); border: 3px solid var(--neon); box-shadow: var(--glow); }
+.piece .said { font-family: var(--tube); text-shadow: 0 0 10px var(--neon); }
+.piece .said.none { font-family: inherit; font-size: 17px; color: var(--muted); text-shadow: none; }
