@@ -1,0 +1,536 @@
+/* Short Fuse: game client.
+   When the bomb goes off is decided by the database (supabase/short-fuse/install.sql) and never sent
+   to any phone, so nobody can find the fuse length by poking at the page. The quick challenges are
+   only a speed bump on the holder's phone: the server alone decides who is holding the bomb. */
+(() => {
+  'use strict';
+
+  // ------------------------------------------------------------------ setup
+  const params = new URLSearchParams(location.search);
+  const DEV = params.has('dev') && ['localhost', '127.0.0.1'].includes(location.hostname);
+  const NS = params.get('p') ? `bomb${params.get('p')}_` : 'bomb_';
+  const store = {
+    get(k) { try { return localStorage.getItem(NS + k); } catch { return null; } },
+    set(k, v) { try { v === null ? localStorage.removeItem(NS + k) : localStorage.setItem(NS + k, v); } catch { /* private mode */ } },
+  };
+  const uuid = () => (crypto.randomUUID ? crypto.randomUUID()
+    : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16)));
+  let token = store.get('token');
+  if (!token) { token = uuid(); store.set('token', token); }
+
+  const cfg = window.GAME_HUB || {};
+  const sb = !DEV && window.supabase && cfg.supabaseUrl
+    ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: false } })
+    : null;
+
+  async function rpc(fn, args) {
+    if (DEV) {
+      const res = await fetch('/rpc/' + fn, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(args) });
+      const body = await res.json();
+      if (body.error) throw new Error(body.error);
+      return body.data;
+    }
+    if (!sb) throw new Error('The game server is not configured yet.');
+    const { data, error } = await sb.rpc(fn, args);
+    if (error) throw new Error(error.message || 'Something went wrong.');
+    return data;
+  }
+
+  const COLORS = ['#ff595e', '#1982c4', '#8ac926', '#ffca3a', '#6a4c93', '#ff924c', '#52a675', '#4267ac', '#c5ca30', '#b5179e', '#36949d', '#f15bb5'];
+  const $ = (sel, el = document) => el.querySelector(sel);
+  const app = $('#app');
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // The player's name is picked once (in Settings on the home screen) and shared by every game.
+  const NAME_KEY = 'gn_name' + (params.get('p') || '');
+  const savedName = () => { try { return (localStorage.getItem(NAME_KEY) || '').trim(); } catch { return ''; } };
+  const saveName = (v) => { try { localStorage.setItem(NAME_KEY, v); } catch { /* private mode */ } };
+  let renaming = false;
+  const nameField = () => (savedName() && !renaming
+    ? `<p class="playing-as">Playing as <b>${esc(savedName())}</b> <button type="button" class="link" data-act="rename">Change</button></p><input id="nick-in" type="hidden" value="${esc(savedName())}">`
+    : `<input id="nick-in" maxlength="16" placeholder="Your name" aria-label="Your name" value="${esc(savedName())}" required>`);
+
+  // ------------------------------------------------------------------ sound + toast
+
+  // ------------------------------------------------------------------ sound + toast
+  let muted = store.get('muted') === '1';
+  let actx = null;
+  function ctx() {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    return actx;
+  }
+  function tone(freq, start, dur, type = 'triangle', vol = 0.1, slideTo = 0) {
+    if (muted) return;
+    try {
+      const a = ctx(); const t = a.currentTime + start;
+      const o = a.createOscillator(); const g = a.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq, t);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + 0.05);
+    } catch { /* audio is optional */ }
+  }
+  function noise(dur, vol) {
+    if (muted) return;
+    try {
+      const a = ctx(); const n = Math.floor(a.sampleRate * dur);
+      const buf = a.createBuffer(1, n, a.sampleRate); const d = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2;
+      const src = a.createBufferSource(); src.buffer = buf;
+      const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900;
+      const g = a.createGain(); g.gain.value = vol;
+      src.connect(f).connect(g).connect(a.destination); src.start();
+    } catch { /* audio is optional */ }
+  }
+  const sfx = {
+    tap: () => tone(520, 0, 0.07),
+    good: () => { tone(660, 0, 0.08); tone(990, 0.07, 0.12); },
+    bad: () => tone(140, 0, 0.3, 'sawtooth', 0.09),
+    tick: () => tone(1100, 0, 0.05, 'square', 0.06),
+    beep: () => tone(700, 0, 0.14, 'square', 0.06),
+    lit: () => tone(300, 0, 0.5, 'sawtooth', 0.05, 1200),
+    caught: () => { tone(880, 0, 0.1, 'square', 0.08); tone(880, 0.14, 0.1, 'square', 0.08); },
+    thrown: () => tone(900, 0, 0.25, 'triangle', 0.08, 250),
+    boom: () => { noise(1.4, 0.9); tone(120, 0, 1.1, 'sawtooth', 0.25, 30); },
+    win: () => { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.4)); },
+  };
+  const buzz = (p) => { try { if (navigator.vibrate) navigator.vibrate(p); } catch { /* not supported */ } };
+  let toastTimer = 0;
+  function toast(msg) {
+    const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+  }
+
+  const BOMB = (cls = '') => `<svg class="bomb ${cls}" viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="20" cy="29" r="13.5" stroke-width="3"/><path d="M12.5 26a8 8 0 0 1 5-5.5" stroke-width="2.4"/>
+    <path d="M28 17.5l4.5-4.5 4 4-4.5 4.5" stroke-width="3"/><path d="M34.5 15c1.5-3.5 3.5-5 6-7" stroke-width="2.6"/>
+    <g class="sp" stroke-width="2.4"><path d="M41 2.5v3M45.5 7.5h-3M44.5 3.5l-2 2M44.5 11.5l-2-2M37.5 4l1.8 1.8"/></g></svg>`;
+
+  // ------------------------------------------------------------------ state + sync
+  let S = null; let code = store.get('code'); let offset = 0;
+  let busy = false; let again = false; let offline = false; let channel = null;
+  let openLobby = null;
+  let litAt = 0;                      // when this phone saw the current bomb get lit (only drives the tick speed)
+  let ch = null;                      // the challenge between me and getting rid of the bomb
+  let stage = '';                     // 'challenge' | 'throw' | 'thrown'
+  let lockUntil = 0; let lastKind = '';
+
+  const player = (id) => (S && S.players.find((p) => p.id === id)) || { nickname: 'Someone', slot: 0 };
+  const me = () => player(S.me);
+  const isHost = () => S && S.room.host_id === S.me;
+  const serverNow = () => Date.now() + offset;
+  const inGame = () => S.players.filter((p) => p.in_game);
+  const alive = () => S.players.filter((p) => p.in_game && p.alive);
+  const holding = () => S && S.room.phase === 'play' && S.room.holder_id === S.me;
+  const face = (p, cls = '') => `<span class="face ${cls}" style="--c:${COLORS[p.slot % 12]}">${esc((p.nickname || '?').trim().charAt(0).toUpperCase())}</span>`;
+
+  function accept(state) {
+    if (S && state.room.id === S.room.id && state.room.version < S.room.version) return;
+    const prev = S;
+    S = state; offset = state.now - Date.now();
+    code = state.room.code; store.set('code', code);
+    subscribe(state.room.id);
+    react(prev, state);
+    render();
+  }
+
+  async function refresh() {
+    if (!code) return;
+    if (busy) { again = true; return; }
+    busy = true;
+    try {
+      accept(await rpc('bomb_get_state', { p_code: code, p_token: token }));
+      setOffline(false);
+    } catch (e) {
+      if (/not in this lobby|no longer exists/i.test(e.message)) { leaveLocal(); toast(e.message); } else setOffline(true);
+    } finally {
+      busy = false;
+      if (again) { again = false; refresh(); }
+    }
+  }
+  function setOffline(v) { if (offline !== v) { offline = v; document.body.classList.toggle('offline', v); } }
+
+  function subscribe(roomId) {
+    if (!sb || (channel && channel.roomId === roomId)) return;
+    if (channel) sb.removeChannel(channel);
+    channel = sb.channel('bomb-' + roomId)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'bomb_pings', filter: `room_id=eq.${roomId}` }, refresh)
+      .subscribe();
+    channel.roomId = roomId;
+  }
+
+  function leaveLocal() {
+    if (channel && sb) { sb.removeChannel(channel); channel = null; }
+    S = null; code = null; store.set('code', null); regions = {}; lastScreen = ''; ch = null; stage = ''; render();
+  }
+
+  // Check in every second while a bomb is live (the fuse only burns down on the server when phones ask), slower otherwise.
+  let beatNo = 0;
+  setInterval(() => {
+    beatNo++;
+    const live = S && ['countdown', 'play', 'boom'].includes(S.room.phase);
+    if (live || beatNo % 3 === 0) refresh();
+  }, 900);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  window.addEventListener('online', refresh);
+
+  async function act(fn, args = {}, btn) {
+    if (btn) btn.disabled = true;
+    try { accept(await rpc(fn, { p_code: code, p_token: token, ...args })); return true; }
+    catch (e) { toast(e.message); refresh(); return false; }
+    finally { if (btn && btn.isConnected) btn.disabled = false; }
+  }
+
+  function react(prev, next) {
+    const a = prev && prev.room; const b = next.room;
+    const mine = b.phase === 'play' && b.holder_id === next.me;
+    const wasMine = !!a && a.phase === 'play' && a.holder_id === next.me;
+    if (b.phase === 'play' && (!a || a.phase !== 'play' || a.round_no !== b.round_no)) { litAt = Date.now(); if (a) sfx.lit(); }
+    if (mine && (!wasMine || a.passes !== b.passes)) { newChallenge(); sfx.caught(); buzz([120, 60, 120]); }
+    if (!mine) {
+      if (wasMine && b.phase === 'play') sfx.thrown();
+      ch = null; stage = '';
+    }
+    if (!a) return;
+    if (b.phase === 'boom' && a.phase !== 'boom') {
+      sfx.boom(); buzz(b.loser_id === next.me ? [600, 120, 600, 120, 900] : [250]);
+      const f = $('#flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+    }
+    if (b.phase === 'over' && a.phase !== 'over' && b.winner_ids.includes(next.me)) sfx.win();
+  }
+
+  // ------------------------------------------------------------------ the challenges
+  const rnd = (n) => Math.floor(Math.random() * n);
+  const shuffle = (arr) => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const WIRES = [['RED', '#ff3d3d'], ['BLUE', '#3d8bff'], ['GREEN', '#3ddc84'], ['YELLOW', '#ffd447']];
+  const ODD = [['🙂', '🙃'], ['🐶', '🐱'], ['🍎', '🍏'], ['🔴', '🟠'], ['👍', '👎'], ['🌕', '🌑'], ['⬆️', '⬇️']];
+
+  function newChallenge() {
+    const kinds = ['tap', 'wire', 'math', 'order', 'hold', 'odd'].filter((k) => k !== lastKind);
+    const forced = params.get('ch');
+    const kind = kinds.includes(forced) || forced === lastKind ? forced : kinds[rnd(kinds.length)];
+    lastKind = kind; stage = 'challenge'; lockUntil = 0;
+    if (kind === 'tap') ch = { kind, need: 6 + rnd(5), n: 0 };
+    else if (kind === 'wire') { const w = shuffle(WIRES); ch = { kind, wires: w, want: w[rnd(4)][0] }; }
+    else if (kind === 'math') {
+      const x = 2 + rnd(8); const y = 2 + rnd(8); const plus = rnd(2) === 0; const big = Math.max(x, y); const small = Math.min(x, y);
+      const ans = plus ? x + y : big - small;
+      const opts = new Set([ans]); while (opts.size < 4) { const o = ans + rnd(7) - 3; if (o >= 0) opts.add(o); }
+      ch = { kind, text: plus ? `${x} + ${y}` : `${big} − ${small}`, ans, opts: shuffle([...opts]) };
+    } else if (kind === 'order') ch = { kind, cells: shuffle([1, 2, 3, 4]), next: 1 };
+    else if (kind === 'hold') ch = { kind, ms: 1200, on: false, timer: 0 };
+    else { const [x, y] = shuffle(ODD[rnd(ODD.length)]); ch = { kind, common: x, odd: y, at: rnd(9) }; }
+  }
+
+  function challengeHtml() {
+    const c = ch; let task = ''; let area = '';
+    if (c.kind === 'tap') { task = `Tap the bomb <b>${c.need}</b> times!`; area = `<button class="tap-bomb" data-ch="tap">${BOMB('beat')}<b>${c.need - c.n}</b></button>`; }
+    else if (c.kind === 'wire') { task = `Cut the <b>${c.want}</b> wire!`; area = `<div class="wires">${c.wires.map(([n, col]) => `<button class="wire" data-ch="${n}" aria-label="${n} wire" style="--w:${col}"><i></i></button>`).join('')}</div>`; }
+    else if (c.kind === 'math') { task = `${c.text} = ?`; area = `<div class="grid2">${c.opts.map((o) => `<button class="cell" data-ch="${o}">${o}</button>`).join('')}</div>`; }
+    else if (c.kind === 'order') { task = 'Tap 1, 2, 3, 4 in order!'; area = `<div class="grid2">${c.cells.map((n) => `<button class="cell ${n < c.next ? 'done' : ''}" data-ch="${n}">${n}</button>`).join('')}</div>`; }
+    else if (c.kind === 'hold') { task = 'Hold the button down!'; area = `<button class="hold-btn" data-hold="1" style="--hold:${c.ms}ms"><i></i><span>HOLD</span></button>`; }
+    else { task = 'Tap the odd one out!'; area = `<div class="grid3">${Array.from({ length: 9 }, (_, i) => `<button class="cell" data-ch="${i}">${i === c.at ? c.odd : c.common}</button>`).join('')}</div>`; }
+    return `<div class="hot"><p class="eyebrow">You have the bomb</p><p class="task">${task}</p><div class="play-area" id="play-area">${area}</div></div>`;
+  }
+
+  // Who I'm allowed to throw it to: anyone still in, but not straight back to whoever gave it to me.
+  function targets() {
+    const others = alive().filter((p) => p.id !== S.me);
+    return others.length > 1 ? others.filter((p) => p.id !== S.room.prev_holder_id) : others;
+  }
+  function throwHtml() {
+    const t = targets(); const back = alive().length > 2 ? S.room.prev_holder_id : null;
+    const list = alive().filter((p) => p.id !== S.me);
+    return `<div class="hot"><p class="eyebrow">${stage === 'thrown' ? 'Throwing…' : 'Get rid of it'}</p><p class="task">Throw it to…</p>
+      <div class="play-area"><div class="targets ${list.length <= 3 ? 'few' : ''}">${list.map((p) => `<button class="target" data-throw="${p.id}" ${p.id === back || stage === 'thrown' ? 'disabled' : ''}>${face(p)}<span>${esc(p.nickname)}${p.id === back ? ' (no tag-backs)' : ''}</span></button>`).join('')}</div></div></div>`;
+  }
+
+  function wrong() {
+    lockUntil = Date.now() + 900; sfx.bad(); buzz(80);
+    const el = $('#play-area'); if (el) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
+  }
+  function solved() {
+    sfx.good();
+    const t = targets();
+    if (t.length === 1) throwTo(t[0].id); else { stage = 'throw'; render(); }
+  }
+  async function throwTo(id) {
+    if (stage === 'thrown') return;
+    stage = 'thrown'; render();
+    const ok = await act('bomb_pass', { p_target: id });
+    if (!ok && holding()) { stage = 'throw'; render(); }
+  }
+  function challengeTap(v) {
+    if (!ch || stage !== 'challenge' || Date.now() < lockUntil) return;
+    const c = ch;
+    if (c.kind === 'tap') { c.n++; sfx.tap(); if (c.n >= c.need) solved(); else render(); }
+    else if (c.kind === 'wire') { if (v === c.want) solved(); else wrong(); }
+    else if (c.kind === 'math') { if (Number(v) === c.ans) solved(); else wrong(); }
+    else if (c.kind === 'order') { if (Number(v) === c.next) { c.next++; sfx.tap(); if (c.next > 4) solved(); else render(); } else if (Number(v) > c.next) wrong(); }
+    else if (c.kind === 'odd') { if (Number(v) === c.at) solved(); else wrong(); }
+  }
+
+  // ------------------------------------------------------------------ menu (one shared lobby, no codes)
+  function menuHtml() {
+    return `<section class="menu">
+      <a class="hub-link" href="../../">← All games</a>
+      <div class="logo-bomb">${BOMB('beat')}</div>
+      <h1 class="logo">SHORT FUSE</h1>
+      <p class="tagline">Pass the bomb.<br>Don't be holding it when it blows.</p>
+      <form id="menu-form" autocomplete="off">
+        ${nameField()}
+        <button class="btn primary" id="main-btn" type="submit">Create lobby</button>
+      </form>
+      <p class="lobby-info" id="lobby-info">&nbsp;</p>
+      <button class="link" id="fresh-btn" data-act="fresh" hidden>Start a new lobby instead</button>
+      <details class="how"><summary>How to play</summary>
+        <ol>
+          <li>A lit bomb lands on <b>one phone</b>. That phone turns red and starts ticking.</li>
+          <li>To get rid of it, beat a <b>quick challenge</b>: tap it, cut the right wire, do the sum… then throw it to another player.</li>
+          <li>No throwing it straight back to whoever gave it to you.</li>
+          <li>Nobody knows how long the fuse is. Whoever is holding it when it <b>blows</b> is out.</li>
+          <li>Last one standing wins. (Or play a set number of rounds: fewest blow-ups wins.)</li>
+        </ol>
+      </details>
+      <button class="link" data-act="mute">${muted ? 'Sound is off' : 'Sound is on'}</button>
+    </section>`;
+  }
+  function paintMenu() {
+    const btn = $('#main-btn'); if (!btn) return;
+    const info = $('#lobby-info'); const fresh = $('#fresh-btn');
+    if (openLobby) {
+      const n = openLobby.players.length;
+      btn.textContent = openLobby.phase === 'lobby' ? 'Join lobby' : 'Join (game in progress)';
+      info.textContent = `${openLobby.host || 'Someone'}'s lobby is open · ${n} player${n === 1 ? '' : 's'}: ${openLobby.players.join(', ')}`;
+      fresh.hidden = false;
+    } else {
+      btn.textContent = 'Create lobby';
+      info.textContent = 'No lobby open yet. Create one and everyone else can join.';
+      fresh.hidden = true;
+    }
+  }
+  async function checkLobby() {
+    if (S) return openLobby;
+    try { openLobby = await rpc('bomb_current_lobby', {}); paintMenu(); } catch { /* keep the last answer */ }
+    return openLobby;
+  }
+  setInterval(() => { if (!S && !document.hidden) checkLobby(); }, 3000);
+
+  async function enter(forceNew) {
+    const input = $('#nick-in'); const nickname = input.value.trim();
+    if (!nickname) { toast('Type your name first.'); input.focus(); return; }
+    saveName(nickname); renaming = false;
+    const btn = $('#main-btn'); btn.disabled = true;
+    try {
+      const lobby = forceNew ? null : await checkLobby();
+      const state = lobby
+        ? await rpc('bomb_join_room', { p_code: lobby.code, p_nickname: nickname, p_token: token })
+        : await rpc('bomb_create_room', { p_nickname: nickname, p_token: token });
+      sfx.tap(); S = null; accept(state);
+    } catch (e) { toast(e.message); if (btn.isConnected) btn.disabled = false; }
+  }
+
+  // ------------------------------------------------------------------ pieces of the screen
+  function titleText() {
+    const r = S.room;
+    if (r.phase === 'lobby') return 'Lobby';
+    if (r.phase === 'over') return 'Game over';
+    return r.mode === 'rounds' ? `Round ${r.round_no} of ${r.rounds_total}` : `Round ${r.round_no}`;
+  }
+  const topbar = () => `<header class="topbar">
+    <button class="chip" data-act="leave" aria-label="Leave game">✕</button>
+    <div class="title">${titleText()}</div>
+    <button class="chip" data-act="mute" aria-label="Toggle sound">${muted ? '🔇' : '🔊'}</button>
+  </header>`;
+
+  function roster(list, opts = {}) {
+    return `<ul class="roster">${list.map((p) => `<li class="row ${opts.cls ? opts.cls(p) : ''}">${face(p)}<span class="who">${esc(p.nickname)}${p.id === S.me ? ' <em>(you)</em>' : ''}</span>${opts.mark ? opts.mark(p) : ''}${p.connected ? '' : '<span class="tag">away</span>'}</li>`).join('')}</ul>`;
+  }
+  const strikes = (p) => (p.strikes ? `<span class="count">💥 ${p.strikes}</span>` : '');
+  const scoreMark = (p) => (S.room.mode === 'last' ? (p.alive ? '' : '<span class="tag bad">Out</span>') : strikes(p));
+  const scoreCls = (p) => (S.room.mode === 'last' && !p.alive ? 'out' : '');
+  const seg = (name, cur, opts) => `<div class="seg" role="group">${opts.map(([v, label]) => `<button class="${String(cur) === String(v) ? 'on' : ''}" data-opt="${name}" data-val="${v}" aria-pressed="${String(cur) === String(v)}">${label}</button>`).join('')}</div>`;
+  const FUSE = { short: 'Short fuse', medium: 'Medium fuse', long: 'Long fuse' };
+
+  // ------------------------------------------------------------------ screens
+  function lobbyHtml() {
+    const r = S.room; const host = isHost();
+    const n = Math.min(S.players.filter((p) => p.connected).length, 12);
+    return `<p class="eyebrow">Lobby open</p>
+      <h1>${host ? 'Get everyone in' : "You're in"}</h1>
+      <p class="dim">Everyone else opens this page and taps <b>Join lobby</b>. 2 to 12 players, the more the better.</p>
+      <button class="link" data-act="share">Share the link</button>
+      <h3>Players <span>${S.players.length}</span></h3>
+      ${roster(S.players, { mark: (p) => (p.id === r.host_id ? '<span class="tag host">Host</span>' : '') })}
+      ${host ? `
+        <div class="opt"><span>Game</span>${seg('mode', r.mode, [['last', 'Last one standing'], ['rounds', 'Set rounds']])}</div>
+        ${r.mode === 'rounds' ? `<div class="opt"><span>Rounds · fewest blow-ups wins</span>${seg('rounds', r.rounds_total, [[3, '3'], [5, '5'], [7, '7'], [10, '10']])}</div>` : ''}
+        <div class="opt"><span>Fuse</span>${seg('fuse', r.fuse, [['short', 'Short'], ['medium', 'Medium'], ['long', 'Long']])}</div>
+        <button class="btn primary" data-act="start" ${n < 2 ? 'disabled' : ''}>${n < 2 ? 'Need 1 more player' : 'Light the fuse'}</button>`
+      : `<p class="dim center"><b>${r.mode === 'last' ? 'Last one standing' : `${r.rounds_total} rounds`}</b> · <b>${FUSE[r.fuse]}</b></p>
+         <p class="dim center">Waiting for <b>${esc(player(r.host_id).nickname)}</b> to light the fuse…</p>`}`;
+  }
+
+  function countdownHtml() {
+    return `<div class="stage"><p class="eyebrow">${me().in_game && me().alive ? 'Get ready' : 'Watching'}</p>
+      <div class="big-num" id="count">3</div>
+      <p class="dim">The bomb is about to land on someone…</p></div>`;
+  }
+
+  function playHtml() {
+    const r = S.room;
+    if (holding() && ch) return stage === 'challenge' ? challengeHtml() : throwHtml();
+    const h = player(r.holder_id); const m = me(); const playing = m.in_game && m.alive;
+    return `<div class="holder">${BOMB('small beat')}
+        <p class="eyebrow">${playing ? (r.prev_holder_id === S.me ? 'Phew. For now.' : 'Stay ready') : m.in_game ? "You're out" : 'Watching'}</p>
+        <h1>${esc(h.nickname)} has the bomb</h1>
+        <p class="dim passes">${r.passes} pass${r.passes === 1 ? '' : 'es'} so far</p></div>
+      <h3>${r.mode === 'last' ? 'Still standing' : 'Players'} <span>${r.mode === 'last' ? alive().length : inGame().length}</span></h3>
+      ${roster(inGame(), { cls: (p) => (p.id === r.holder_id ? 'has-bomb' : scoreCls(p)), mark: (p) => (p.id === r.holder_id ? '<span class="tag bad">Bomb</span>' : '') + scoreMark(p) })}`;
+  }
+
+  function boomHtml() {
+    const r = S.room; const l = player(r.loser_id); const mine = r.loser_id === S.me;
+    const left = alive().length;
+    const sub = r.mode === 'last'
+      ? (left <= 1 ? 'That settles it.' : `${mine ? "You're" : esc(l.nickname) + ' is'} out. ${left} left.`)
+      : `Blow-up number ${l.strikes} for ${mine ? 'you' : esc(l.nickname)}.`;
+    return `<div class="boom ${mine ? 'me' : ''}"><p class="word">BOOM!</p>
+        ${face(l, 'big')}
+        <h1>${mine ? 'It blew up on you' : `It blew up on ${esc(l.nickname)}`}</h1>
+        <p class="dim">${sub} It lasted ${r.passes} pass${r.passes === 1 ? '' : 'es'}.</p></div>
+      ${roster(inGame(), { cls: scoreCls, mark: scoreMark })}
+      ${isHost() ? '<button class="btn primary" data-act="next">Keep going</button>' : '<p class="dim center">Next bomb coming up…</p>'}`;
+  }
+
+  function overHtml() {
+    const r = S.room; const w = r.winner_ids.map(player); const iWon = r.winner_ids.includes(S.me);
+    const names = w.map((p) => esc(p.nickname)).join(' & ') || 'Nobody';
+    const order = [...inGame()].sort((a, b) => (r.winner_ids.includes(b.id) - r.winner_ids.includes(a.id)) || (a.strikes - b.strikes));
+    return `<div class="boom"><p class="crown">👑</p>
+        <p class="eyebrow">${r.mode === 'last' ? 'Last one standing' : `Fewest blow-ups after ${r.rounds_total} rounds`}</p>
+        <h1>${iWon ? (w.length > 1 ? 'You share the win!' : 'You win!') : `${names} win${w.length === 1 ? 's' : ''}!`}</h1></div>
+      ${roster(order, { cls: (p) => (r.winner_ids.includes(p.id) ? 'winner' : ''), mark: (p) => (r.winner_ids.includes(p.id) ? '<span class="tag host">Winner</span>' : '') + (r.mode === 'rounds' ? strikes(p) : '') })}
+      ${isHost() ? '<button class="btn primary" data-act="again">Play again</button>' : `<p class="dim center">Waiting for <b>${esc(player(r.host_id).nickname)}</b> to start another game…</p>`}`;
+  }
+
+  // ------------------------------------------------------------------ render
+  let regions = {}; let lastScreen = '';
+  function patch(id, html) {
+    if (regions[id] === html) return;
+    regions[id] = html;
+    const el = document.getElementById(id); if (el) el.innerHTML = html;
+  }
+  function screen(name, skeleton) {
+    if (lastScreen === name) return;
+    lastScreen = name; regions = {};
+    app.innerHTML = skeleton; window.scrollTo(0, 0);
+  }
+
+  function render() {
+    document.body.dataset.phase = S ? S.room.phase : 'menu';
+    document.body.dataset.hot = holding() ? '1' : '0';
+    if (!S) {
+      const first = lastScreen !== 'menu';
+      screen('menu', '<div id="r-menu"></div>');
+      patch('r-menu', menuHtml() + `<!--${muted}-->`);
+      if (!$('#menu-form').dataset.bound) {
+        $('#menu-form').dataset.bound = '1';
+        $('#menu-form').addEventListener('submit', (ev) => { ev.preventDefault(); enter(false); });
+      }
+      paintMenu(); if (first) checkLobby();
+      return;
+    }
+    const ph = S.room.phase;
+    screen('game:' + ph + ':' + S.room.round_no, '<div id="r-top"></div><section><div id="r-main"></div></section>');
+    patch('r-top', topbar());
+    patch('r-main', ({ lobby: lobbyHtml, countdown: countdownHtml, play: playHtml, boom: boomHtml, over: overHtml }[ph])());
+  }
+
+  // Clock work: the 3-2-1, and the tick. The tick speeds up with time since the bomb was lit, on a schedule
+  // that is the same for every fuse, so it raises the pressure without giving away when it will blow.
+  let lastCount = 0; let nextTick = 0;
+  const FUSE_MAX = { short: 25, medium: 45, long: 70 };
+  setInterval(() => {
+    if (!S) return;
+    const r = S.room;
+    if (r.phase === 'countdown' && r.phase_ends_at) {
+      const left = r.phase_ends_at - serverNow(); const n = Math.max(1, Math.ceil(left / 1000));
+      const el = $('#count'); if (el && el.textContent !== String(n)) el.textContent = n;
+      if (n !== lastCount) { lastCount = n; sfx.beep(); }
+      if (left <= 0) refresh();
+    } else lastCount = 0;
+    if (r.phase === 'boom' && r.phase_ends_at && r.phase_ends_at - serverNow() <= 0) refresh();
+    if (r.phase === 'play') {
+      const f = Math.min(1, (Date.now() - litAt) / (FUSE_MAX[r.fuse] * 1000));
+      const gap = 850 - 620 * f;
+      document.body.style.setProperty('--beat', Math.round(gap) + 'ms');
+      if (holding() && Date.now() >= nextTick) { nextTick = Date.now() + gap; sfx.tick(); }
+    }
+  }, 60);
+
+  // ------------------------------------------------------------------ touch
+  function holdStart(btn) {
+    if (!ch || ch.kind !== 'hold' || stage !== 'challenge' || ch.on) return;
+    ch.on = true; btn.classList.add('on'); sfx.tap();
+    ch.timer = setTimeout(() => { if (ch && ch.kind === 'hold' && ch.on) solved(); }, ch.ms);
+  }
+  function holdEnd() {
+    if (!ch || ch.kind !== 'hold' || !ch.on || stage !== 'challenge') return;
+    ch.on = false; clearTimeout(ch.timer);
+    const b = $('.hold-btn'); if (b) b.classList.remove('on');
+  }
+  // Challenge buttons answer on touch-down, not on release: every tenth of a second counts.
+  document.addEventListener('pointerdown', (ev) => {
+    const hb = ev.target.closest('[data-hold]'); if (hb) { ev.preventDefault(); holdStart(hb); return; }
+    const cb = ev.target.closest('[data-ch]'); if (cb) { ev.preventDefault(); challengeTap(cb.dataset.ch); return; }
+    const tb = ev.target.closest('[data-throw]'); if (tb && !tb.disabled) { ev.preventDefault(); throwTo(tb.dataset.throw); }
+  });
+  ['pointerup', 'pointercancel'].forEach((t) => document.addEventListener(t, holdEnd));
+  window.addEventListener('blur', holdEnd);
+  document.addEventListener('contextmenu', (ev) => { if (ev.target.closest('.hot')) ev.preventDefault(); });
+
+  app.addEventListener('click', async (ev) => {
+    const b = ev.target.closest('button'); if (!b || b.disabled) return;
+    const d = b.dataset;
+    if (d.opt) {
+      sfx.tap();
+      const v = d.val;
+      act('bomb_set_options', d.opt === 'mode' ? { p_mode: v } : d.opt === 'fuse' ? { p_fuse: v } : { p_rounds: Number(v) });
+      return;
+    }
+    switch (d.act) {
+      case 'start': sfx.tap(); act('bomb_start_game', {}, b); break;
+      case 'next': sfx.tap(); act('bomb_next', {}, b); break;
+      case 'again': sfx.tap(); act('bomb_play_again', {}, b); break;
+      case 'mute': muted = !muted; store.set('muted', muted ? '1' : '0'); if (!muted) sfx.tap(); regions = {}; render(); break;
+      case 'rename': renaming = true; regions = {}; render(); { const el = $('#nick-in'); if (el) { el.focus(); el.select(); } } break;
+      case 'fresh': enter(true); break;
+      case 'share': {
+        const url = `${location.origin}${location.pathname}`;
+        try {
+          if (navigator.share) await navigator.share({ title: 'Short Fuse', text: 'Join my Short Fuse lobby!', url });
+          else { await navigator.clipboard.writeText(url); toast('Link copied'); }
+        } catch { /* share sheet dismissed */ }
+        break;
+      }
+      case 'leave':
+        if (d.sure) { rpc('bomb_leave_room', { p_code: code, p_token: token }).catch(() => {}); leaveLocal(); }
+        else { d.sure = '1'; b.textContent = 'Leave?'; b.classList.add('danger'); setTimeout(() => { if (b.isConnected) { delete d.sure; b.textContent = '✕'; b.classList.remove('danger'); } }, 2500); }
+        break;
+      default:
+    }
+  });
+
+  // ------------------------------------------------------------------ boot
+  render();
+  if (code) {
+    checkLobby().then((lobby) => {
+      if (lobby && lobby.code !== code) { code = null; store.set('code', null); return; }
+      refresh();
+    });
+  }
+})();

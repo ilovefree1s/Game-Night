@@ -1,0 +1,39 @@
+/* Short Fuse: neon theme. Red-orange sign; the whole phone glows hot while you hold the bomb. */
+:root { --neon: #ff5a36; --spark: #ffd447; }
+.row, .holder, .cell, .wire, .target { background: var(--glass); border: 1.5px solid var(--glass-line); }
+.tag { background: rgba(255, 255, 255, 0.1); color: var(--muted); }
+.tag.host { background: var(--spark); color: #120f18; font-weight: 800; }
+.tag.bad { background: var(--neon); color: #fff; box-shadow: 0 0 10px var(--neon); }
+.row.has-bomb { border-color: var(--neon); box-shadow: var(--glow); }
+.row.winner { border-color: var(--spark); box-shadow: 0 0 14px var(--spark), inset 0 0 12px rgba(255, 212, 71, 0.4); }
+.count { color: #ffb9a6; text-shadow: 0 0 8px var(--neon); }
+
+/* the neon bomb */
+.bomb { color: #fff; filter: drop-shadow(0 0 5px var(--neon)) drop-shadow(0 0 16px var(--neon)); }
+.bomb .sp { color: var(--spark); filter: drop-shadow(0 0 4px var(--spark)); animation: spark 0.5s infinite alternate; transform-origin: 41px 7px; }
+@keyframes spark { from { opacity: 0.55; transform: scale(0.8); } to { opacity: 1; transform: scale(1.15); } }
+.beat { animation: beat var(--beat, 0.8s) infinite; }
+@keyframes beat { 0%, 100% { transform: scale(1); } 12% { transform: scale(1.08); } }
+.big-num { font-family: var(--tube); text-shadow: 0 0 10px #fff, 0 0 30px var(--neon), 0 0 70px var(--neon); }
+.holder { border: 2px solid var(--neon); box-shadow: var(--glow); }
+
+/* holding it */
+body[data-hot='1'] { background-image: radial-gradient(circle at 50% 45%, rgba(255, 60, 20, 0.5), rgba(120, 10, 0, 0.55) 60%, rgba(40, 0, 0, 0.9)), linear-gradient(#200, #200); background-size: auto; animation: heat var(--beat, 0.8s) infinite; }
+@keyframes heat { 0%, 100% { background-color: #2a0500; } 12% { background-color: #6a1200; } }
+body[data-hot='1'] .eyebrow { color: var(--spark); text-shadow: 0 0 10px var(--spark); }
+.task { font-family: var(--tube); text-shadow: 0 0 8px #fff, 0 0 22px var(--neon); }
+.tap-bomb { border: 3px solid var(--neon); background: rgba(8, 6, 12, 0.5); box-shadow: var(--glow-hot); }
+.tap-bomb b { font-family: var(--tube); font-weight: 400; text-shadow: 0 0 10px #000, 0 0 18px var(--neon); }
+.wire { background: rgba(8, 6, 12, 0.55); }
+.wire:active, .cell:active, .target:active:not(:disabled) { transform: scale(0.96); border-color: #fff; }
+.cell { background: rgba(8, 6, 12, 0.6); border: 2px solid rgba(255, 255, 255, 0.35); font-family: var(--tube); }
+.hold-btn { border: 3px solid var(--neon); background: rgba(8, 6, 12, 0.6); box-shadow: var(--glow-hot); font-family: var(--tube); }
+.hold-btn i { background: linear-gradient(#ffd447, #ff5a36); opacity: 0.85; }
+.target { background: rgba(8, 6, 12, 0.6); border: 2.5px solid var(--spark); box-shadow: 0 0 14px rgba(255, 212, 71, 0.6), inset 0 0 12px rgba(255, 212, 71, 0.25); }
+
+/* boom */
+body[data-phase='boom'] { --neon: #ff3d3d; }
+.boom { background: var(--glass); border: 3px solid var(--neon); box-shadow: var(--glow-hot); }
+.boom .word { font-family: var(--tube); color: #fff; text-shadow: 0 0 8px #fff, 0 0 24px var(--spark), 0 0 60px var(--neon), 0 0 110px var(--neon); }
+.boom.me { background: rgba(90, 0, 0, 0.75); }
+body[data-phase='over'] { --neon: #ffd447; }
