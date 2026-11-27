@@ -3,77 +3,89 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#14122b">
+  <meta name="theme-color" content="#120f18">
   <title>Game Night</title>
   <meta name="description" content="Party, board and card games to play together on your phones.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Tilt+Neon&family=Yellowtail&family=Outfit:wght@500;700&display=swap" rel="stylesheet">
   <style>
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; margin: 0; }
     body {
-      margin: 0; min-height: 100dvh; color: #fff; font: 800 17px/1.4 'Nunito', system-ui, sans-serif;
-      background: radial-gradient(70% 45% at 50% 0%, #3a2f8f, transparent 70%), #14122b;
-      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+      min-height: 100dvh; color: #fff; font-family: 'Outfit', system-ui, sans-serif;
+      padding: calc(34px + env(safe-area-inset-top)) 18px calc(34px + env(safe-area-inset-bottom));
+      /* a dim brick wall */
+      background-color: #120f18;
+      background-image:
+        linear-gradient(rgba(10, 8, 14, 0.55), rgba(10, 8, 14, 0.82)),
+        linear-gradient(335deg, #3a2a2e 23px, transparent 23px), linear-gradient(155deg, #33252a 23px, transparent 23px),
+        linear-gradient(335deg, #3a2a2e 23px, transparent 23px), linear-gradient(155deg, #33252a 23px, transparent 23px);
+      background-size: auto, 58px 58px, 58px 58px, 58px 58px, 58px 58px;
+      background-position: 0 0, 0 2px, 4px 35px, 29px 31px, 34px 6px;
     }
-    main { max-width: 720px; margin: 0 auto; padding: 36px 18px 48px; }
-    h1 { font: 400 clamp(44px, 13vw, 72px)/1 'Lilita One', system-ui, sans-serif; margin: 0 0 6px; text-wrap: balance; }
-    h1 span { color: #ffd23f; }
-    .lede { color: #c4bff0; margin: 0 0 28px; }
-    .games { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); padding: 0; margin: 0; list-style: none; }
-    .game { display: block; height: 100%; padding: 20px; border-radius: 22px; text-decoration: none; color: inherit;
-      background: #2a2470; box-shadow: 0 6px 0 rgba(0, 0, 0, 0.3); transition: transform 0.1s; }
-    a.game:hover, a.game:focus-visible { transform: translateY(-3px); outline: 3px solid #ffd23f; outline-offset: 2px; }
-    .game h2 { font: 400 30px/1.05 'Lilita One', system-ui, sans-serif; margin: 10px 0 6px; }
-    .game p { margin: 0; color: #c4bff0; font-size: 15px; }
-    .art { font: 400 26px 'Lilita One', system-ui, sans-serif; display: flex; gap: 8px; }
-    .art b { padding: 4px 12px; border-radius: 10px; font-weight: 400; }
-    .meta { display: inline-block; margin-top: 12px; font-size: 13px; padding: 3px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); }
-    .soon { background: transparent; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.16); color: #8f89c9; }
-    .soon h2 { color: #8f89c9; }
+    main { max-width: 760px; margin: 0 auto; }
+
+    /* the sign */
+    .sign { text-align: center; margin-bottom: 30px; }
+    .sign h1 { font-weight: 400; line-height: 0.9; }
+    .sign .game {
+      display: block; font: 400 clamp(92px, 30vw, 150px)/0.9 'Yellowtail', cursive; color: #ffe6f4; transform: rotate(-5deg);
+      text-shadow: 0 0 6px #fff, 0 0 14px #ff4fa3, 0 0 34px #ff2d92, 0 0 70px #ff2d92;
+      animation: flicker 7s infinite;
+    }
+    .sign .night {
+      display: block; margin-top: 16px; font: 400 clamp(50px, 16vw, 84px)/1 'Tilt Neon', sans-serif; letter-spacing: 0.18em; margin-right: -0.18em; color: #e2fbff;
+      text-shadow: 0 0 5px #fff, 0 0 14px #2de2ff, 0 0 34px #18c6ff, 0 0 60px #18c6ff;
+    }
+    /* the version number, as its own yellow tube sign */
+    .version {
+      display: inline-block; margin-top: 20px; padding: 4px 18px 6px; border-radius: 12px; font: 400 38px/1 'Tilt Neon', sans-serif; letter-spacing: 0.08em;
+      color: #fff7d6; border: 3px solid #ffd447; box-shadow: 0 0 14px #ffc400, inset 0 0 12px #ffc400; text-shadow: 0 0 8px #ffc400, 0 0 20px #ffc400;
+    }
+    @keyframes flicker { 0%, 41%, 43%, 45%, 100% { opacity: 1; } 42%, 44% { opacity: 0.55; } }
+
+    /* the games: each one its own little neon sign */
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; list-style: none; padding: 0; }
+    .tile {
+      display: block; height: 100%; border-radius: 18px; padding: 18px 12px 16px; text-align: center; text-decoration: none; color: #fff;
+      background: rgba(8, 6, 12, 0.55); border: 3px solid var(--c);
+      box-shadow: 0 0 16px var(--c), inset 0 0 16px color-mix(in srgb, var(--c) 55%, transparent);
+      transition: transform 0.12s, box-shadow 0.12s;
+    }
+    .tile .ic { font: 400 40px/1 'Tilt Neon', sans-serif; text-shadow: 0 0 8px var(--c), 0 0 22px var(--c); }
+    .tile h2 { font: 400 25px/1.05 'Tilt Neon', sans-serif; margin-top: 8px; text-shadow: 0 0 6px var(--c), 0 0 18px var(--c); }
+    .tile p { font-size: 13px; color: #b9b3c7; margin-top: 6px; letter-spacing: 0.06em; }
+    .tile:hover, .tile:focus-visible, .tile:active {
+      transform: scale(1.03); outline: none;
+      box-shadow: 0 0 30px var(--c), 0 0 60px color-mix(in srgb, var(--c) 60%, transparent), inset 0 0 22px color-mix(in srgb, var(--c) 70%, transparent);
+    }
+    .grid li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    .grid li:last-child:nth-child(odd) .tile { display: flex; align-items: center; justify-content: center; gap: 18px; text-align: left; }
+    .grid li:last-child:nth-child(odd) .tile h2 { margin: 0; }
+
+    @media (min-width: 700px) {
+      .grid { grid-template-columns: repeat(3, 1fr); }
+      .grid li:last-child:nth-child(odd) { grid-column: auto; }
+      .grid li:last-child:nth-child(odd) .tile { display: block; text-align: center; }
+      .grid li:last-child:nth-child(odd) .tile h2 { margin-top: 8px; }
+    }
+    @media (prefers-reduced-motion: reduce) { .sign .game { animation: none; } .tile { transition: none; } }
   </style>
 </head>
 <body>
   <main>
-    <h1>Game <span>Night</span></h1>
-    <p class="lede">Pick a game, share the room code, play on your phones.</p>
-    <!-- Add a new game: copy an <li> below and point it at games/<your-game>/ -->
-    <ul class="games">
-      <li><a class="game" href="games/over-or-under/">
-        <div class="art"><b style="background:#1e88ff">OVER ▲</b><b style="background:#ff3b4e">UNDER ▼</b></div>
-        <h2>Over or Under</h2>
-        <p>One player guesses the number. Everyone else calls it: is the real answer over or under?</p>
-        <span class="meta">3–20 players · trivia</span>
-      </a></li>
-      <li><a class="game" href="games/in-sync/">
-        <div class="art"><b style="background:#f8fafc;color:#0f172a">17</b><b style="background:#f8fafc;color:#0f172a">42</b><b style="background:#5eead4;color:#04201c">88</b></div>
-        <h2>In Sync</h2>
-        <p>A silent co-op card game. Play every card in rising order, with no turns and no talking.</p>
-        <span class="meta">2–8 players · co-op</span>
-      </a></li>
-      <li><a class="game" href="games/walled-in/">
-        <div class="art"><b style="background:#2a3242">♟</b><b style="background:#f2b544;color:#2b1c00">▬▬</b></div>
-        <h2>Walled In</h2>
-        <p>Race your pawn to the far side of the board, or spend your turn building a wall in someone's way.</p>
-        <span class="meta">2–4 players · strategy</span>
-      </a></li>
-      <li><a class="game" href="games/full-moon/">
-        <div class="art"><b style="background:#f6e7b4;color:#2a2206">🌕</b><b style="background:#191d3a">🐺 ?</b></div>
-        <h2>Full Moon</h2>
-        <p>Werewolf for the whole table. Secret roles on your phones, no moderator, and nobody has to close their eyes.</p>
-        <span class="meta">5–16 players · hidden roles</span>
-      </a></li>
-      <li><a class="game" href="games/fake-it/">
-        <div class="art"><b style="background:#fff;color:#2b1b3d">FAKE</b><b style="background:#ff3d68">IT</b></div>
-        <h2>Fake It</h2>
-        <p>Everyone knows the secret word except the imposter. Trade one-word hints, then use your one and only vote.</p>
-        <span class="meta">3–12 players · bluffing</span>
-      </a></li>
-      <li><div class="game soon">
-        <div class="art">＋</div>
-        <h2>More games soon</h2>
-        <p>Board and card games will show up here as they're built.</p>
-      </div></li>
+    <div class="sign">
+      <h1><span class="game">Game</span><span class="night">NIGHT</span></h1>
+      <!-- Version: bump this number by 0.01 every time the site changes, so everyone can tell they have the latest. -->
+      <span class="version" aria-label="Version 1.01">v1.01</span>
+    </div>
+    <!-- Add a new game: copy an <li>, point it at games/<your-game>/, and pick a glow color with --c. -->
+    <ul class="grid">
+      <li><a class="tile" href="games/over-or-under/" style="--c:#2d8cff"><div class="ic">▲ ▼</div><h2>Over or Under</h2><p>3–20 · TRIVIA</p></a></li>
+      <li><a class="tile" href="games/in-sync/" style="--c:#2dffd0"><div class="ic">1 2 3</div><h2>In Sync</h2><p>2–8 · CO-OP</p></a></li>
+      <li><a class="tile" href="games/walled-in/" style="--c:#ffb62d"><div class="ic">▚▞</div><h2>Walled In</h2><p>2–4 · STRATEGY</p></a></li>
+      <li><a class="tile" href="games/full-moon/" style="--c:#b06bff"><div class="ic">☾</div><h2>Full Moon</h2><p>5–16 · SECRET ROLES</p></a></li>
+      <li><a class="tile" href="games/fake-it/" style="--c:#ff3d7f"><div class="ic">?!</div><div><h2>Fake It</h2><p>3–12 · BLUFFING</p></div></a></li>
     </ul>
   </main>
 </body>
