@@ -10,6 +10,7 @@
   const R = root.WalledRules;
   const rand = (n) => Math.floor(Math.random() * n);
   const pick = (list) => list[rand(list.length)];
+  const EASY_WALL = 0.3;   // how often the easy bot wastes a turn on a wall
 
   const dist = (g, p) => R.distance(g.h, g.v, p.r, p.c, p.goal);
   const others = (g, id) => g.pawns.filter((p) => p.id !== id);
@@ -96,12 +97,18 @@
     if (win) return win;
 
     if (level === 'easy') {
-      // Wanders a bit, and only now and then remembers it has walls.
-      if (moves.length && Math.random() < 0.25) return pick(moves);
-      if (me.walls > 0 && Math.random() < 0.12) { const w = usefulWalls(g, id); if (w.length) return strip(pick(w)); }
-      const steps = (m) => R.distance(g.h, g.v, m.r, m.c, me.goal);
-      const walk = moves.length ? moves.reduce((b, m) => (steps(m) < steps(b) ? m : b)) : null;
-      return walk || anyWall(g, id);
+      // Always heads for its goal by the shortest route. What makes it easy: every so often it spends a
+      // turn dropping a wall more or less anywhere, which rarely helps it and costs it a step.
+      if (me.walls > 0 && Math.random() < EASY_WALL) {
+        for (let i = 0; i < 30; i++) {
+          const k = rand(64); const o = rand(2) ? 'h' : 'v';
+          if (R.wallLegal(g.h, g.v, k, o, g.pawns)) return { kind: 'wall', r: Math.floor(k / 8), c: k % 8, o };
+        }
+      }
+      if (!moves.length) return anyWall(g, id);
+      const steps = (m) => { const d = R.distance(g.h, g.v, m.r, m.c, me.goal); return d < 0 ? Infinity : d; };
+      const best = Math.min(...moves.map(steps));
+      return pick(moves.filter((m) => steps(m) === best));
     }
 
     if (level === 'medium') return strip(greedy(g, id, 0.6)) || anyWall(g, id);
