@@ -32,7 +32,7 @@ Fake It's words are in [`supabase/fake-it/words.sql`](supabase/fake-it/words.sql
 
 Repo **Settings → Pages → Build and deployment → Source: Deploy from a branch**, branch `main`, folder `/ (root)`, **Save**. After a minute the hub is live at:
 
-**https://ilovefree1s.github.io/Over-under/**
+**https://ilovefree1s.github.io/game-night/**
 
 ### 3. Play
 
