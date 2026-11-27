@@ -14,3 +14,10 @@
 .origin { background: var(--glass); border: 3px solid var(--neon); box-shadow: var(--glow); }
 .piece .said { font-family: var(--tube); text-shadow: 0 0 10px var(--neon); }
 .piece .said.none { font-family: inherit; font-size: 17px; color: var(--muted); text-shadow: none; }
+.tag.now { background: none; color: var(--neon); text-shadow: 0 0 8px var(--neon); font-weight: 700; }
+.row.active { border-color: var(--neon); box-shadow: 0 0 12px color-mix(in srgb, var(--neon) 70%, transparent); }
+.origin.end { border-color: #ff4d6d; box-shadow: 0 0 16px #ff4d6d, inset 0 0 14px rgba(255, 77, 109, 0.4); }
+.origin.end .eyebrow { color: #ff8fa3; text-shadow: 0 0 10px #ff4d6d; }
+.origin.end h2 { text-shadow: 0 0 8px rgba(255, 255, 255, 0.5), 0 0 22px #ff4d6d; }
+.lbl { color: var(--neon); font-family: var(--tube); text-shadow: 0 0 10px var(--neon); }
+body[data-turn='1'] .title { color: var(--neon); text-shadow: 0 0 10px var(--neon); }

@@ -12,7 +12,7 @@ A hub of party, board and card games you play together on your phones. No accoun
 | [Short Fuse](games/short-fuse/) | 2–12 | Pass the bomb: beat a quick challenge to throw it to another phone before the hidden fuse runs out. |
 | [Wrong Question](games/wrong-question/) | 3–12 | Everyone answers a question, but one player was secretly asked a different one. Four question styles. |
 | [Dragon's Path](games/dragons-path/) | 2–8 | Lay path tiles in front of your dragon and follow where they lead. Last dragon on the board wins. The host can add bots. |
-| [Inkception](games/inkception/) | 3–10 | Draw a secret prompt, the next player guesses the drawing, the next draws the guess. Then every chain is revealed. |
+| [Inkception](games/inkception/) | 2–6 | One secret word: the first player draws it, the next guesses the drawing, the next draws the guess, once round the table. Then the chain is revealed. |
 
 The site is plain HTML/CSS/JS (no build step) hosted on GitHub Pages. Game rules, scoring and timers run inside a Supabase Postgres database, so phones can't cheat or drift out of sync.
 

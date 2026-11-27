@@ -1,9 +1,10 @@
 /* Inkception: game client.
-   The chains live in the database (supabase/inkception/schema.sql). Each phone is only ever sent the one
-   piece it has to work from: the prompt to draw, or the drawing to guess. Everything else stays hidden
-   until the host reveals it.
+   Follows the Inkception game in Secret Ink: one secret word, one chain, once round the table,
+   one player at a time, each on their own phone. The chain lives in the database
+   (supabase/inkception/schema.sql); only the player whose turn it is gets sent the piece to work from,
+   and nothing else is shown to anyone until the reveal.
 
-   A drawing is a list of strokes: { c: color number, w: pen width, p: [x, y, x, y, ...] } on a 1000 x 1000 board. */
+   A drawing is a list of strokes: { c: marker number, w: pen width, p: [x, y, x, y, ...] } on a 1000 x 1000 board. */
 (() => {
   'use strict';
 
@@ -84,41 +85,41 @@
 
 
   // ------------------------------------------------------------------ ink
-  const INK = ['#ffffff', '#ff4d6d', '#ffd447', '#3ddc84', '#3d9bff', '#c77dff', '#ff9a3d'];
-  const PENS = [9, 20, 40];
+  // Everyone draws with their own marker color.
+  const INK = ['#ff4d6d', '#3d9bff', '#3ddc84', '#ffd447', '#c77dff', '#ff9a3d', '#2dffd0', '#ffffff', '#ff7ad9', '#b6ff3d'];
+  const PEN = 12;
   const num = (v, lo, hi, d) => (Number.isFinite(Number(v)) ? Math.max(lo, Math.min(hi, Number(v))) : d);
 
   // A finished drawing as a picture. Everything in it is checked, since it came from someone else's phone.
   function drawingSvg(strokes) {
     let out = '';
-    for (const s of Array.isArray(strokes) ? strokes.slice(0, 600) : []) {
-      if (!s || !Array.isArray(s.p) || s.p.length < 2) continue;
-      const col = INK[num(s.c, 0, INK.length - 1, 0) | 0]; const w = num(s.w, 2, 60, 9);
-      const pts = s.p.slice(0, 4000).map((v) => num(v, -50, 1050, 0));
+    for (const st of Array.isArray(strokes) ? strokes.slice(0, 600) : []) {
+      if (!st || !Array.isArray(st.p) || st.p.length < 2) continue;
+      const col = INK[num(st.c, 0, INK.length - 1, 0) | 0]; const w = num(st.w, 2, 60, PEN);
+      const pts = st.p.slice(0, 4000).map((v) => num(v, -50, 1050, 0));
       if (pts.length < 4) out += `<circle cx="${pts[0]}" cy="${pts[1]}" r="${w / 2}" fill="${col}" style="color:${col}"/>`;
       else { let str = ''; for (let i = 0; i + 1 < pts.length; i += 2) str += `${pts[i]},${pts[i + 1]} `; out += `<polyline points="${str}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" style="color:${col}"/>`; }
     }
     return `<svg class="art" viewBox="0 0 1000 1000" role="img" aria-label="A drawing">${out}</svg>`;
   }
-  const isBlank = (strokes) => !Array.isArray(strokes) || strokes.length === 0;
 
   // The pad being drawn on right now.
-  const ink = { strokes: [], color: 0, pen: 0, cur: null };
+  const ink = { strokes: [], cur: null };
   let pad = null; let pctx = null;
-  function paintStroke(s) {
+  function paintStroke(st) {
     if (!pctx) return;
     const k = pad.width / 1000;
-    pctx.strokeStyle = pctx.fillStyle = INK[s.c]; pctx.lineWidth = s.w * k; pctx.lineCap = 'round'; pctx.lineJoin = 'round';
-    pctx.shadowColor = INK[s.c]; pctx.shadowBlur = 5 * k;
-    if (s.p.length < 4) { pctx.beginPath(); pctx.arc(s.p[0] * k, s.p[1] * k, (s.w * k) / 2, 0, Math.PI * 2); pctx.fill(); return; }
-    pctx.beginPath(); pctx.moveTo(s.p[0] * k, s.p[1] * k);
-    for (let i = 2; i + 1 < s.p.length; i += 2) pctx.lineTo(s.p[i] * k, s.p[i + 1] * k);
+    pctx.strokeStyle = pctx.fillStyle = INK[st.c]; pctx.lineWidth = st.w * k; pctx.lineCap = 'round'; pctx.lineJoin = 'round';
+    pctx.shadowColor = INK[st.c]; pctx.shadowBlur = 5 * k;
+    if (st.p.length < 4) { pctx.beginPath(); pctx.arc(st.p[0] * k, st.p[1] * k, (st.w * k) / 2, 0, Math.PI * 2); pctx.fill(); return; }
+    pctx.beginPath(); pctx.moveTo(st.p[0] * k, st.p[1] * k);
+    for (let i = 2; i + 1 < st.p.length; i += 2) pctx.lineTo(st.p[i] * k, st.p[i + 1] * k);
     pctx.stroke();
   }
   function repaint() {
     if (!pctx) return;
     pctx.clearRect(0, 0, pad.width, pad.height);
-    for (const s of ink.strokes) paintStroke(s);
+    for (const st of ink.strokes) paintStroke(st);
     if (ink.cur) paintStroke(ink.cur);
   }
   function initPad() {
@@ -129,20 +130,20 @@
     repaint();
     const where = (ev) => { const r = pad.getBoundingClientRect(); return [Math.round(((ev.clientX - r.left) / r.width) * 1000), Math.round(((ev.clientY - r.top) / r.height) * 1000)]; };
     pad.addEventListener('pointerdown', (ev) => {
-      if (locked()) return;
+      if (!canDraw()) return;
       ev.preventDefault(); try { pad.setPointerCapture(ev.pointerId); } catch { /* fine */ }
-      const [x, y] = where(ev); ink.cur = { c: ink.color, w: PENS[ink.pen], p: [x, y] }; paintStroke(ink.cur);
+      const [x, y] = where(ev); ink.cur = { c: me().slot % INK.length, w: PEN, p: [x, y] }; paintStroke(ink.cur);
     });
     pad.addEventListener('pointermove', (ev) => {
-      const s = ink.cur; if (!s) return;
+      const st = ink.cur; if (!st) return;
       ev.preventDefault();
-      const [x, y] = where(ev); const n = s.p.length; const dx = x - s.p[n - 2]; const dy = y - s.p[n - 1];
+      const [x, y] = where(ev); const n = st.p.length; const dx = x - st.p[n - 2]; const dy = y - st.p[n - 1];
       if (dx * dx + dy * dy < 36 || n > 3000) return;
-      s.p.push(x, y);
+      st.p.push(x, y);
       // only the newest bit of line needs painting
       const k = pad.width / 1000;
-      pctx.strokeStyle = INK[s.c]; pctx.lineWidth = s.w * k; pctx.lineCap = 'round'; pctx.shadowColor = INK[s.c]; pctx.shadowBlur = 5 * k;
-      pctx.beginPath(); pctx.moveTo(s.p[n - 2] * k, s.p[n - 1] * k); pctx.lineTo(x * k, y * k); pctx.stroke();
+      pctx.strokeStyle = INK[st.c]; pctx.lineWidth = st.w * k; pctx.lineCap = 'round'; pctx.shadowColor = INK[st.c]; pctx.shadowBlur = 5 * k;
+      pctx.beginPath(); pctx.moveTo(st.p[n - 2] * k, st.p[n - 1] * k); pctx.lineTo(x * k, y * k); pctx.stroke();
     });
     const end = () => { if (!ink.cur) return; if (ink.strokes.length < 500) ink.strokes.push(ink.cur); ink.cur = null; render(); };
     pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end);
@@ -152,18 +153,15 @@
   let S = null; let code = store.get('code'); let offset = 0;
   let busy = false; let again = false; let offline = false; let channel = null;
   let openLobby = null;
-  let task = null; let taskKey = ''; let sent = false; let sending = false;   // this step's job
-  let chain = null; let chainKey = '';                                        // the chain being revealed
-  let shownStep = -1;
+  let task = null; let taskKey = ''; let sending = false;      // my turn: the piece I'm working from
+  let chain = null; let chainKey = '';                         // the finished chain
 
   const player = (id) => (S && S.players.find((p) => p.id === id)) || { nickname: 'Someone', slot: 0 };
   const me = () => player(S.me);
   const isHost = () => S && S.room.host_id === S.me;
-  const serverNow = () => Date.now() + offset;
-  const inGame = () => S.players.filter((p) => p.in_game);
-  const face = (p) => `<span class="face" style="--c:${COLORS[p.slot % 12]}">${esc((p.nickname || '?').trim().charAt(0).toUpperCase())}</span>`;
-  const done = () => sent || me().done || (task && task.done);
-  const locked = () => !S || S.room.phase !== 'play' || !task || task.kind !== 'draw' || done() || sending;
+  const myTurn = () => S && S.room.phase === 'play' && S.room.turn_id === S.me;
+  const face = (p) => `<span class="face" style="--c:${INK[p.slot % INK.length]}">${esc((p.nickname || '?').trim().charAt(0).toUpperCase())}</span>`;
+  const canDraw = () => myTurn() && task && task.kind === 'draw' && !sending;
 
   function accept(state) {
     if (S && state.room.id === S.room.id && state.room.version < S.room.version) return;
@@ -176,21 +174,21 @@
     render();
   }
 
-  // Fetches what this phone needs for the current step (my job) or the current reveal (the chain on show).
+  // Fetches what this phone needs: the piece to work from on my turn, or the whole chain at the reveal.
   async function loadWork() {
     const r = S.room;
-    if (r.phase === 'play' && me().in_game) {
+    if (myTurn()) {
       const key = `${r.id}:${r.round_no}:${r.step}`;
       if (key !== taskKey) {
-        taskKey = key; task = null; sent = false; sending = false; ink.strokes = []; ink.cur = null;
+        taskKey = key; task = null; sending = false; ink.strokes = []; ink.cur = null;
         try { const t = await rpc('inkc_get_task', { p_code: code, p_token: token }); if (taskKey === key && t && t.step === r.step) { task = t; render(); } else if (taskKey === key) taskKey = ''; }
         catch { if (taskKey === key) taskKey = ''; }
       }
     } else if (r.phase === 'reveal') {
-      const key = `${r.id}:${r.round_no}:${r.reveal_chain}`;
+      const key = `${r.id}:${r.round_no}`;
       if (key !== chainKey) {
         chainKey = key; chain = null;
-        try { const c = await rpc('inkc_get_chain', { p_code: code, p_token: token, p_chain: r.reveal_chain }); if (chainKey === key && c) { chain = c; render(); } else if (chainKey === key) chainKey = ''; }
+        try { const c = await rpc('inkc_get_chain', { p_code: code, p_token: token }); if (chainKey === key && c) { chain = c; render(); } else if (chainKey === key) chainKey = ''; }
         catch { if (chainKey === key) chainKey = ''; }
       }
     }
@@ -240,30 +238,36 @@
   function react(prev, next) {
     const a = prev && prev.room; const b = next.room;
     if (!a) return;
-    if (b.phase === 'play' && (a.phase !== 'play' || a.step !== b.step || a.round_no !== b.round_no)) { sfx.deal(); if (navigator.vibrate) navigator.vibrate(60); }
+    if (b.phase === 'play' && b.turn_id === next.me && (a.turn_id !== next.me || a.step !== b.step || a.round_no !== b.round_no)) { sfx.alarm(); if (navigator.vibrate) navigator.vibrate([120, 60, 120]); }
+    else if (b.phase === 'play' && (a.phase !== 'play' || a.step !== b.step)) sfx.tap();
     if (b.phase === 'reveal' && a.phase !== 'reveal') sfx.win();
-    if (b.phase === 'reveal' && a.phase === 'reveal' && (a.reveal_step !== b.reveal_step || a.reveal_chain !== b.reveal_chain)) sfx.tap();
   }
 
-  // Hands in this step's work. Also called by the clock when time runs out.
-  async function handIn(auto) {
-    if (!task || done() || sending) return;
-    const step = task.step; const args = { p_step: step };
+  // Hands in my drawing or my guess and passes the chain on.
+  async function handIn() {
+    if (!task || !myTurn() || sending) return;
+    const args = { p_step: task.step };
     if (task.kind === 'draw') {
       if (ink.cur) { ink.strokes.push(ink.cur); ink.cur = null; }
-      if (!auto && !ink.strokes.length) { toast('Draw something first.'); return; }
+      if (!ink.strokes.length) { toast('Draw something first.'); return; }
       args.p_drawing = ink.strokes;
     } else {
       const el = $('#guess-in'); const v = el ? el.value.trim() : '';
-      if (!auto && !v) { toast('Type a guess first.'); if (el) el.focus(); return; }
+      if (!v) { toast('Type your best guess first.'); if (el) el.focus(); return; }
       args.p_guess = v;
     }
     sending = true; render();
-    try { const st = await rpc('inkc_submit', { p_code: code, p_token: token, ...args }); sent = true; sending = false; sfx.tap(); accept(st); }
+    try { const st = await rpc('inkc_submit', { p_code: code, p_token: token, ...args }); sending = false; sfx.deal(); accept(st); }
     catch (e) { sending = false; toast(e.message); render(); }
   }
 
   // ------------------------------------------------------------------ menu (one shared lobby, no codes)
+  const HOW = `<ol>
+      <li>One player gets a <b>secret word</b> and draws it. Nobody else sees the word, only the drawing.</li>
+      <li>The next only sees the drawing, and writes what they think it is.</li>
+      <li>The next draws that guess. Draw, guess, draw, guess, once round the table.</li>
+      <li>Then the whole chain is revealed next to the word it started as.</li>
+    </ol>`;
   function menuHtml() {
     return `<section class="menu">
       <a class="hub-link" href="../../">← All games</a>
@@ -275,15 +279,7 @@
       </form>
       <p class="lobby-info" id="lobby-info">&nbsp;</p>
       <button class="link" id="fresh-btn" data-act="fresh" hidden>Start a new lobby instead</button>
-      <details class="how"><summary>How to play</summary>
-        <ol>
-          <li>Everyone gets a different <b>secret prompt</b> and draws it. Nobody else sees the words, only your drawing.</li>
-          <li>The drawings move one player along. You see <b>only a drawing</b> and type what you think it is.</li>
-          <li>The guesses move along. Now you <b>draw that guess</b>. Draw, guess, draw, guess…</li>
-          <li>At the end the host reveals each chain piece by piece, next to the prompt it started as.</li>
-          <li>No points. Just see how badly it went wrong.</li>
-        </ol>
-      </details>
+      <details class="how"><summary>How it goes</summary>${HOW}</details>
       <button class="link" data-act="mute">${muted ? 'Sound is off' : 'Sound is on'}</button>
     </section>`;
   }
@@ -292,7 +288,7 @@
     const info = $('#lobby-info'); const fresh = $('#fresh-btn');
     if (openLobby) {
       const n = openLobby.players.length;
-      btn.textContent = openLobby.phase === 'lobby' ? 'Join lobby' : 'Join (game in progress)';
+      btn.textContent = openLobby.phase === 'lobby' ? 'Join lobby' : 'Join (chain in progress)';
       info.textContent = `${openLobby.host || 'Someone'}'s lobby is open · ${n} player${n === 1 ? '' : 's'}: ${openLobby.players.join(', ')}`;
       fresh.hidden = false;
     } else {
@@ -326,8 +322,8 @@
   function titleText() {
     const r = S.room;
     if (r.phase === 'lobby') return 'Lobby';
-    if (r.phase === 'reveal') return `Chain ${r.reveal_chain + 1} of ${r.n}`;
-    return `Step ${r.step + 1} of ${r.steps_total} · <b id="clock"></b>`;
+    if (r.phase === 'reveal') return 'The reveal';
+    return `Step ${r.step + 1} of ${r.steps_total}`;
   }
   const topbar = () => `<header class="topbar">
     <button class="chip" data-act="leave" aria-label="Leave game">✕</button>
@@ -335,72 +331,76 @@
     <button class="chip" data-act="mute" aria-label="Toggle sound">${muted ? '🔇' : '🔊'}</button>
   </header>`;
 
-  const roster = (list, mark) => `<ul class="roster">${list.map((p) => `<li class="row">${face(p)}<span class="who">${esc(p.nickname)}${p.id === S.me ? ' <em>(you)</em>' : ''}</span>${mark ? mark(p) : ''}${p.connected ? '' : '<span class="tag">away</span>'}</li>`).join('')}</ul>`;
-  const seg = (cur, opts) => `<div class="seg" role="group">${opts.map(([v, label]) => `<button class="${cur === v ? 'on' : ''}" data-secs="${v}" aria-pressed="${cur === v}">${label}</button>`).join('')}</div>`;
+  const row = (p, mark, cls = '') => `<li class="row ${cls}">${face(p)}<span class="who">${esc(p.nickname)}${p.id === S.me ? ' <em>(you)</em>' : ''}</span>${mark || ''}${p.connected ? '' : '<span class="tag">away</span>'}</li>`;
 
   // ------------------------------------------------------------------ screens: each returns { head, pad, tools, main }
   function lobbyView() {
     const r = S.room; const host = isHost();
-    const n = Math.min(S.players.filter((p) => p.connected).length, 10);
+    const n = S.players.filter((p) => p.connected).length;
     return { main: `<p class="eyebrow">Lobby open</p>
-      <h1>${host ? 'Get everyone in' : "You're in"}</h1>
-      <p class="dim">Everyone else opens this page and taps <b>Join lobby</b>. 3 to 10 players, each on their own phone.</p>
+      <h1>${host ? "Who's playing?" : "You're in"}</h1>
+      <p class="dim">Everyone else opens this page and taps <b>Join lobby</b>. 2 to 6 players, each on their own phone.</p>
       <button class="link" data-act="share">Share the link</button>
       <h3>Players <span>${S.players.length}</span></h3>
-      ${roster(S.players, (p) => (p.id === r.host_id ? '<span class="tag host">Host</span>' : ''))}
-      ${host ? `<div class="opt"><span>Time to draw</span>${seg(r.draw_secs, [[45, '45 sec'], [60, '1 min'], [90, '1½ min']])}</div>
-        <button class="btn primary" data-act="start" ${n < 3 ? 'disabled' : ''}>${n < 3 ? `Need ${3 - n} more player${3 - n === 1 ? '' : 's'}` : 'Start the chain'}</button>`
+      <ul class="roster">${S.players.map((p) => row(p, p.id === r.host_id ? '<span class="tag host">Host</span>' : '')).join('')}</ul>
+      ${n > 6 ? '<p class="dim center">A chain is 6 players. The first 6 to join are in this one; the rest watch.</p>' : ''}
+      <details class="how" open><summary>How it goes</summary>${HOW}</details>
+      ${host ? `<button class="btn primary" data-act="start" ${n < 2 ? 'disabled' : ''}>${n < 2 ? 'Need 1 more player' : 'Start the chain'}</button>`
       : `<p class="dim center">Waiting for <b>${esc(player(r.host_id).nickname)}</b> to start the chain…</p>`}` };
   }
 
+  // Everyone's place in the chain, and how far it has got. No words or drawings: those stay secret.
+  function chainList() {
+    const r = S.room;
+    return `<ul class="roster">${r.order.map((id, i) => {
+      const p = player(id); const kind = i % 2 ? 'guesses' : 'draws';
+      const mark = i < r.step ? `<span class="tag host">${i % 2 ? 'Guessed' : 'Drew'}</span>` : i === r.step ? `<span class="tag now">${i % 2 ? 'Guessing' : 'Drawing'}…</span>` : `<span class="tag wait">${kind}</span>`;
+      return row(p, mark, i === r.step ? 'active' : '');
+    }).join('')}</ul>`;
+  }
+
   function playView() {
-    const r = S.room; const m = me(); const all = inGame(); const n = all.filter((p) => p.done).length;
-    const waitList = roster(all, (p) => (p.done ? '<span class="tag host">Done</span>' : `<span class="tag wait">${r.step % 2 ? 'guessing' : 'drawing'}</span>`));
-    if (!m.in_game) return { main: `<h1>A chain is running</h1><p class="dim">You joined after it started, so you're watching this one. You'll be dealt in next round.</p>${waitList}` };
-    if (!task) return { main: '<p class="dim center">Getting your next piece…</p>' };
-    if (done()) {
-      return { main: `<p class="eyebrow center">Handed in</p><h1 class="center">${n === all.length ? 'Passing everything along…' : 'Waiting for the rest'}</h1>
-        <p class="dim center">${n} of ${all.length} done. It moves on when everyone's in or the clock runs out.</p>${waitList}` };
+    const r = S.room; const t = player(r.turn_id); const drawStep = r.step % 2 === 0;
+    if (!myTurn()) {
+      const m = me();
+      return { main: `<p class="eyebrow center">${m.in_game ? (r.order.indexOf(S.me) < r.step ? 'Your part is done' : 'Your turn is coming') : "You're watching this chain"}</p>
+        <h1 class="center">${esc(t.nickname)} is ${drawStep ? 'drawing' : 'guessing'}…</h1>
+        <p class="dim center">${drawStep ? (r.step === 0 ? 'They have the secret word.' : 'They are drawing the last guess.') : 'They only get to see the last drawing.'} Nobody else sees anything until the reveal.</p>
+        ${chainList()}
+        ${isHost() && !t.connected ? `<button class="link" data-act="skip">${esc(t.nickname)} is away. Skip them</button>` : ''}` };
     }
+    if (!task) return { main: '<p class="dim center">Getting your piece of the chain…</p>' };
     if (task.kind === 'draw') {
       return {
-        head: `<div class="brief"><p class="eyebrow">${task.step === 0 ? 'Your secret prompt. Draw it!' : `${esc(task.from || 'Someone')} guessed this. Draw it!`}</p><h2>${esc(task.prompt || 'Anything you like')}</h2></div>`,
+        head: `<div class="brief"><p class="eyebrow">${task.step === 0 ? 'Your secret word — draw it' : `${esc(task.from || 'Someone')} guessed — draw it`}</p><h2>${task.step === 0 ? esc(task.word) : `“${esc(task.word)}”`}</h2></div>`,
         pad: '<div class="pad-wrap"><canvas id="pad" aria-label="Drawing board"></canvas></div>',
-        tools: `<div class="tools">${INK.map((c, i) => `<button class="sw ${i === ink.color ? 'on' : ''}" data-color="${i}" style="--c:${c}" aria-label="Color ${i + 1}" aria-pressed="${i === ink.color}"></button>`).join('')}</div>
-          <div class="tools"><button class="tool" data-act="pen" aria-label="Pen size"><i style="width:${6 + ink.pen * 7}px;height:${6 + ink.pen * 7}px"></i>Pen</button>
-            <button class="tool" data-act="undo" ${ink.strokes.length ? '' : 'disabled'}>↶ Undo</button><button class="tool" data-act="clear" ${ink.strokes.length ? '' : 'disabled'}>Clear</button></div>`,
-        main: `<button class="btn primary" data-act="done" ${sending ? 'disabled' : ''}>${sending ? 'Handing in…' : 'Done'}</button>
-          <p class="dim center">No words or letters. It hands itself in when the clock runs out.</p>`,
+        tools: `<div class="tools"><p class="dim">No words, no letters, no numbers.</p><button class="tool" data-act="undo" ${ink.strokes.length ? '' : 'disabled'}>↶ Undo</button></div>`,
+        main: `<button class="btn primary" data-act="done" ${sending ? 'disabled' : ''}>${sending ? 'Sending…' : task.last ? 'Done — reveal the chain' : 'Done — pass it on'}</button>`,
       };
     }
     return {
-      head: `<div class="brief"><p class="eyebrow">${esc(task.from || 'Someone')} drew this</p><h2>What is it?</h2></div>
-        <div class="art-card">${isBlank(task.drawing) ? '' : drawingSvg(task.drawing)}</div>${isBlank(task.drawing) ? '<p class="dim center">They ran out of time. Guess anyway!</p>' : ''}`,
-      main: `<form class="guess-form" id="guess-form" autocomplete="off"><input id="guess-in" maxlength="60" placeholder="Your best guess" aria-label="Your guess" enterkeyhint="done">
-        <button class="btn primary" type="submit" ${sending ? 'disabled' : ''}>${sending ? 'Handing in…' : 'Lock it in'}</button></form>`,
+      head: `<div class="brief"><p class="eyebrow">Guess the drawing</p><h2>${esc(task.from || 'Someone')} drew this. What is it?</h2></div>
+        <div class="art-card">${drawingSvg(task.drawing)}</div>`,
+      main: `<form class="guess-form" id="guess-form" autocomplete="off"><label class="lbl" for="guess-in">I think it's…</label><input id="guess-in" maxlength="40" placeholder="your best guess" enterkeyhint="done">
+        <button class="btn primary" type="submit" ${sending ? 'disabled' : ''}>${sending ? 'Sending…' : task.last ? 'Lock it in — reveal the chain' : 'Lock it in — pass it on'}</button></form>`,
     };
   }
 
   function revealView() {
-    const r = S.room; const host = isHost(); const L = r.steps_total;
+    const r = S.room; const host = isHost();
     if (!chain) return { main: '<p class="dim center">Opening the chain…</p>' };
-    const owner = chain.entries[0] ? player(chain.entries[0].player_id) : null;
-    let out = `<div class="origin"><p class="eyebrow">${owner ? esc(owner.nickname) + "'s chain started as" : 'It started as'}</p><h2>${esc(chain.prompt)}</h2></div>`;
-    chain.entries.slice(0, r.reveal_step).forEach((e, i) => {
-      const p = player(e.player_id); const newest = i === r.reveal_step - 1;
-      out += `<p class="arrow">↓</p><div class="piece ${newest ? 'pop' : ''}" ${newest ? 'id="newest"' : ''}><div class="by">${face(p)}<span><b>${esc(p.nickname)}</b> ${e.step % 2 ? 'guessed' : 'drew'}</span></div>
-        ${e.step % 2 ? (e.guess ? `<p class="said">${esc(e.guess)}</p>` : '<p class="said none">(no guess in time)</p>')
-          : (isBlank(e.drawing) ? '<p class="said none">(ran out of time)</p>' : `<div class="art-card">${drawingSvg(e.drawing)}</div>`)}</div>`;
+    const guesses = chain.entries.filter((e) => e.step % 2 === 1 && e.guess);
+    const ended = guesses.length ? guesses[guesses.length - 1].guess : null;
+    let out = `<div class="ends"><div class="origin"><p class="eyebrow">It started as</p><h2>${esc(chain.prompt)}</h2></div>
+      ${ended ? `<div class="origin end"><p class="eyebrow">It ended as</p><h2>${esc(ended)}</h2></div>` : ''}</div>
+      <h3>How it got there</h3>`;
+    chain.entries.forEach((e, i) => {
+      const p = player(e.player_id);
+      out += `${i ? '<p class="arrow">↓</p>' : ''}<div class="piece"><div class="by">${face(p)}<span><b>${esc(p.nickname)}</b> ${e.step % 2 ? 'guessed' : 'drew'}</span></div>
+        ${e.step % 2 ? `<p class="said">“${esc(e.guess)}”</p>` : `<div class="art-card">${drawingSvg(e.drawing)}</div>`}</div>`;
     });
-    const more = r.reveal_step < L; const lastChain = r.reveal_chain >= r.n - 1;
-    let foot;
-    if (host) {
-      foot = more ? `<button class="btn primary" data-act="next">${r.reveal_step === 0 ? 'Reveal the chain' : 'Show the next piece'}</button>`
-        : !lastChain ? '<button class="btn primary" data-act="next">Next chain</button>'
-          : '<button class="btn primary" data-act="start">Play again</button><button class="link" data-act="lobby">Back to the lobby</button>';
-    } else {
-      foot = `<p class="dim center">${more || !lastChain ? `<b>${esc(player(r.host_id).nickname)}</b> is revealing…` : `That's all of them. Waiting for <b>${esc(player(r.host_id).nickname)}</b> to start another…`}</p>`;
-    }
+    const foot = host ? '<button class="btn primary" data-act="start">Play again</button><button class="link" data-act="lobby">Change players</button>'
+      : `<p class="dim center">Waiting for <b>${esc(player(r.host_id).nickname)}</b> to start another chain…</p>`;
     return { main: `<div class="chain">${out}</div>${foot}` };
   }
 
@@ -409,12 +409,11 @@
   function patch(id, html) {
     if (regions[id] === html) return false;
     // Don't wipe a guess someone is in the middle of typing.
-    const typing = document.activeElement && document.activeElement.id === 'guess-in' ? document.activeElement.value : null;
-    const kept = id === 'r-main' && $('#guess-in') ? $('#guess-in').value : null;
+    const g0 = $('#guess-in'); const kept = id === 'r-main' && g0 ? g0.value : null; const typing = document.activeElement === g0;
     regions[id] = html;
     const el = document.getElementById(id); if (el) el.innerHTML = html;
     const g = $('#guess-in');
-    if (g && kept !== null) { g.value = kept; if (typing !== null) g.focus(); }
+    if (g && kept !== null) { g.value = kept; if (typing) g.focus(); }
     return true;
   }
   function screen(name, skeleton) {
@@ -425,6 +424,7 @@
 
   function render() {
     document.body.dataset.phase = S ? S.room.phase : 'menu';
+    document.body.dataset.turn = myTurn() ? '1' : '0';
     if (!S) {
       const first = lastScreen !== 'menu';
       screen('menu', '<div id="r-menu"></div>');
@@ -437,43 +437,25 @@
       return;
     }
     const r = S.room;
-    screen(`game:${r.phase}:${r.round_no}:${r.phase === 'play' ? r.step : r.reveal_chain}`, '<div id="r-top"></div><section><div id="r-head"></div><div id="r-pad"></div><div id="r-tools"></div><div id="r-main"></div></section>');
+    screen(`game:${r.phase}:${r.round_no}:${r.phase === 'play' ? r.step + ':' + myTurn() : ''}`, '<div id="r-top"></div><section><div id="r-head"></div><div id="r-pad"></div><div id="r-tools"></div><div id="r-main"></div></section>');
     const v = ({ lobby: lobbyView, play: playView, reveal: revealView }[r.phase])();
     patch('r-top', topbar());
     patch('r-head', v.head || '');
     if (patch('r-pad', v.pad || '')) initPad();
     patch('r-tools', v.tools || '');
     patch('r-main', v.main || '');
-    if (r.phase === 'reveal' && chain) {
-      const key = r.reveal_chain * 100 + r.reveal_step;
-      if (key !== shownStep) { shownStep = key; const el = document.getElementById('newest'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); else window.scrollTo(0, 0); }
-    }
-    tickClock();
   }
-
-  function tickClock() {
-    if (!S || S.room.phase !== 'play' || !S.room.phase_ends_at) return;
-    const left = S.room.phase_ends_at - serverNow(); const el = $('#clock');
-    if (el) { const s = Math.max(0, Math.ceil(left / 1000)); el.textContent = s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : s + 's'; el.classList.toggle('low', s <= 10); }
-    if (left <= 0 && task && !done() && !sending) handIn(true);        // time's up: whatever is on the board goes in
-    if (left <= -4500) refresh();
-  }
-  setInterval(tickClock, 250);
   window.addEventListener('resize', () => { if (pad && pad.isConnected) { const w = pad.getBoundingClientRect().width; if (Math.abs(w * Math.min(2, window.devicePixelRatio || 1) - pad.width) > 40) { regions['r-pad'] = ''; render(); } } });
 
   // ------------------------------------------------------------------ touch
-  app.addEventListener('submit', (ev) => { if (ev.target.id === 'guess-form') { ev.preventDefault(); handIn(false); } });
+  app.addEventListener('submit', (ev) => { if (ev.target.id === 'guess-form') { ev.preventDefault(); handIn(); } });
   app.addEventListener('click', async (ev) => {
     const b = ev.target.closest('button'); if (!b || b.disabled || (b.form && b.type === 'submit')) return;
     const d = b.dataset;
-    if (d.color) { ink.color = Number(d.color); render(); return; }
-    if (d.secs) { sfx.tap(); act('inkc_set_draw_time', { p_secs: Number(d.secs) }); return; }
     switch (d.act) {
-      case 'pen': ink.pen = (ink.pen + 1) % PENS.length; render(); break;
       case 'undo': ink.strokes.pop(); repaint(); render(); break;
-      case 'clear': if (d.sure) { ink.strokes = []; repaint(); render(); } else { d.sure = '1'; b.textContent = 'Sure?'; setTimeout(() => { if (b.isConnected) { delete d.sure; b.textContent = 'Clear'; } }, 2000); } break;
-      case 'done': handIn(false); break;
-      case 'next': act('inkc_reveal_next', {}, b); break;
+      case 'done': handIn(); break;
+      case 'skip': act('inkc_skip', {}, b); break;
       case 'start': sfx.tap(); act('inkc_start_round', {}, b); break;
       case 'lobby': sfx.tap(); act('inkc_back_to_lobby', {}, b); break;
       case 'mute': muted = !muted; store.set('muted', muted ? '1' : '0'); if (!muted) sfx.tap(); regions['r-top'] = ''; regions['r-menu'] = ''; render(); break;
