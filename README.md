@@ -8,6 +8,7 @@ A hub of party, board and card games you play together on your phones. No accoun
 | [In Sync](games/in-sync/) | 2–8 | Silent co-op: play every card in rising order with no turns and no talking. |
 | [Walled In](games/walled-in/) | 2–4 | Race a pawn across a 9×9 board, or place walls to slow everyone else down. The host can add Easy, Medium or Hard bots. |
 | [Full Moon](games/full-moon/) | 5–16 | Werewolf with secret roles on each phone. No moderator needed. |
+| [Fake It](games/fake-it/) | 3–12 | Everyone gets the same secret word except the imposter(s). One-word hints, then a single group vote. |
 
 The site is plain HTML/CSS/JS (no build step) hosted on GitHub Pages. Game rules, scoring and timers run inside a Supabase Postgres database, so phones can't cheat or drift out of sync.
 
@@ -20,7 +21,9 @@ The site is plain HTML/CSS/JS (no build step) hosted on GitHub Pages. Game rules
 
 That creates the game's private tables and functions and loads the 300 questions. It is safe to run again later (it resets any games in progress).
 
-For the other games, do the same with the `install.sql` in [`supabase/in-sync/`](supabase/in-sync/install.sql), [`supabase/walled-in/`](supabase/walled-in/install.sql) and [`supabase/full-moon/`](supabase/full-moon/install.sql). Each game keeps to its own schema (`ou`, `insync`, `walls`, `wolf`).
+For the other games, do the same with the `install.sql` in [`supabase/in-sync/`](supabase/in-sync/install.sql), [`supabase/walled-in/`](supabase/walled-in/install.sql) and [`supabase/full-moon/`](supabase/full-moon/install.sql) and [`supabase/fake-it/`](supabase/fake-it/install.sql). Each game keeps to its own schema (`ou`, `insync`, `walls`, `wolf`, `fakeit`).
+
+Fake It's words are in [`supabase/fake-it/words.sql`](supabase/fake-it/words.sql): add rows with new ids and run that file again.
 
 ### 2. Turn on GitHub Pages
 
