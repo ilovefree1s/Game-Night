@@ -6,6 +6,15 @@
   <meta name="theme-color" content="#120f18">
   <title>Game Night</title>
   <meta name="description" content="Party, board and card games to play together on your phones.">
+  <!-- App icon: lets phones "Add to Home Screen" and open Game Night full screen -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="48x48" href="icons/favicon-48.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Game Night">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Monoton&family=Tilt+Neon&family=Yellowtail&family=Outfit:wght@500;700&display=swap" rel="stylesheet">
@@ -102,7 +111,7 @@
   <main>
     <div class="sign">
       <!-- Version: bump this number by 0.01 every time the site changes, so everyone can tell they have the latest. -->
-      <h1><span class="game">Game</span><span class="night">NIGHT<span class="version" aria-label="Version 1.05">v1.05</span></span></h1>
+      <h1><span class="game">Game</span><span class="night">NIGHT<span class="version" aria-label="Version 1.06">v1.06</span></span></h1>
       <div><button class="hello" id="hello" hidden></button></div>
     </div>
     <!-- Add a new game: copy an <li>, point it at games/<your-game>/, and pick a glow color with --c. -->
