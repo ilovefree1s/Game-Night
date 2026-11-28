@@ -263,7 +263,12 @@
   async function act(fn, args = {}, btn) {
     if (btn) btn.disabled = true;
     try { accept(await rpc(fn, { p_code: code, p_token: token, ...args })); return true; }
-    catch (e) { toast(e.message); sfx.bad(); refresh(); return false; }
+    catch (e) {
+      toast(e.message); sfx.bad(); refresh();
+      if (/^Access denied/.test(e.message)) say({ voice: 'station', kind: 'denied' });
+      else if (/^Wrong/.test(e.message)) say({ voice: 'station', kind: 'wrong_code' });
+      return false;
+    }
     finally { if (btn && btn.isConnected) btn.disabled = false; }
   }
 
