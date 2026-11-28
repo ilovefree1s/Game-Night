@@ -17,7 +17,7 @@
   <meta name="apple-mobile-web-app-title" content="Game Night">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Tilt+Neon&family=Outfit:wght@500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Permanent+Marker&family=Tilt+Neon&family=Outfit:wght@500;700;800&display=swap" rel="stylesheet">
   <style>
     * { box-sizing: border-box; margin: 0; }
     body {
@@ -67,28 +67,36 @@
     }
     @keyframes flicker { 0%, 41%, 43%, 45%, 100% { opacity: 1; } 42%, 44% { opacity: 0.55; } }
 
-    /* the games: each one its own little neon sign */
-    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; list-style: none; padding: 0; }
+    /* the games: each one a wide neon sign with its own picture, a brush-lettered name, and how many can play */
+    .grid { display: grid; grid-template-columns: 1fr; gap: 14px; list-style: none; padding: 0; }
+    @media (min-width: 680px) { .grid { grid-template-columns: 1fr 1fr; } }
     .tile {
-      display: flex; flex-direction: column; justify-content: center; height: 100%; border-radius: 18px; padding: 18px 12px 16px; text-align: center; text-decoration: none; color: #fff;
-      background: rgba(8, 6, 12, 0.55); border: 3px solid var(--c);
-      box-shadow: 0 0 16px var(--c), inset 0 0 16px color-mix(in srgb, var(--c) 55%, transparent);
+      display: grid; grid-template-columns: 44% 1fr; align-items: stretch; height: 132px; border-radius: 20px; overflow: hidden; text-decoration: none; color: #fff;
+      background: rgba(8, 6, 12, 0.6); border: 3px solid var(--c);
+      box-shadow: 0 0 14px var(--c), inset 0 0 14px color-mix(in srgb, var(--c) 45%, transparent);
       transition: transform 0.12s, box-shadow 0.12s;
     }
-    .tile .ic { font: 400 40px/1 'Tilt Neon', sans-serif; text-shadow: 0 0 8px var(--c), 0 0 22px var(--c); }
-    .tile .glyph { display: block; margin: -3px auto; filter: drop-shadow(0 0 4px var(--c)) drop-shadow(0 0 12px var(--c)); }
-    .tile .moon { display: block; margin: -3px auto; filter: drop-shadow(0 0 5px #fff) drop-shadow(0 0 14px var(--c)); }
-    .tile > h2:first-child { margin-top: 0; font-size: 30px; }
-    .tile h2 { font: 400 25px/1.05 'Tilt Neon', sans-serif; margin-top: 8px; text-shadow: 0 0 6px var(--c), 0 0 18px var(--c); }
-    .tile p { font-size: 13px; color: #b9b3c7; margin-top: 6px; letter-spacing: 0.06em; }
-    .tile:hover, .tile:focus-visible, .tile:active {
-      transform: scale(1.03); outline: none;
-      box-shadow: 0 0 30px var(--c), 0 0 60px color-mix(in srgb, var(--c) 60%, transparent), inset 0 0 22px color-mix(in srgb, var(--c) 70%, transparent);
+    .tile .art { display: grid; place-items: center; padding: 8px 6px 8px 10px; background: radial-gradient(circle at 50% 55%, color-mix(in srgb, var(--c) 22%, transparent), rgba(0, 0, 0, 0.35) 75%);
+      border-right: 1.5px solid color-mix(in srgb, var(--c) 45%, transparent); }
+    .tile .art svg { display: block; width: 100%; height: 100%; overflow: visible; }
+    .tile .g { filter: drop-shadow(0 0 2.5px var(--g)) drop-shadow(0 0 7px var(--g)); }
+    .tile .num { font: italic 800 30px 'Outfit', sans-serif; fill: #fff; stroke: #0d0a12; stroke-width: 5px; paint-order: stroke; }
+    .tile .q { font: 400 34px 'Tilt Neon', sans-serif; fill: #fff; filter: drop-shadow(0 0 3px var(--g)) drop-shadow(0 0 8px var(--g)); }
+    .tile .words { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; padding: 8px 10px 8px 6px; min-width: 0; }
+    .tile .name {
+      position: relative; display: block; text-align: center; text-transform: uppercase; transform: rotate(-4deg);
+      font: 400 clamp(25px, 7.6vw, 31px)/0.98 'Permanent Marker', 'Tilt Neon', sans-serif; letter-spacing: 0.01em; color: var(--t, #fff);
+      text-shadow: 0 0 5px var(--c), 0 0 14px var(--c), 0 0 28px var(--c);
     }
-    .grid li:last-child:nth-child(odd) { grid-column: 1 / -1; }
-    .grid li:last-child:nth-child(odd) .tile { flex-direction: row; align-items: center; justify-content: center; gap: 18px; text-align: left; }
-    .grid li:last-child:nth-child(odd) .tile h2 { margin: 0; }
-
+    .tile .name.long { font-size: clamp(21px, 6.2vw, 26px); }
+    .tile .name::after { content: ''; display: block; height: 3px; margin: 5px auto 0; width: 78%; border-radius: 3px; background: var(--t, #fff); box-shadow: 0 0 6px var(--c), 0 0 14px var(--c); transform: rotate(-1.5deg) translateX(6%); }
+    .tile .count { display: inline-flex; align-items: center; gap: 6px; padding: 2px 13px 2px 10px; border-radius: 999px; border: 1.5px solid rgba(255, 255, 255, 0.75);
+      font: 700 15px/1.4 'Outfit', sans-serif; letter-spacing: 0.04em; box-shadow: 0 0 8px color-mix(in srgb, var(--c) 70%, transparent); background: rgba(0, 0, 0, 0.3); }
+    .tile .count svg { width: 19px; height: 13px; fill: #fff; }
+    .tile:hover, .tile:focus-visible, .tile:active {
+      transform: scale(1.025); outline: none;
+      box-shadow: 0 0 28px var(--c), 0 0 56px color-mix(in srgb, var(--c) 55%, transparent), inset 0 0 20px color-mix(in srgb, var(--c) 65%, transparent);
+    }
 
     /* settings: a gear in the corner, and a name prompt the first time anyone visits */
     .gear { position: fixed; top: calc(12px + env(safe-area-inset-top)); right: 12px; z-index: 5; width: 46px; height: 46px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.35);
@@ -149,42 +157,38 @@
 <g transform="translate(592 566) rotate(9) scale(1)"><g fill="#130e18" stroke="#130e18" stroke-width="16" stroke-linejoin="round"><rect x="-46" y="-46" width="92" height="92" rx="14"/></g><g class="tube orange"><rect x="-46" y="-46" width="92" height="92" rx="14"/></g><text x="0" y="24" font-family="Tilt Neon, sans-serif" font-size="70" class="orange-t" transform="rotate(0)">?</text></g>
         </svg>
       </h1>
-      <span class="version" aria-label="Version 1.17">v1.17</span>
+      <span class="version" aria-label="Version 1.18">v1.18</span>
       <div><button class="hello" id="hello" hidden></button></div>
     </div>
-    <!-- Add a new game: copy an <li>, point it at games/<your-game>/, and pick a glow color with --c. -->
+    <!-- Add a new game: copy an <li>, point it at games/<your-game>/, pick a glow color (--c) and a pale tint of it for the lettering (--t), and draw its picture in the 160 x 110 svg. -->
     <ul class="grid">
-      <li><a class="tile" href="games/over-or-under/" style="--c:#2d8cff"><div class="ic">▲ ▼</div><h2>Over or Under</h2><p>3–20 · TRIVIA</p></a></li>
-      <li><a class="tile" href="games/in-sync/" style="--c:#2dffd0"><h2>One Mind</h2><p>2–8 · CO-OP</p></a></li>
-      <li><a class="tile" href="games/walled-in/" style="--c:#ffb62d"><div class="ic"><svg class="glyph" viewBox="0 0 48 48" width="46" height="46" role="img" aria-label="A pawn boxed in by walls">
-          <g fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"><path d="M7 9v31h34V9"/></g>
-          <g fill="#fff"><circle cx="24" cy="15.5" r="5.2"/><path d="M20.3 22h7.4l3.8 12.5H16.5z"/><rect x="14" y="34" width="20" height="3.2" rx="1.6"/></g>
-        </svg></div><h2>Walled In</h2><p>2–4 · STRATEGY</p></a></li>
-      <li><a class="tile" href="games/full-moon/" style="--c:#b06bff"><div class="ic"><svg class="moon" viewBox="0 0 48 48" width="46" height="46" role="img" aria-label="Full moon">
-          <defs><radialGradient id="moon-g" cx="38%" cy="34%" r="75%"><stop offset="0" stop-color="#fffef4"/><stop offset=".55" stop-color="#ece6cc"/><stop offset="1" stop-color="#bdb69b"/></radialGradient>
-          <clipPath id="moon-c"><circle cx="24" cy="24" r="21"/></clipPath></defs>
-          <circle cx="24" cy="24" r="21" fill="url(#moon-g)"/>
-          <g clip-path="url(#moon-c)" fill="#9c967f">
-            <path opacity=".5" d="M11 14c4-5 12-6 15-2 2 3-1 6-5 7-3 1-4 4-8 4-4 0-5-5-2-9z"/>
-            <path opacity=".45" d="M27 20c4-2 9 0 10 4 1 5-4 9-9 8-4-1-6-5-5-8 .5-2 2-3 4-4z"/>
-            <path opacity=".4" d="M12 28c3-1 7 1 8 4s-1 7-5 7-7-4-6-7c.4-2 1.5-3.3 3-4z"/>
-            <circle opacity=".35" cx="33" cy="12" r="3"/><circle opacity=".3" cx="30" cy="38" r="2.6"/>
-            <circle opacity=".3" cx="20" cy="22.5" r="1.4"/><circle opacity=".28" cx="38" cy="30" r="1.8"/>
-          </g>
-          <g fill="none" stroke="#fffef4" stroke-opacity=".55" stroke-width=".7"><circle cx="33" cy="12" r="3"/><circle cx="30" cy="38" r="2.6"/><circle cx="16" cy="36" r="1.6"/></g>
-        </svg></div><h2>Full Moon</h2><p>5–16 · SECRET ROLES</p></a></li>
-      <li><a class="tile" href="games/fake-it/" style="--c:#ff3d7f"><div class="ic">?!</div><div><h2>Fake It</h2><p>3–12 · BLUFFING</p></div></a></li>
-      <li><a class="tile" href="games/short-fuse/" style="--c:#ff5a36"><div class="ic"><svg class="glyph" viewBox="0 0 48 48" width="46" height="46" role="img" aria-label="A bomb with a lit fuse" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="20" cy="29" r="13.5" stroke-width="3"/><path d="M12.5 26a8 8 0 0 1 5-5.5" stroke-width="2.4"/>
-        <path d="M28 17.5l4.5-4.5 4 4-4.5 4.5" stroke-width="3"/><path d="M34.5 15c1.5-3.5 3.5-5 6-7" stroke-width="2.6"/>
-        <path d="M41 2.5v3M45.5 7.5h-3M44.5 3.5l-2 2M44.5 11.5l-2-2M37.5 4l1.8 1.8" stroke="#ffd447" stroke-width="2.4"/></svg></div><div><h2>Short Fuse</h2><p>2–12 · HOT POTATO</p></div></a></li>
-      <li><a class="tile" href="games/wrong-question/" style="--c:#a6ff4d"><div class="ic">?≠?</div><div><h2>Wrong Question</h2><p>3–12 · BLUFFING</p></div></a></li>
-      <li><a class="tile" href="games/dragons-path/" style="--c:#19e68c"><div class="ic"><svg class="glyph" viewBox="0 0 48 48" width="46" height="46" role="img" aria-label="A tile with winding paths" fill="none" stroke="#fff" stroke-linecap="round">
-        <rect x="4" y="4" width="40" height="40" rx="6" stroke-width="2.6"/>
-        <path d="M17.3 4C17.3 16 30.7 16 30.7 4M44 17.3C30 17.3 30.7 30 30.7 44M17.3 44C17.3 34 14 30.7 4 30.7M4 17.3C18 17.3 30 30.7 44 30.7" stroke-width="2.4"/></svg></div><div><h2>Dragon's Path</h2><p>2–8 · TILE LAYING</p></div></a></li>
-      <li><a class="tile" href="games/inkception/" style="--c:#f2ff3d"><div class="ic"><svg class="glyph" viewBox="0 0 48 48" width="46" height="46" role="img" aria-label="A pen drawing a squiggle" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M30 8l10 10L18 40l-12 2 2-12z" stroke-width="2.8"/><path d="M26 12l10 10" stroke-width="2.4"/>
-        <path d="M24 42c4-4 6 2 10-1s3-5 8-4" stroke-width="2.4"/></svg></div><div><h2>Inkception</h2><p>2–6 · DRAWING</p></div></a></li>
+      <li><a class="tile" href="games/over-or-under/" style="--c:#2d8cff;--t:#cfe6ff" aria-label="Over or Under, 3–20 players">
+        <span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#3d9bff" stroke="#3d9bff" stroke-width="3.2" ><path d="M54 12L84 44H68V92H40V44H24Z" fill="rgba(61,155,255,.16)"/></g><g class="g" style="--g:#ff3b5c" stroke="#ff3b5c" stroke-width="3.2" ><path d="M106 100L136 68H120V20H92V68H76Z" fill="rgba(255,59,92,.18)"/></g><text x="80" y="66" class="num" text-anchor="middle">50</text></svg></span>
+        <span class="words"><span class="name long">Over or<br>Under</span><span class="count"><svg viewBox="0 0 20 14" aria-hidden="true"><circle cx="7" cy="4" r="3"/><path d="M1 13c0-3.5 2.6-5.5 6-5.5s6 2 6 5.5z"/><circle cx="14.5" cy="4.6" r="2.4"/><path d="M14.2 8.2c2.9 0 4.8 1.8 4.8 4.8h-4.4c0-1.900-.7-3.500-2-4.500.5-.2 1-.3 1.600-.3z"/></svg>3–20</span></span></a></li>
+      <li><a class="tile" href="games/in-sync/" style="--c:#2dffd0;--t:#c9fff3" aria-label="One Mind, 2–8 players">
+        <span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#2de2ff" stroke="#2de2ff" stroke-width="3" ><path d="M30 98V82C15 73 10 50 21 33C33 15 60 15 69 33C72 40 72 46 70 51L78 63L70 66V75C70 81 64 83 56 81L54 98"/><path d="M29 45c-1-8 9-11 14-6c5-5 14-2 13 6c6 2 5 11-2 12c-2 6-12 6-15 1c-7 3-13-4-10-13z" stroke-width="2.4"/><path d="M43 40v9m-7 3h6m7-6h6" stroke-width="1.8"/></g><g class="g" style="--g:#ff4fd8" stroke="#ff4fd8" stroke-width="3" ><g transform="translate(160 0) scale(-1 1)"><path d="M30 98V82C15 73 10 50 21 33C33 15 60 15 69 33C72 40 72 46 70 51L78 63L70 66V75C70 81 64 83 56 81L54 98"/><path d="M29 45c-1-8 9-11 14-6c5-5 14-2 13 6c6 2 5 11-2 12c-2 6-12 6-15 1c-7 3-13-4-10-13z" stroke-width="2.4"/><path d="M43 40v9m-7 3h6m7-6h6" stroke-width="1.8"/></g></g><g class="g" style="--g:#ffffff" stroke="#ffffff" stroke-width="3.2" ><path d="M72 78h4l3-9 4 18 3-9h4" stroke-width="2.2"/></g></svg></span>
+        <span class="words"><span class="name">One<br>Mind</span><span class="count"><svg viewBox="0 0 20 14" aria-hidden="true"><circle cx="7" cy="4" r="3"/><path d="M1 13c0-3.5 2.6-5.5 6-5.5s6 2 6 5.5z"/><circle cx="14.5" cy="4.6" r="2.4"/><path d="M14.2 8.2c2.9 0 4.8 1.8 4.8 4.8h-4.4c0-1.900-.7-3.500-2-4.500.5-.2 1-.3 1.600-.3z"/></svg>2–8</span></span></a></li>
+      <li><a class="tile" href="games/walled-in/" style="--c:#ffb62d;--t:#fff0cf" aria-label="Walled In, 2–4 players">
+        <span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#ffb62d" stroke="#ffb62d" stroke-width="3.2" ><path d="M12 14H66V42M92 14H148V54H122M12 36V98H50M148 74V98H98V80M30 58H50V78M108 30V54" stroke-width="5.5"/></g><g class="g" style="--g:#fff3c4" stroke="#fff3c4" stroke-width="3" ><circle cx="80" cy="46" r="10" fill="rgba(255,214,102,.25)"/><path d="M73 58h14M75 58c1 12-6 20-13 27h36c-7-7-14-15-13-27" fill="rgba(255,214,102,.25)"/><rect x="59" y="85" width="42" height="9" rx="4.5" fill="rgba(255,214,102,.25)"/></g></svg></span>
+        <span class="words"><span class="name">Walled<br>In</span><span class="count"><svg viewBox="0 0 20 14" aria-hidden="true"><circle cx="7" cy="4" r="3"/><path d="M1 13c0-3.5 2.6-5.5 6-5.5s6 2 6 5.5z"/><circle cx="14.5" cy="4.6" r="2.4"/><path d="M14.2 8.2c2.9 0 4.8 1.8 4.8 4.8h-4.4c0-1.900-.7-3.500-2-4.500.5-.2 1-.3 1.600-.3z"/></svg>2–4</span></span></a></li>
+      <li><a class="tile" href="games/full-moon/" style="--c:#b06bff;--t:#ecd9ff" aria-label="Full Moon, 5–16 players">
+        <span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#d9c2ff" stroke="#d9c2ff" stroke-width="3" ><circle cx="66" cy="48" r="40" fill="rgba(176,107,255,.3)"/><circle cx="50" cy="36" r="7" stroke-width="1.8" opacity=".7"/><circle cx="78" cy="30" r="4" stroke-width="1.8" opacity=".7"/><circle cx="58" cy="62" r="5" stroke-width="1.8" opacity=".7"/></g><g class="g" style="--g:#b06bff" stroke="#b06bff" stroke-width="2.4" fill="#0d0a12"><path d="M8 104L18 78L28 104ZM24 104L33 84L42 104ZM134 104L142 82L150 104Z"/><path d="M66 104L84 94H142L152 104Z"/><path d="M94 95L96 72L93 59L88 47L93 44L84 29L92 32L99 37L103 26L108 39L114 53L125 73L129 87L140 90L131 95Z"/></g></svg></span>
+        <span class="words"><span class="name">Full<br>Moon</span><span class="count"><svg viewBox="0 0 20 14" aria-hidden="true"><circle cx="7" cy="4" r="3"/><path d="M1 13c0-3.5 2.6-5.5 6-5.5s6 2 6 5.5z"/><circle cx="14.5" cy="4.6" r="2.4"/><path d="M14.2 8.2c2.9 0 4.8 1.8 4.8 4.8h-4.4c0-1.900-.7-3.500-2-4.500.5-.2 1-.3 1.600-.3z"/></svg>5–16</span></span></a></li>
+      <li><a class="tile" href="games/fake-it/" style="--c:#ff3d7f;--t:#ffd3e2" aria-label="Fake It, 3–12 players">
+        <span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#ff5fae" stroke="#ff5fae" stroke-width="3" fill="rgba(255,61,127,.16)"><g transform="translate(56 64) rotate(-12)"><path d="M-24-26C-8-33 8-33 24-26C27 2 17 24 0 32C-17 24-27 2-24-26Z"/><path d="M-15-10q5-6 10 0M5-10q5-6 10 0M-13 8q13 14 26 0" stroke-width="2.6"/></g></g><g class="g" style="--g:#d05bff" stroke="#d05bff" stroke-width="3" fill="#0d0a12"><g transform="translate(106 66) rotate(12)"><path d="M-24-26C-8-33 8-33 24-26C27 2 17 24 0 32C-17 24-27 2-24-26Z"/><path d="M-15-8q5-6 10 0M5-8q5-6 10 0M-12 16q12-12 24 0" stroke-width="2.6"/></g></g><text x="82" y="30" class="q" text-anchor="middle" style="--g:#ff5fae">?</text></svg></span>
+        <span class="words"><span class="name">Fake<br>It</span><span class="count"><svg viewBox="0 0 20 14" aria-hidden="true"><circle cx="7" cy="4" r="3"/><path d="M1 13c0-3.5 2.6-5.5 6-5.5s6 2 6 5.5z"/><circle cx="14.5" cy="4.6" r="2.4"/><path d="M14.2 8.2c2.9 0 4.8 1.8 4.8 4.8h-4.4c0-1.900-.7-3.500-2-4.500.5-.2 1-.3 1.600-.3z"/></svg>3–12</span></span></a></li>
+      <li><a class="tile" href="games/short-fuse/" style="--c:#ff5a36;--t:#ffd9c9" aria-label="Short Fuse, 2–12 players">
+        <span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#ff5a36" stroke="#ff5a36" stroke-width="3.4" ><circle cx="72" cy="64" r="34" fill="#0d0a12"/><path d="M92 36l10-10 10 10-10 10" fill="#0d0a12"/><path d="M108 30c4-10 10-14 18-16"/></g><g class="g" style="--g:#ffffff" stroke="#ffffff" stroke-width="3.2" ><path d="M52 56l16 6-14 6zM92 56l-16 6 14 6z" fill="#fff" stroke-width="1"/><path d="M60 82q12-8 24 0" stroke-width="2.6"/></g><g class="g" style="--g:#ffd447" stroke="#ffd447" stroke-width="3.2" ><path d="M134 4v8M146 14h-8M143 6l-5 5M143 22l-5-5M126 6l4 5M122 16h6M128 24l3-5" stroke-width="2.8"/></g></svg></span>
+        <span class="words"><span class="name long">Short<br>Fuse</span><span class="count"><svg viewBox="0 0 20 14" aria-hidden="true"><circle cx="7" cy="4" r="3"/><path d="M1 13c0-3.5 2.6-5.5 6-5.5s6 2 6 5.5z"/><circle cx="14.5" cy="4.6" r="2.4"/><path d="M14.2 8.2c2.9 0 4.8 1.8 4.8 4.8h-4.4c0-1.900-.7-3.500-2-4.500.5-.2 1-.3 1.600-.3z"/></svg>2–12</span></span></a></li>
+      <li><a class="tile" href="games/wrong-question/" style="--c:#a6ff4d;--t:#e8ffd0" aria-label="Wrong Question, 3–12 players">
+        <span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#7dff5a" stroke="#7dff5a" stroke-width="3.2" ><path d="M22 14H78Q90 14 90 26V52Q90 64 78 64H50L36 80V64H22Q10 64 10 52V26Q10 14 22 14Z" fill="rgba(125,255,90,.12)"/></g><g class="g" style="--g:#ffd447" stroke="#ffd447" stroke-width="3.2" ><path d="M84 44H138Q150 44 150 56V78Q150 90 138 90H128V104L112 90H84Q72 90 72 78V56Q72 44 84 44Z" fill="#0d0a12"/></g><text x="50" y="52" class="q" text-anchor="middle" style="--g:#7dff5a;font-size:36px">?</text><text x="111" y="80" class="q" text-anchor="middle" style="--g:#ffd447;font-size:34px">≠</text></svg></span>
+        <span class="words"><span class="name long">Wrong<br>Question</span><span class="count"><svg viewBox="0 0 20 14" aria-hidden="true"><circle cx="7" cy="4" r="3"/><path d="M1 13c0-3.5 2.6-5.5 6-5.5s6 2 6 5.5z"/><circle cx="14.5" cy="4.6" r="2.4"/><path d="M14.2 8.2c2.9 0 4.8 1.8 4.8 4.8h-4.4c0-1.900-.7-3.500-2-4.500.5-.2 1-.3 1.600-.3z"/></svg>3–12</span></span></a></li>
+      <li><a class="tile" href="games/dragons-path/" style="--c:#19e68c;--t:#cdffe8" aria-label="Dragon’s Path, 2–8 players">
+        <span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#19e68c" stroke="#19e68c" stroke-width="3.2" ><path d="M8 98C44 100 44 68 74 66C108 64 96 36 118 36" stroke-width="15" opacity=".28"/><path d="M8 98C44 100 44 68 74 66C108 64 96 36 118 36" stroke-width="4.5"/><path d="M24 91l-3-11M42 81l-7-8M58 68l-3-11M82 60l5-10M98 48l8-6" stroke-width="2.8"/></g><g class="g" style="--g:#19e68c" stroke="#7dffc0" stroke-width="2.8" fill="#0d0a12"><path d="M124 20L114 4L132 15"/><path d="M114 38C112 24 124 15 138 18L152 22L157 31L146 33L153 40L138 44C126 47 116 46 114 38Z"/><circle cx="135" cy="27" r="2.2" fill="#7dffc0" stroke="none"/><path d="M149 28l2 0" stroke-width="2"/></g><g class="g" style="--g:#ff9a3d" stroke="#ffb86b" stroke-width="2.6"><path d="M157 36q4 4 0 9M152 43q2 3-1 6"/></g></svg></span>
+        <span class="words"><span class="name long">Dragon’s<br>Path</span><span class="count"><svg viewBox="0 0 20 14" aria-hidden="true"><circle cx="7" cy="4" r="3"/><path d="M1 13c0-3.5 2.6-5.5 6-5.5s6 2 6 5.5z"/><circle cx="14.5" cy="4.6" r="2.4"/><path d="M14.2 8.2c2.9 0 4.8 1.8 4.8 4.8h-4.4c0-1.900-.7-3.500-2-4.500.5-.2 1-.3 1.600-.3z"/></svg>2–8</span></span></a></li>
+      <li><a class="tile" href="games/inkception/" style="--c:#f2ff3d;--t:#fbffc9" aria-label="Inkception, 2–6 players">
+        <span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#a56bff" stroke="#a56bff" stroke-width="3" ><path d="M22 84C10 78 14 62 28 64C30 52 48 52 50 64C64 58 74 72 62 82C72 92 58 104 46 96C38 106 20 100 22 84Z" fill="rgba(165,107,255,.35)"/><circle cx="84" cy="92" r="4" fill="#a56bff"/><circle cx="14" cy="50" r="3.4" fill="#a56bff"/></g><g class="g" style="--g:#3d9bff" stroke="#3d9bff" stroke-width="3.2" ><circle cx="70" cy="50" r="3.6" fill="#3d9bff"/><circle cx="96" cy="100" r="2.6" fill="#3d9bff"/><path d="M8 96l6 4" stroke-width="3"/></g><g transform="translate(44 80) rotate(-42)"><g class="g" style="--g:#ffd447" stroke="#ffe27a" stroke-width="3" fill="#0d0a12"><path d="M0 0L18-9H92V9H18Z"/><path d="M18-9V9M30-3H92M30 3H92" stroke-width="1.8"/></g><g class="g" style="--g:#ff5fae" stroke="#ff8fc6" stroke-width="3" fill="rgba(255,95,174,.3)"><rect x="92" y="-9" width="14" height="18" rx="4"/></g><path d="M0 0l8-4v8z" fill="#fff"/></g></svg></span>
+        <span class="words"><span class="name long">Inkception</span><span class="count"><svg viewBox="0 0 20 14" aria-hidden="true"><circle cx="7" cy="4" r="3"/><path d="M1 13c0-3.5 2.6-5.5 6-5.5s6 2 6 5.5z"/><circle cx="14.5" cy="4.6" r="2.4"/><path d="M14.2 8.2c2.9 0 4.8 1.8 4.8 4.8h-4.4c0-1.900-.7-3.500-2-4.500.5-.2 1-.3 1.600-.3z"/></svg>2–6</span></span></a></li>
     </ul>
   </main>
 
