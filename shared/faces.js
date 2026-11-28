@@ -63,5 +63,23 @@
   };
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 
+  // Names aren't typed any more: everyone picks their picture on the home screen. So a game opened by someone
+  // who hasn't picked yet sends them there first, and a game's "Change" link goes there too.
+  const params = new URLSearchParams(location.search);
+  const home = base + '../';
+  const inGame = /\/games\//.test(location.pathname);
+  const who = params.get('p') || '';
+  let saved = '';
+  try { saved = (localStorage.getItem('gn_name' + who) || '').trim(); } catch { /* private mode */ }
+  if (inGame && !saved) location.replace(home + (who ? '?p=' + who : ''));
+  if (inGame) {
+    document.addEventListener('click', (ev) => {
+      const b = ev.target.closest && ev.target.closest('[data-act="rename"]');
+      if (!b) return;
+      ev.preventDefault(); ev.stopPropagation();
+      location.href = home + '?settings=1' + (who ? '&p=' + who : '');
+    }, true);
+  }
+
   window.GNFaces = { list, find };
 })();

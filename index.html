@@ -182,7 +182,7 @@
 <g transform="translate(592 566) rotate(9) scale(1)"><g fill="#130e18" stroke="#130e18" stroke-width="16" stroke-linejoin="round"><rect x="-46" y="-46" width="92" height="92" rx="14"/></g><g class="tube orange"><rect x="-46" y="-46" width="92" height="92" rx="14"/></g><text x="0" y="24" font-family="Tilt Neon, sans-serif" font-size="70" class="orange-t" transform="rotate(0)">?</text></g>
         </svg>
       </h1>
-      <span class="version" aria-label="Version 1.31">v1.31</span>
+      <span class="version" aria-label="Version 1.32">v1.32</span>
       <div><button class="hello" id="hello" hidden></button></div>
     </div>
     <!-- Add a new game: copy an <li>, point it at games/<your-game>/, pick a glow color (--c) and a pale tint of it for the lettering (--t), and draw its picture in the 160 x 110 svg. -->
@@ -226,8 +226,8 @@
       <h2 id="settings-title">Settings</h2>
       <p id="settings-sub"></p>
       <div class="faces" id="faces" aria-label="Pick your picture"></div>
-      <p class="not-here">Not here? Type your name below, and let Justin know so he can add your picture.</p>
-      <label>Your name<input id="name-in" maxlength="16" placeholder="e.g. Grandma" required></label>
+      <p class="not-here" id="not-here">Not here? Let Justin know so he can add you.</p>
+      <input id="name-in" type="hidden">
       <label class="vol"><span>Sound effects</span><input id="sfx-vol" type="range" min="0" max="100" step="5"><output id="sfx-out"></output></label>
       <label class="vol"><span>Music</span><input id="music-vol" type="range" min="0" max="100" step="5"><output id="music-out"></output></label>
       <button class="save" type="submit">Save</button>
@@ -250,7 +250,7 @@
       };
       const open = (first) => {
         $('settings-title').textContent = first ? 'Welcome to Hamilton Game Night' : 'Settings';
-        $('settings-sub').textContent = first ? 'Tap your picture, or type your name. You only do this once.' : 'Tap your picture, or type your name.';
+        $('settings-sub').textContent = first ? 'Tap your picture. You only do this once.' : 'Tap your picture.';
         $('close-settings').hidden = first;      // first time through, a name is required
         $('name-in').value = get(); $('settings').hidden = false; markFace();
         if (!window.GNFaces) $('name-in').focus();
@@ -273,7 +273,7 @@
       $('settings-form').addEventListener('submit', (ev) => {
         ev.preventDefault();
         const v = $('name-in').value.trim().replace(/\s+/g, ' ').slice(0, 16);
-        if (!v) return;
+        if (!v) { $('not-here').textContent = 'Tap your picture first. Not here? Let Justin know so he can add you.'; return; }
         try { localStorage.setItem(KEY, v); } catch { /* private mode: games will ask again */ }
         $('settings').hidden = true; paint();
       });
@@ -291,6 +291,7 @@
       $('close-settings').addEventListener('click', () => { $('settings').hidden = true; });
       paint();
       if (!get()) open(true);
+      else if (new URLSearchParams(location.search).has('settings')) open(false);     // sent here by a game's "Change" link
     })();
   </script>
 </body>
