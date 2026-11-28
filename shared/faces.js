@@ -1,8 +1,9 @@
 /* Hamilton Game Night: profile pictures.
    You pick your picture in Settings on the home screen. Picking one also sets your name, and every game
-   shows the picture next to that name, on everyone's phone. No database changes: the picture goes with the name.
+   shows the picture next to that name, on everyone's phone.
 
-   To add someone: drop a square photo in shared/faces/ and add a line below. */
+   The family below is built in (photos in shared/faces/). Anyone else can add themselves from the picker:
+   those are kept in the database (supabase/faces/install.sql) so every phone sees them. */
 (() => {
   'use strict';
   const base = (document.currentScript && document.currentScript.src || '').replace(/faces\.js.*$/, '');
@@ -22,10 +23,58 @@
     { name: 'Chelsea', file: 'chelsea.jpg' },
     { name: 'Richard', file: 'richard.jpg' },
   ];
-  const list = PEOPLE.map((p) => ({ name: p.name, src: p.file ? base + 'faces/' + p.file : '' }));
-  const byName = {};
-  for (const p of list) byName[p.name.toLowerCase()] = p;
+  const builtIn = PEOPLE.map((p) => ({ name: p.name, src: p.file ? base + 'faces/' + p.file : '', builtIn: true }));
+  let list = builtIn.slice();
+  let byName = {};
+  const index = () => { byName = {}; for (const p of list) byName[p.name.toLowerCase()] = p; };
+  index();
   const find = (name) => byName[String(name || '').replace(/^🤖\s*/, '').replace(/\s*\(you\)\s*$/i, '').trim().toLowerCase()] || null;
+
+  // ---- faces people added themselves: kept in the database so every phone sees them
+  const cfg = window.GAME_HUB || {};
+  const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
+  let token = '';
+  try {
+    token = localStorage.getItem('gn_face_token') || '';
+    if (!token) {
+      token = crypto.randomUUID ? crypto.randomUUID()
+        : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16));
+      localStorage.setItem('gn_face_token', token);
+    }
+  } catch { /* private mode: can look, can't add */ }
+  async function call(fn, args) {
+    if (LOCAL) {
+      const res = await fetch('/rpc/' + fn, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(args) });
+      const body = await res.json(); if (body.error) throw new Error(body.error); return body.data;
+    }
+    if (!cfg.supabaseUrl) throw new Error('The game server is not set up yet.');
+    const res = await fetch(cfg.supabaseUrl + '/rest/v1/rpc/' + fn, {
+      method: 'POST', body: JSON.stringify(args),
+      headers: { 'content-type': 'application/json', apikey: cfg.supabaseKey, authorization: 'Bearer ' + cfg.supabaseKey },
+    });
+    const body = await res.json().catch(() => null);
+    if (!res.ok) throw new Error((body && body.message) || 'Something went wrong.');
+    return body;
+  }
+  const listeners = [];
+  let lastJson = '';
+  function take(rows, save) {
+    if (!Array.isArray(rows)) return;
+    const json = JSON.stringify(rows); if (json === lastJson) return;
+    lastJson = json;
+    const taken = new Set(builtIn.map((p) => p.name.toLowerCase()));
+    list = builtIn.concat(rows.filter((r) => r && r.name && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(r.image || '') && !taken.has(r.name.toLowerCase()))
+      .map((r) => ({ name: r.name, src: r.image, mine: !!r.mine })));
+    index();
+    if (save) { try { localStorage.setItem('gn_faces_cache', json); } catch { /* full or private */ } }
+    if (document.body) decorate(document.body);
+    for (const fn of listeners) fn(list);
+  }
+  try { take(JSON.parse(localStorage.getItem('gn_faces_cache') || '[]'), false); } catch { /* no cache yet */ }
+  const refresh = () => call('gnface_list', { p_token: token || null }).then((r) => take(r, true)).catch(() => {});
+  refresh();
+  setInterval(() => { if (!document.hidden) refresh(); }, 15000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 
   const css = document.createElement('style');
   css.textContent = `.gn-face { display: inline-block; width: 1.75em; height: 1.75em; border-radius: 50%; object-fit: cover; vertical-align: middle;
@@ -81,5 +130,12 @@
     }, true);
   }
 
-  window.GNFaces = { list, find };
+  window.GNFaces = {
+    get list() { return list; },
+    find,
+    onChange(fn) { listeners.push(fn); },
+    refresh,
+    async add(name, image) { take(await call('gnface_add', { p_name: name, p_image: image, p_token: token }), true); },
+    async remove(name) { take(await call('gnface_remove', { p_name: name, p_token: token }), true); },
+  };
 })();
