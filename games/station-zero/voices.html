@@ -25,8 +25,7 @@
   <h1>Everything they say</h1>
   <p>Tap a line to hear it on this phone, in the voice the game uses. Turn your volume up.</p>
   <p id="warn"></p>
-  <button class="all" id="laugh">😈 Laugh 1: quick (the game uses this one)</button>
-  <button class="all" id="laugh2">😈 Laugh 2: slow</button>
+  <button class="all" id="laugh">😈 Just the evil laugh</button>
   <button class="all" id="all-virus">▶ Play every virus line</button>
   <button class="all" id="stop">■ Stop</button>
   <h2 class="virus">The virus</h2><div class="virus" id="virus"></div>
@@ -79,8 +78,7 @@
       }
     }
     fill('virus', VIRUS, true); fill('station', STATION, false);
-    document.getElementById('laugh').addEventListener('click', () => { V.cancel(); V.laugh(1, 'quick'); });
-    document.getElementById('laugh2').addEventListener('click', () => { V.cancel(); V.laugh(1, 'slow'); });
+    document.getElementById('laugh').addEventListener('click', () => { V.cancel(); V.laugh(1); });
     document.getElementById('all-virus').addEventListener('click', () => {
       V.cancel();
       const btns = [...document.querySelectorAll('#virus button')]; let i = 0;
