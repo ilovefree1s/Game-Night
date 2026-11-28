@@ -143,9 +143,12 @@
     .faces .plus i { border-style: dashed; font-size: 30px; color: #2de2ff; border-color: rgba(45, 226, 255, 0.6); }
     .add-face { display: grid; gap: 10px; justify-items: stretch; padding: 14px; border-radius: 16px; border: 2px dashed rgba(45, 226, 255, 0.5); }
     .add-face[hidden], #remove-face[hidden], #edit-face[hidden] { display: none; }
-    .add-face .shot { display: grid; justify-items: center; gap: 8px; cursor: pointer; text-transform: none; letter-spacing: 0; font-size: 15px; color: #fff; text-align: center; }
-    .add-face .shot img { width: 112px; height: 112px; border-radius: 50%; object-fit: cover; border: 3px dashed rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.06); }
-    .add-face .shot img.has { border-style: solid; border-color: #ff4fa3; box-shadow: 0 0 16px #ff2d92; }
+    .add-face .shot { display: grid; justify-items: center; gap: 8px; font-size: 15px; color: #fff; text-align: center; }
+    #add-crop { width: 200px; height: 200px; border-radius: 50%; border: 3px dashed rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.06); touch-action: none; cursor: pointer; }
+    #add-crop.has { border-style: solid; border-color: #ff4fa3; box-shadow: 0 0 16px #ff2d92; cursor: grab; }
+    #add-zoom { width: 200px; }
+    #add-zoom[hidden], .pick[hidden] { display: none; }
+    .add-face .pick { display: block; text-transform: none; letter-spacing: 0; font-size: 14px; text-align: center; cursor: pointer; }
     .add-face .err { color: #ff8095; font-size: 14px; min-height: 18px; }
     .panel.adding > :not(h2):not(.add-face) { display: none; }
     .vol { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 10px; }
@@ -190,7 +193,7 @@
 <g transform="translate(592 566) rotate(9) scale(1)"><g fill="#130e18" stroke="#130e18" stroke-width="16" stroke-linejoin="round"><rect x="-46" y="-46" width="92" height="92" rx="14"/></g><g class="tube orange"><rect x="-46" y="-46" width="92" height="92" rx="14"/></g><text x="0" y="24" font-family="Tilt Neon, sans-serif" font-size="70" class="orange-t" transform="rotate(0)">?</text></g>
         </svg>
       </h1>
-      <span class="version" aria-label="Version 1.33">v1.33</span>
+      <span class="version" aria-label="Version 1.34">v1.34</span>
       <div><button class="hello" id="hello" hidden></button></div>
     </div>
     <!-- Add a new game: copy an <li>, point it at games/<your-game>/, pick a glow color (--c) and a pale tint of it for the lettering (--t), and draw its picture in the 160 x 110 svg. -->
@@ -236,7 +239,12 @@
       <div class="faces" id="faces" aria-label="Pick your picture"></div>
       <p class="not-here" id="not-here">Not here? Tap + to add yourself.</p>
       <div class="add-face" id="add-face" hidden>
-        <label class="shot"><img id="add-preview" alt=""><span id="add-shot-txt">Tap to take or choose a photo</span><input id="add-file" type="file" accept="image/*" hidden></label>
+        <div class="shot">
+          <canvas id="add-crop" width="400" height="400" aria-label="Your picture. Drag to move it, pinch to zoom."></canvas>
+          <input id="add-zoom" type="range" min="0" max="100" value="0" aria-label="Zoom" hidden>
+          <span id="add-shot-txt">Tap the circle to take or choose a photo</span>
+          <label class="ghost-btn pick" id="add-pick" hidden>Pick a different photo<input id="add-file" type="file" accept="image/*" hidden></label>
+        </div>
         <input id="add-name" maxlength="16" placeholder="Your name" autocomplete="off" enterkeyhint="done">
         <p class="err" id="add-err"></p>
         <button class="save" type="button" id="add-go">Add me</button>
@@ -302,36 +310,89 @@
       };
       // Adding yourself: a name and a photo. The photo is cut to a small square on this phone before it's sent.
       // The same form edits a face this phone added: change the name, the photo, or both.
-      let shot = ''; let editing = '';
+      // The photo sits behind a round window: drag it to move it, pinch (or use the slider) to zoom.
+      let editing = '';
+      const crop = { img: null, scale: 1, min: 1, x: 0, y: 0 };          // x, y: where the photo's corner sits, in canvas pixels
+      const cv = $('add-crop'); const cx = cv.getContext('2d'); const CS = cv.width;
+      const clampCrop = () => {
+        const c = crop; c.scale = Math.max(c.min, Math.min(c.min * 6, c.scale));
+        const w = c.img.naturalWidth * c.scale; const h = c.img.naturalHeight * c.scale;
+        c.x = Math.min(0, Math.max(CS - w, c.x)); c.y = Math.min(0, Math.max(CS - h, c.y));      // never show a gap
+      };
+      const drawCrop = () => {
+        cx.clearRect(0, 0, CS, CS);
+        const has = !!crop.img; cv.classList.toggle('has', has); $('add-zoom').hidden = !has; $('add-pick').hidden = !has;
+        $('add-shot-txt').textContent = has ? 'Drag to move it. Pinch to zoom.' : 'Tap the circle to take or choose a photo';
+        if (!has) return;
+        clampCrop();
+        cx.drawImage(crop.img, crop.x, crop.y, crop.img.naturalWidth * crop.scale, crop.img.naturalHeight * crop.scale);
+        $('add-zoom').value = Math.round(Math.log(crop.scale / crop.min) / Math.log(6) * 100);
+        $('add-zoom').style.setProperty('--fill', $('add-zoom').value + '%');
+      };
+      const zoomAt = (factor, px, py) => {          // zoom keeping the spot under your fingers still
+        const before = crop.scale; crop.scale = Math.max(crop.min, Math.min(crop.min * 6, before * factor));
+        const k = crop.scale / before; crop.x = px - (px - crop.x) * k; crop.y = py - (py - crop.y) * k; drawCrop();
+      };
+      const loadCrop = (src, after) => {
+        const img = new Image();
+        img.onload = () => {
+          crop.img = img; crop.min = CS / Math.min(img.naturalWidth, img.naturalHeight); crop.scale = crop.min;
+          crop.x = (CS - img.naturalWidth * crop.scale) / 2; crop.y = (CS - img.naturalHeight * crop.scale) * 0.35;      // faces sit a little above the middle
+          drawCrop(); $('add-err').textContent = ''; if (after) after();
+        };
+        img.onerror = () => { $('add-err').textContent = "That photo didn't work. Try another one."; if (after) after(); };
+        img.src = src;
+      };
+      const cropResult = () => {
+        const out = document.createElement('canvas'); out.width = out.height = 128;
+        const k = 128 / CS; const g = out.getContext('2d'); g.imageSmoothingQuality = 'high';
+        g.drawImage(crop.img, crop.x * k, crop.y * k, crop.img.naturalWidth * crop.scale * k, crop.img.naturalHeight * crop.scale * k);
+        return out.toDataURL('image/jpeg', 0.82);
+      };
+      const touches = new Map(); let moved = false;
+      const spot = (ev) => { const r = cv.getBoundingClientRect(); const k = CS / r.width; return { x: (ev.clientX - r.left) * k, y: (ev.clientY - r.top) * k }; };
+      cv.addEventListener('pointerdown', (ev) => { cv.setPointerCapture(ev.pointerId); touches.set(ev.pointerId, spot(ev)); moved = false; });
+      cv.addEventListener('pointermove', (ev) => {
+        if (!touches.has(ev.pointerId) || !crop.img) return;
+        const was = touches.get(ev.pointerId); const now = spot(ev);
+        if (touches.size >= 2) {
+          const other = [...touches.entries()].find(([id]) => id !== ev.pointerId)[1];
+          const d0 = Math.hypot(was.x - other.x, was.y - other.y); const d1 = Math.hypot(now.x - other.x, now.y - other.y);
+          crop.x += (now.x - was.x) / 2; crop.y += (now.y - was.y) / 2;
+          if (d0 > 4) zoomAt(d1 / d0, (now.x + other.x) / 2, (now.y + other.y) / 2); else drawCrop();
+          moved = true;
+        } else {
+          crop.x += now.x - was.x; crop.y += now.y - was.y; drawCrop();
+          if (Math.hypot(now.x - was.x, now.y - was.y) > 1) moved = true;
+        }
+        touches.set(ev.pointerId, now);
+      });
+      const lift = (ev) => { touches.delete(ev.pointerId); };
+      cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift);
+      cv.addEventListener('click', () => { if (!crop.img && !moved) $('add-file').click(); });
+      cv.addEventListener('wheel', (ev) => { if (!crop.img) return; ev.preventDefault(); const p = spot(ev); zoomAt(ev.deltaY < 0 ? 1.1 : 1 / 1.1, p.x, p.y); }, { passive: false });
+      $('add-zoom').addEventListener('input', () => { if (!crop.img) return; zoomAt(crop.min * Math.pow(6, $('add-zoom').value / 100) / crop.scale, CS / 2, CS / 2); });
       const adding = (on, face) => {
         $('settings-form').classList.toggle('adding', on); $('add-face').hidden = !on;
         editing = on && face ? face.name : '';
         if (on) {
-          shot = face ? face.src : ''; $('add-preview').src = shot || blank; $('add-preview').classList.toggle('has', !!shot);
+          crop.img = null; drawCrop();
           $('add-name').value = face ? face.name : ''; $('add-err').textContent = ''; $('add-file').value = '';
-          $('add-shot-txt').textContent = face ? 'Tap to pick a different photo' : 'Tap to take or choose a photo';
           $('add-go').textContent = face ? 'Save changes' : 'Add me';
+          if (face) loadCrop(face.src);
         }
       };
       $('edit-face').addEventListener('click', () => { const f = F.find($('name-in').value); if (f && f.mine) adding(true, f); });
       $('add-cancel').addEventListener('click', () => adding(false));
       $('add-file').addEventListener('change', () => {
         const file = $('add-file').files[0]; if (!file) return;
-        const url = URL.createObjectURL(file); const img = new Image();
-        img.onload = () => {
-          const side = Math.min(img.naturalWidth, img.naturalHeight); const c = document.createElement('canvas'); c.width = c.height = 128;
-          // square from the middle, a little above centre: that's where a face usually is in a portrait photo
-          const sx = (img.naturalWidth - side) / 2; const sy = Math.max(0, (img.naturalHeight - side) * 0.35);
-          c.getContext('2d').drawImage(img, sx, sy, side, side, 0, 0, 128, 128);
-          shot = c.toDataURL('image/jpeg', 0.82); URL.revokeObjectURL(url);
-          $('add-preview').src = shot; $('add-preview').classList.add('has'); $('add-shot-txt').textContent = 'Tap to pick a different photo'; $('add-err').textContent = '';
-        };
-        img.onerror = () => { URL.revokeObjectURL(url); $('add-err').textContent = "That photo didn't work. Try another one."; };
-        img.src = url;
+        const url = URL.createObjectURL(file);
+        loadCrop(url, () => URL.revokeObjectURL(url));
       });
       const addMe = async () => {
         const name = $('add-name').value.trim().replace(/\s+/g, ' ').slice(0, 16);
-        if (!shot) { $('add-err').textContent = 'Add a photo first.'; return; }
+        if (!crop.img) { $('add-err').textContent = 'Add a photo first.'; return; }
+        const shot = cropResult();
         if (!name) { $('add-err').textContent = 'Type your name.'; $('add-name').focus(); return; }
         const renamed = editing && editing.toLowerCase() !== name.toLowerCase();
         if (F.find(name) && (!F.find(name).mine || renamed)) { $('add-err').textContent = name + ' is already here. Pick a different name.'; return; }
