@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#120f18">
-  <title>Game Night</title>
+  <title>Hamilton Game Night</title>
   <meta name="description" content="Party, board and card games to play together on your phones.">
   <!-- App icon: lets phones "Add to Home Screen" and open Game Night full screen -->
   <link rel="manifest" href="manifest.webmanifest">
@@ -17,7 +17,7 @@
   <meta name="apple-mobile-web-app-title" content="Game Night">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Monoton&family=Tilt+Neon&family=Yellowtail&family=Outfit:wght@500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Tilt+Neon&family=Outfit:wght@500;700&display=swap" rel="stylesheet">
   <style>
     * { box-sizing: border-box; margin: 0; }
     body {
@@ -34,24 +34,35 @@
     }
     main { max-width: 760px; margin: 0 auto; }
 
-    /* the sign: a script "Game" tucked over retro tube lettering, with the version tagged on the end */
-    .sign { text-align: center; margin: 6px 0 34px; }
-    .sign h1 { font-weight: 400; display: inline-block; }
-    .sign .game {
-      display: block; position: relative; z-index: 1; margin-bottom: -0.1em;
-      font: 400 clamp(96px, 31vw, 160px)/0.95 'Yellowtail', cursive; color: #fff0f8; transform: rotate(-6deg) translateX(-4%);
-      text-shadow: 0 0 4px #fff, 0 0 12px #ff5fae, 0 0 28px #ff2d92, 0 0 60px #ff2d92, 0 0 110px rgba(255, 45, 146, 0.6);
-      animation: flicker 7s infinite;
-    }
-    .sign .night {
-      display: inline-block; position: relative;
-      font: 400 clamp(54px, 17.5vw, 96px)/1 'Monoton', 'Tilt Neon', sans-serif; letter-spacing: 0.04em; color: #eafcff;
-      text-shadow: 0 0 4px #fff, 0 0 12px #2de2ff, 0 0 30px #18c6ff, 0 0 64px #18c6ff;
-    }
-    /* version number: a small yellow tube hanging off the end of NIGHT */
+    /* the sign: Hamilton Game Night in neon tubes, ringed with game pieces. It is one drawing (an SVG) so it scales to any phone. */
+    .sign { text-align: center; margin: 0 0 26px; }
+    .sign h1 { font-weight: 400; margin: 0; }
+    .gn-sign { display: block; width: min(100%, 440px); height: auto; margin: -6px auto -4px; overflow: visible; }
+    .gn-sign .pink { stroke: #ffd0e6; filter: drop-shadow(0 0 2px #ff2d92) drop-shadow(0 0 7px #ff2d92) drop-shadow(0 0 18px #ff2d92); }
+    .gn-sign .pink-t { fill: #ffd0e6; filter: drop-shadow(0 0 2px #ff2d92) drop-shadow(0 0 8px #ff2d92) drop-shadow(0 0 22px #ff2d92); }
+    .gn-sign .cyan { stroke: #d4fbff; filter: drop-shadow(0 0 2px #12d6f0) drop-shadow(0 0 7px #12d6f0) drop-shadow(0 0 18px #12d6f0); }
+    .gn-sign .cyan-t { fill: #d4fbff; filter: drop-shadow(0 0 2px #12d6f0) drop-shadow(0 0 8px #12d6f0) drop-shadow(0 0 22px #12d6f0); }
+    .gn-sign .purple { stroke: #e6ccff; filter: drop-shadow(0 0 2px #a23dff) drop-shadow(0 0 7px #a23dff) drop-shadow(0 0 18px #a23dff); }
+    .gn-sign .purple-t { fill: #e6ccff; filter: drop-shadow(0 0 2px #a23dff) drop-shadow(0 0 8px #a23dff) drop-shadow(0 0 22px #a23dff); }
+    .gn-sign .orange { stroke: #ffe0bf; filter: drop-shadow(0 0 2px #ff7a1a) drop-shadow(0 0 7px #ff7a1a) drop-shadow(0 0 18px #ff7a1a); }
+    .gn-sign .orange-t { fill: #ffe0bf; filter: drop-shadow(0 0 2px #ff7a1a) drop-shadow(0 0 8px #ff7a1a) drop-shadow(0 0 22px #ff7a1a); }
+    .gn-sign .yellow { stroke: #fff0b8; filter: drop-shadow(0 0 2px #ffb300) drop-shadow(0 0 7px #ffb300) drop-shadow(0 0 18px #ffb300); }
+    .gn-sign .yellow-t { fill: #fff0b8; filter: drop-shadow(0 0 2px #ffb300) drop-shadow(0 0 8px #ffb300) drop-shadow(0 0 22px #ffb300); }
+    .gn-sign .cream { stroke: #fff6e0; filter: drop-shadow(0 0 2px #ffcf70) drop-shadow(0 0 7px #ffcf70) drop-shadow(0 0 18px #ffcf70); }
+    .gn-sign .cream-t { fill: #fff6e0; filter: drop-shadow(0 0 2px #ffcf70) drop-shadow(0 0 8px #ffcf70) drop-shadow(0 0 22px #ffcf70); }
+    .gn-sign .red { stroke: #ffd0d0; filter: drop-shadow(0 0 2px #ff3b3b) drop-shadow(0 0 7px #ff3b3b) drop-shadow(0 0 18px #ff3b3b); }
+    .gn-sign .red-t { fill: #ffd0d0; filter: drop-shadow(0 0 2px #ff3b3b) drop-shadow(0 0 8px #ff3b3b) drop-shadow(0 0 22px #ff3b3b); }
+    .gn-sign .green { stroke: #d6ffe6; filter: drop-shadow(0 0 2px #19e68c) drop-shadow(0 0 7px #19e68c) drop-shadow(0 0 18px #19e68c); }
+    .gn-sign .green-t { fill: #d6ffe6; filter: drop-shadow(0 0 2px #19e68c) drop-shadow(0 0 8px #19e68c) drop-shadow(0 0 22px #19e68c); }
+    .gn-sign .tube { fill: none; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+    .gn-sign .pip { stroke-width: 0; fill: #fff; }
+    .gn-sign .orange .pip { fill: #ffe0bf; }
+    .gn-sign .purple .pip { fill: #e6ccff; }
+    .gn-sign text { text-anchor: middle; }
+    .gn-sign .flick { animation: flicker 7s infinite; }
+    /* version number: a small yellow tube under the sign */
     .version {
-      position: absolute; left: 100%; bottom: 0.2em; margin-left: 8px; white-space: nowrap;
-      font: 400 clamp(15px, 4.6vw, 22px)/1 'Tilt Neon', sans-serif; letter-spacing: 0.06em; color: #fff7d6;
+      display: block; font: 400 clamp(17px, 5vw, 22px)/1 'Tilt Neon', sans-serif; letter-spacing: 0.06em; color: #fff7d6;
       text-shadow: 0 0 6px #ffc400, 0 0 16px #ffc400;
     }
     @keyframes flicker { 0%, 41%, 43%, 45%, 100% { opacity: 1; } 42%, 44% { opacity: 0.55; } }
@@ -114,14 +125,31 @@
       .grid li:last-child:nth-child(odd) .tile { flex-direction: column; align-items: stretch; gap: 0; text-align: center; }
       .grid li:last-child:nth-child(odd) .tile h2 { margin-top: 8px; }
     }
-    @media (prefers-reduced-motion: reduce) { .sign .game { animation: none; } .tile { transition: none; } }
+    @media (prefers-reduced-motion: reduce) { .gn-sign .flick { animation: none; } .tile { transition: none; } }
   </style>
 </head>
 <body>
   <main>
     <div class="sign">
       <!-- Version: bump this number by 0.01 every time the site changes, so everyone can tell they have the latest. -->
-      <h1><span class="game">Game</span><span class="night">NIGHT<span class="version" aria-label="Version 1.16">v1.16</span></span></h1>
+      <h1 aria-label="Hamilton Game Night">
+        <svg class="gn-sign" viewBox="0 0 700 700" aria-hidden="true">
+<ellipse cx="350" cy="372" rx="318" ry="232" class="tube purple" stroke-width="7"/>
+<g class="tube cream" stroke-width="5"><path d="M224.0 106.5L209.1 85.2"/><path d="M230.8 104.1L228.5 78.2"/></g><g class="tube cream" stroke-width="5"><path d="M469.2 104.1L471.5 78.2"/><path d="M476.0 106.5L490.9 85.2"/></g><g class="tube cream" stroke-width="5"><path d="M70.2 373.6L33.5 383.4"/><path d="M70.0 372.0L32.0 372.0"/><path d="M70.2 370.4L33.5 360.6"/></g><g class="tube cream" stroke-width="5"><path d="M629.8 370.4L666.5 360.6"/><path d="M630.0 372.0L668.0 372.0"/><path d="M629.8 373.6L666.5 383.4"/></g>
+<g transform="translate(140 176) rotate(0) scale(1.25)"><g fill="#130e18" stroke="#130e18" stroke-width="16" stroke-linejoin="round"><path d="M0-40c11 0 19 8 19 19c0 4-1 7-3 10c15 4 32 12 32 23c0 9-11 11-25 6l14 36h-24l-13-22l-13 22h-24l14-36c-14 5-25 3-25-6c0-11 17-19 32-23c-2-3-3-6-3-10c0-11 8-19 19-19z"/></g><g class="tube cyan"><path d="M0-40c11 0 19 8 19 19c0 4-1 7-3 10c15 4 32 12 32 23c0 9-11 11-25 6l14 36h-24l-13-22l-13 22h-24l14-36c-14 5-25 3-25-6c0-11 17-19 32-23c-2-3-3-6-3-10c0-11 8-19 19-19z"/></g></g>
+<g transform="translate(408 148) rotate(14) scale(1)"><g fill="#130e18" stroke="#130e18" stroke-width="16" stroke-linejoin="round"><rect x="-40" y="-40" width="80" height="80" rx="11"/><circle cx="-20.0" cy="-20.0" r="4.4" class="pip"/><circle cx="0.0" cy="0.0" r="4.4" class="pip"/><circle cx="20.0" cy="20.0" r="4.4" class="pip"/></g><g class="tube purple"><rect x="-40" y="-40" width="80" height="80" rx="11"/><circle cx="-20.0" cy="-20.0" r="4.4" class="pip"/><circle cx="0.0" cy="0.0" r="4.4" class="pip"/><circle cx="20.0" cy="20.0" r="4.4" class="pip"/></g></g>
+<g transform="translate(318 132) rotate(-10) scale(1)"><g fill="#130e18" stroke="#130e18" stroke-width="16" stroke-linejoin="round"><rect x="-54" y="-54" width="108" height="108" rx="15"/><circle cx="-27.0" cy="-27.0" r="5.9" class="pip"/><circle cx="27.0" cy="-27.0" r="5.9" class="pip"/><circle cx="0.0" cy="0.0" r="5.9" class="pip"/><circle cx="-27.0" cy="27.0" r="5.9" class="pip"/><circle cx="27.0" cy="27.0" r="5.9" class="pip"/></g><g class="tube orange"><rect x="-54" y="-54" width="108" height="108" rx="15"/><circle cx="-27.0" cy="-27.0" r="5.9" class="pip"/><circle cx="27.0" cy="-27.0" r="5.9" class="pip"/><circle cx="0.0" cy="0.0" r="5.9" class="pip"/><circle cx="-27.0" cy="27.0" r="5.9" class="pip"/><circle cx="27.0" cy="27.0" r="5.9" class="pip"/></g></g>
+<g transform="translate(534 160)"><g fill="#130e18" stroke="#130e18" stroke-width="16" stroke-linejoin="round"><path d="M0-44L28-10H13V38H-13V-10H-28Z"/></g><g class="tube green"><path d="M0-44L28-10H13V38H-13V-10H-28Z"/></g></g><g transform="translate(600 186)"><g fill="#130e18" stroke="#130e18" stroke-width="16" stroke-linejoin="round"><path d="M0 44L28 10H13V-38H-13V10H-28Z"/></g><g class="tube red"><path d="M0 44L28 10H13V-38H-13V10H-28Z"/></g></g>
+<text x="350" y="352" font-family="Pacifico, cursive" font-size="132" class="pink-t flick">Hamilton</text>
+<path d="M196 392Q350 360 504 392" class="tube cream" stroke-width="6"/>
+<text x="350" y="488" font-family="Tilt Neon, sans-serif" font-size="104" class="cyan-t">Game Night</text>
+<g transform="translate(108 566) rotate(-26) scale(1)"><g fill="#130e18" stroke="#130e18" stroke-width="16" stroke-linejoin="round"><rect x="-38" y="-54" width="76" height="108" rx="10"/></g><g class="tube cream"><rect x="-38" y="-54" width="76" height="108" rx="10"/></g></g><g transform="translate(134 572) rotate(-12) scale(1)"><g fill="#130e18" stroke="#130e18" stroke-width="16" stroke-linejoin="round"><rect x="-38" y="-54" width="76" height="108" rx="10"/></g><g class="tube cream"><rect x="-38" y="-54" width="76" height="108" rx="10"/></g></g><g transform="translate(166 582) rotate(4) scale(1)"><g fill="#130e18" stroke="#130e18" stroke-width="16" stroke-linejoin="round"><rect x="-38" y="-54" width="76" height="108" rx="10"/></g><g class="tube cream"><rect x="-38" y="-54" width="76" height="108" rx="10"/></g><g class="tube yellow" stroke-width="5"><path d="M0-24l7 15 16 2-12 11 3 16-14-8-14 8 3-16-12-11 16-2z"/></g></g>
+<g transform="translate(318 596)"><circle r="68" fill="#130e18"/><path d="M0 0L60.0 0.0A60 60 0 0 1 42.4 42.4Z" fill="#ff7a1a" opacity=".5"/><path d="M0 0L42.4 42.4A60 60 0 0 1 0.0 60.0Z" fill="#ffb300" opacity=".5"/><path d="M0 0L0.0 60.0A60 60 0 0 1 -42.4 42.4Z" fill="#19e68c" opacity=".5"/><path d="M0 0L-42.4 42.4A60 60 0 0 1 -60.0 0.0Z" fill="#12d6f0" opacity=".5"/><path d="M0 0L-60.0 0.0A60 60 0 0 1 -42.4 -42.4Z" fill="#3d7bff" opacity=".5"/><path d="M0 0L-42.4 -42.4A60 60 0 0 1 -0.0 -60.0Z" fill="#a23dff" opacity=".5"/><path d="M0 0L-0.0 -60.0A60 60 0 0 1 42.4 -42.4Z" fill="#ff2d92" opacity=".5"/><path d="M0 0L42.4 -42.4A60 60 0 0 1 60.0 -0.0Z" fill="#ff3b3b" opacity=".5"/><g class="tube cream" stroke-width="4"><path d="M0 0L60.0 0.0"/><path d="M0 0L42.4 42.4"/><path d="M0 0L0.0 60.0"/><path d="M0 0L-42.4 42.4"/><path d="M0 0L-60.0 0.0"/><path d="M0 0L-42.4 -42.4"/><path d="M0 0L-0.0 -60.0"/><path d="M0 0L42.4 -42.4"/><circle r="60" stroke-width="6"/></g><g class="tube cream" stroke-width="6"><path d="M-6 8L34-32M34-32l-18 3M34-32l-3 18"/></g><circle r="8" fill="#fff"/></g>
+<g transform="translate(458 596) rotate(0) scale(1.15)"><g fill="#130e18" stroke="#130e18" stroke-width="16" stroke-linejoin="round"><circle cx="-4" cy="10" r="30"/><path d="M14-14l10-10 9 9-10 10"/><path d="M28-20c3-9 8-13 15-17"/></g><g class="tube pink"><circle cx="-4" cy="10" r="30"/><path d="M14-14l10-10 9 9-10 10"/><path d="M28-20c3-9 8-13 15-17"/></g><g class="tube yellow" stroke-width="5" transform="scale(1)"><path d="M46-52v9M56-40h-9M53-49l-6 6M53-31l-6-6M37-48l5 5"/></g></g>
+<g transform="translate(592 566) rotate(9) scale(1)"><g fill="#130e18" stroke="#130e18" stroke-width="16" stroke-linejoin="round"><rect x="-46" y="-46" width="92" height="92" rx="14"/></g><g class="tube orange"><rect x="-46" y="-46" width="92" height="92" rx="14"/></g><text x="0" y="24" font-family="Tilt Neon, sans-serif" font-size="70" class="orange-t" transform="rotate(0)">?</text></g>
+        </svg>
+      </h1>
+      <span class="version" aria-label="Version 1.17">v1.17</span>
       <div><button class="hello" id="hello" hidden></button></div>
     </div>
     <!-- Add a new game: copy an <li>, point it at games/<your-game>/, and pick a glow color with --c. -->
@@ -186,7 +214,7 @@
         if (n) { hello.append('Playing as '); const b = document.createElement('b'); b.textContent = n; hello.append(b); }
       };
       const open = (first) => {
-        $('settings-title').textContent = first ? 'Welcome to Game Night' : 'Settings';
+        $('settings-title').textContent = first ? 'Welcome to Hamilton Game Night' : 'Settings';
         $('settings-sub').textContent = first ? 'Pick the name everyone will see in the games. You only do this once.' : 'This is the name everyone sees in the games.';
         $('close-settings').hidden = first;      // first time through, a name is required
         $('name-in').value = get(); $('settings').hidden = false; $('name-in').focus();
