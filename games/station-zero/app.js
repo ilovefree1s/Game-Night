@@ -158,30 +158,19 @@
   };
   const lineOf = (e) => (LINES[e.kind] ? LINES[e.kind](e.data || {}) : '');
 
-  let voices = [];
-  const synth = window.speechSynthesis;
-  if (synth) { const grab = () => { voices = synth.getVoices(); }; grab(); synth.onvoiceschanged = grab; }
+  // The talking itself (the virus's delivery and its laugh) lives in voice.js.
+  const V = window.SZVoice;
+  const synth = V && V.can ? { cancel: V.cancel } : null;
+  // After these, the virus laughs.
+  const LAUGHS = (e) => ['teleport_trap', 'breach_hit', 'shutdown', 'battle_miss', 'lose', 'probe_destroyed'].includes(e.kind)
+    || (e.kind === 'time' && e.data && e.data.minutes <= 3);
   let lastSaid = null;
   function say(e) {
     lastSaid = e;
-    if (!synth || muted) return;
+    if (!V || muted) return;
     const vol = window.GNAudio ? Math.min(1, window.GNAudio.sfx()) : 1; if (vol <= 0) return;
-    try {
-      const u = new SpeechSynthesisUtterance(lineOf(e));
-      const en = voices.filter((v) => /^en/i.test(v.lang));
-      if (en.length) u.voice = en[0];
-      u.volume = vol;
-      if (e.voice === 'virus') { u.pitch = 0.1; u.rate = 0.82; } else { u.pitch = 1.25; u.rate = 1.02; }
-      synth.speak(u);
-    } catch { /* speech is optional */ }
+    try { V.speak(lineOf(e), e.voice, { volume: vol, laugh: e.voice === 'virus' && LAUGHS(e) }); } catch { /* speech is optional */ }
   }
-  // Phones only let a page talk after a tap, so the first tap says nothing, quietly.
-  let unlocked = false;
-  function unlockVoice() {
-    if (unlocked || !synth) return; unlocked = true;
-    try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; synth.speak(u); } catch { /* fine */ }
-  }
-  document.addEventListener('pointerdown', unlockVoice, { once: true });
 
   // ------------------------------------------------------------------ state + sync
   let S = null; let code = store.get('code'); let offset = 0;

@@ -25,29 +25,31 @@
   <h1>Everything they say</h1>
   <p>Tap a line to hear it on this phone, in the voice the game uses. Turn your volume up.</p>
   <p id="warn"></p>
+  <button class="all" id="laugh">😈 Just the evil laugh</button>
   <button class="all" id="all-virus">▶ Play every virus line</button>
   <button class="all" id="stop">■ Stop</button>
   <h2 class="virus">The virus</h2><div class="virus" id="virus"></div>
   <h2 class="station">The station computer</h2><div class="station" id="station"></div>
+  <script src="voice.js"></script>
   <script>
     // The same words and voice settings as the game (app.js). Colours and numbers change with the game; these are examples.
     const VIRUS = [
       ['Time warning', '10 minutes left, humans. Then this station is mine.'],
-      ['Time warning', '3 minutes left, humans. Then this station is mine.'],
-      ['Time warning', '1 minute left, humans. Then this station is mine.'],
+      ['Time warning', '3 minutes left, humans. Then this station is mine.', true],
+      ['Time warning', '1 minute left, humans. Then this station is mine.', true],
       ['Someone found its room', 'Red commando knows too much!'],
-      ['Teleport trap', 'Wrong room, human. Enjoy the ride to blue docking bay.'],
+      ['Teleport trap', 'Wrong room, human. Enjoy the ride to blue docking bay.', true],
       ['Security breach', 'Security breach! Energize 2 shields. Now!'],
       ['Shields held', 'Your shields held. This time.'],
-      ['Shields failed: item lost', 'Too slow. Your red access card is gone.'],
-      ['Shields failed: device lost', 'Too slow. Your negatron is gone.'],
-      ['Shields failed: thrown out', 'Too slow. Off you go, to green docking bay.'],
-      ['Sector shutdown', 'I am shutting down yellow sector. Get out.'],
-      ['Probe destroyed', 'Blue probe. Destroyed.'],
+      ['Shields failed: item lost', 'Too slow. Your red access card is gone.', true],
+      ['Shields failed: device lost', 'Too slow. Your negatron is gone.', true],
+      ['Shields failed: thrown out', 'Too slow. Off you go, to green docking bay.', true],
+      ['Sector shutdown', 'I am shutting down yellow sector. Get out.', true],
+      ['Probe destroyed', 'Blue probe. Destroyed.', true],
       ['The final battle', 'So. You found me. Pick your button, human. Choose wrong and I am still here.'],
-      ['Wrong button', 'Wrong button! You cannot stop me.'],
+      ['Wrong button', 'Wrong button! You cannot stop me.', true],
       ['A commando wins', 'No! This cannot be! Green commando has destroyed the virus. Station Zero is safe.'],
-      ['Time runs out', 'Time is up. Station Zero belongs to me now. Goodbye, humans.'],
+      ['Time runs out', 'Time is up. Station Zero belongs to me now. Goodbye, humans.', true],
     ];
     const STATION = [
       ['Start', 'Station Zero has been taken over. Commandos, find the virus and destroy it before time runs out. Red goes first.'],
@@ -65,33 +67,26 @@
       ['Attack hits', 'Direct hit. Yellow access card stolen from blue.'],
       ['Attack hits a probe', 'Direct hit. Blue probe destroyed.'],
     ];
-    const synth = window.speechSynthesis; let voices = [];
-    if (!synth) document.getElementById('warn').textContent = "This browser can't speak, so the game will only show the words on screen.";
-    else { const grab = () => { voices = synth.getVoices(); }; grab(); synth.onvoiceschanged = grab; }
-    function say(text, virus, btn, done) {
-      if (!synth) return;
-      const u = new SpeechSynthesisUtterance(text);
-      const en = voices.filter((v) => /^en/i.test(v.lang)); if (en.length) u.voice = en[0];
-      if (virus) { u.pitch = 0.1; u.rate = 0.82; } else { u.pitch = 1.25; u.rate = 1.02; }
-      u.onstart = () => btn && btn.classList.add('on');
-      u.onend = u.onerror = () => { if (btn) btn.classList.remove('on'); if (done) done(); };
-      synth.speak(u);
-    }
+    const V = window.SZVoice;
+    if (!V.can) document.getElementById('warn').textContent = "This browser can't speak, so the game will only show the words on screen. The laugh still works.";
     function fill(id, lines, virus) {
       const box = document.getElementById(id);
-      for (const [when, text] of lines) {
-        const b = document.createElement('button'); const s = document.createElement('small'); s.textContent = when; b.append(s, text);
-        b.addEventListener('click', () => { synth && synth.cancel(); say(text, virus, b); });
+      for (const [when, text, laughs] of lines) {
+        const b = document.createElement('button'); const s = document.createElement('small'); s.textContent = when + (laughs ? ' · then he laughs' : ''); b.append(s, text);
+        b.addEventListener('click', () => { V.cancel(); V.speak(text, virus ? 'virus' : 'station', { laugh: !!laughs, onstart: () => b.classList.add('on'), onend: () => b.classList.remove('on') }); });
         box.append(b);
       }
     }
     fill('virus', VIRUS, true); fill('station', STATION, false);
+    document.getElementById('laugh').addEventListener('click', () => V.laugh(1));
     document.getElementById('all-virus').addEventListener('click', () => {
-      if (!synth) return; synth.cancel();
-      const btns = [...document.querySelectorAll('#virus button')];
-      VIRUS.forEach(([, text], i) => say(text, true, btns[i]));
+      V.cancel();
+      const btns = [...document.querySelectorAll('#virus button')]; let i = 0;
+      const next = () => { if (i >= VIRUS.length) return; const b = btns[i]; const [, text, laughs] = VIRUS[i++];
+        V.speak(text, 'virus', { laugh: !!laughs, onstart: () => b.classList.add('on'), onend: () => { b.classList.remove('on'); setTimeout(next, laughs ? 3400 : 500); } }); };
+      next();
     });
-    document.getElementById('stop').addEventListener('click', () => synth && synth.cancel());
+    document.getElementById('stop').addEventListener('click', () => { V.cancel(); location.reload(); });
   </script>
 </body>
 </html>
