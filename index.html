@@ -88,11 +88,12 @@
     .tile .q { font: 400 34px 'Tilt Neon', sans-serif; fill: #fff; filter: drop-shadow(0 0 3px var(--g)) drop-shadow(0 0 8px var(--g)); }
     .tile .name {
       position: relative; display: flex; flex-direction: column; justify-content: center; min-height: 2.25em; text-align: center; text-transform: uppercase; transform: rotate(-3deg);
-      font: 400 clamp(20px, 6vw, 27px)/0.98 'Permanent Marker', 'Tilt Neon', sans-serif; letter-spacing: 0.01em; color: var(--t, #fff);
-      text-shadow: 0 0 5px var(--c), 0 0 14px var(--c), 0 0 28px var(--c);
+      font: 400 clamp(20px, 6vw, 27px)/0.98 'Permanent Marker', 'Tilt Neon', sans-serif; letter-spacing: 0.03em; color: #fff;
+      /* white lettering with a black edge so the name stands out, then the game's color glowing behind it */
+      text-shadow: 2.4px 0.0px 0 #000, 2.1px 1.2px 0 #000, 1.2px 2.1px 0 #000, 0.0px 2.4px 0 #000, -1.2px 2.1px 0 #000, -2.1px 1.2px 0 #000, -2.4px 0.0px 0 #000, -2.1px -1.2px 0 #000, -1.2px -2.1px 0 #000, -0.0px -2.4px 0 #000, 1.2px -2.1px 0 #000, 2.1px -1.2px 0 #000, 0 0 10px var(--c), 0 0 22px var(--c), 0 0 36px var(--c);
     }
     .tile .name.long { font-size: clamp(18px, 5.3vw, 24px); }
-    .tile .name::after { content: ''; display: block; height: 3px; margin: 5px auto 0; width: 76%; border-radius: 3px; background: var(--t, #fff); box-shadow: 0 0 6px var(--c), 0 0 14px var(--c); transform: rotate(-1.5deg); }
+    .tile .name::after { content: ''; display: block; height: 3px; margin: 5px auto 0; width: 76%; border-radius: 4px; background: #fff; border: 2px solid #000; box-sizing: content-box; box-shadow: 0 0 8px var(--c), 0 0 18px var(--c); transform: rotate(-1.5deg); }
     .tile .count { display: inline-flex; align-items: center; gap: 6px; padding: 2px 13px 2px 10px; border-radius: 999px; border: 1.5px solid rgba(255, 255, 255, 0.75);
       font: 700 15px/1.4 'Outfit', sans-serif; letter-spacing: 0.04em; box-shadow: 0 0 8px color-mix(in srgb, var(--c) 70%, transparent); background: rgba(0, 0, 0, 0.3); }
     .tile .count svg { width: 19px; height: 13px; fill: #fff; }
@@ -160,7 +161,7 @@
 <g transform="translate(592 566) rotate(9) scale(1)"><g fill="#130e18" stroke="#130e18" stroke-width="16" stroke-linejoin="round"><rect x="-46" y="-46" width="92" height="92" rx="14"/></g><g class="tube orange"><rect x="-46" y="-46" width="92" height="92" rx="14"/></g><text x="0" y="24" font-family="Tilt Neon, sans-serif" font-size="70" class="orange-t" transform="rotate(0)">?</text></g>
         </svg>
       </h1>
-      <span class="version" aria-label="Version 1.20">v1.20</span>
+      <span class="version" aria-label="Version 1.21">v1.21</span>
       <div><button class="hello" id="hello" hidden></button></div>
     </div>
     <!-- Add a new game: copy an <li>, point it at games/<your-game>/, pick a glow color (--c) and a pale tint of it for the lettering (--t), and draw its picture in the 160 x 110 svg. -->
