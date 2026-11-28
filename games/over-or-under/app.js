@@ -62,9 +62,11 @@
 
   // ------------------------------------------------------------------ sound
   let muted = store.get('muted') === '1';
+  if (window.GNAudio) window.GNAudio.mute(muted);
   let actx = null;
   function tone(freq, start, dur, type = 'triangle', vol = 0.12) {
     if (muted) return;
+    vol *= window.GNAudio ? window.GNAudio.sfx() : 1; if (vol < 0.0002) return;      // Settings → sound effects volume
     try {
       actx = actx || new (window.AudioContext || window.webkitAudioContext)();
       if (actx.state === 'suspended') actx.resume();
@@ -594,7 +596,7 @@
       act('ou_update_settings', { p_settings: { categories: on.length === all.length ? [] : on } }); return;
     }
     switch (d.act) {
-      case 'mute': muted = !muted; store.set('muted', muted ? '1' : '0'); if (!muted) sfx.tap(); render(); break;
+      case 'mute': muted = !muted; store.set('muted', muted ? '1' : '0'); if (window.GNAudio) window.GNAudio.mute(muted); if (!muted) sfx.tap(); render(); break;
       case 'rename': renaming = true; lastKey = ''; render(); { const el = $('#nick-in'); if (el) { el.focus(); el.select(); } } break;
       case 'fresh': sfx.tap(); enter(true); break;
       case 'start': sfx.tap(); local.screen = 'lobby'; act('ou_start_game', {}, b); break;

@@ -96,6 +96,16 @@
     .panel input:focus { outline: none; border-color: #ff4fa3; box-shadow: 0 0 14px #ff2d92; }
     .save { padding: 14px; border-radius: 14px; cursor: pointer; background: rgba(8, 6, 12, 0.6); color: #fff; font: 400 21px 'Tilt Neon', sans-serif; letter-spacing: 0.06em;
       border: 3px solid #ff4fa3; box-shadow: 0 0 16px #ff2d92, inset 0 0 14px rgba(255, 45, 146, 0.5); text-shadow: 0 0 8px #ff2d92; }
+    .vol { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 10px; }
+    .vol span { grid-column: 1 / -1; }
+    .vol output { font: 600 15px 'Outfit', sans-serif; color: #fff; min-width: 44px; text-align: right; letter-spacing: 0; }
+    .panel input[type=range] { -webkit-appearance: none; appearance: none; padding: 0; height: 30px; border: 0; background: none; box-shadow: none; --c: #2de2ff; }
+    .panel input[type=range]:focus { box-shadow: none; }
+    .panel input[type=range]::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--c) var(--fill, 50%), rgba(255, 255, 255, 0.18) var(--fill, 50%)); box-shadow: 0 0 10px color-mix(in srgb, var(--c) 60%, transparent); }
+    .panel input[type=range]::-moz-range-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--c) var(--fill, 50%), rgba(255, 255, 255, 0.18) var(--fill, 50%)); }
+    .panel input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -9px; border-radius: 50%; background: #fff; border: 3px solid var(--c); box-shadow: 0 0 12px var(--c); }
+    .panel input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 3px solid var(--c); box-shadow: 0 0 12px var(--c); }
+    .panel input#music-vol { --c: #ff4fa3; }
     .ghost-btn { background: none; border: 0; color: #b9b3c7; font: inherit; font-size: 15px; text-decoration: underline; cursor: pointer; padding: 4px; }
 
     @media (min-width: 700px) {
@@ -111,7 +121,7 @@
   <main>
     <div class="sign">
       <!-- Version: bump this number by 0.01 every time the site changes, so everyone can tell they have the latest. -->
-      <h1><span class="game">Game</span><span class="night">NIGHT<span class="version" aria-label="Version 1.14">v1.14</span></span></h1>
+      <h1><span class="game">Game</span><span class="night">NIGHT<span class="version" aria-label="Version 1.15">v1.15</span></span></h1>
       <div><button class="hello" id="hello" hidden></button></div>
     </div>
     <!-- Add a new game: copy an <li>, point it at games/<your-game>/, and pick a glow color with --c. -->
@@ -156,13 +166,16 @@
       <h2 id="settings-title">Settings</h2>
       <p id="settings-sub"></p>
       <label>Your name<input id="name-in" maxlength="16" placeholder="e.g. Grandma" required></label>
+      <label class="vol"><span>Sound effects</span><input id="sfx-vol" type="range" min="0" max="100" step="5"><output id="sfx-out"></output></label>
+      <label class="vol"><span>Music</span><input id="music-vol" type="range" min="0" max="100" step="5"><output id="music-out"></output></label>
       <button class="save" type="submit">Save</button>
       <button class="ghost-btn" type="button" id="close-settings">Close</button>
     </form>
   </div>
 
+  <script src="shared/audio.js"></script>
   <script>
-    // Settings. Your name is saved on this device and used by every game, so you only pick it once.
+    // Settings. Your name and volumes are saved on this device and used by every game, so you only set them once.
     (() => {
       const KEY = 'gn_name' + (new URLSearchParams(location.search).get('p') || '');
       const get = () => { try { return (localStorage.getItem(KEY) || '').trim(); } catch { return ''; } };
@@ -185,6 +198,15 @@
         try { localStorage.setItem(KEY, v); } catch { /* private mode: games will ask again */ }
         $('settings').hidden = true; paint();
       });
+      // Volume sliders take effect straight away (no need to press Save) and apply in every game.
+      const A = window.GNAudio;
+      const slider = (id, out, cur, set, after) => {
+        const el = $(id); const show = () => { $(out).textContent = el.value === '0' ? 'Off' : el.value + '%'; el.style.setProperty('--fill', el.value + '%'); };
+        el.value = Math.round(cur() * 100); show();
+        el.addEventListener('input', () => { set(el.value / 100); show(); if (after) after(); });
+      };
+      slider('sfx-vol', 'sfx-out', A.sfx, A.setSfx, A.blip);
+      slider('music-vol', 'music-out', A.music, A.setMusic);
       $('open-settings').addEventListener('click', () => open(false));
       $('hello').addEventListener('click', () => open(false));
       $('close-settings').addEventListener('click', () => { $('settings').hidden = true; });

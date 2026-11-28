@@ -53,9 +53,11 @@
 
   // ------------------------------------------------------------------ sound + toast
   let muted = store.get('muted') === '1';
+  if (window.GNAudio) window.GNAudio.mute(muted);
   let actx = null;
   function tone(freq, start, dur, type = 'triangle', vol = 0.1) {
     if (muted) return;
+    vol *= window.GNAudio ? window.GNAudio.sfx() : 1; if (vol < 0.0002) return;      // Settings → sound effects volume
     try {
       actx = actx || new (window.AudioContext || window.webkitAudioContext)();
       if (actx.state === 'suspended') actx.resume();
@@ -464,7 +466,7 @@
         if (ok) { preview = null; mode = 'move'; render(); }
         break;
       }
-      case 'mute': muted = !muted; store.set('muted', muted ? '1' : '0'); if (!muted) sfx.tap(); regions = {}; render(); break;
+      case 'mute': muted = !muted; store.set('muted', muted ? '1' : '0'); if (window.GNAudio) window.GNAudio.mute(muted); if (!muted) sfx.tap(); regions = {}; render(); break;
       case 'rename': renaming = true; regions = {}; render(); { const el = $('#nick-in'); if (el) { el.focus(); el.select(); } } break;
       case 'fresh': enter(true); break;
       case 'start': sfx.tap(); act('walls_start_game', {}, b); break;
