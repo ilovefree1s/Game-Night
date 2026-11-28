@@ -13,6 +13,7 @@ A hub of party, board and card games you play together on your phones. No accoun
 | [Wrong Question](games/wrong-question/) | 3–12 | Everyone answers a question, but one player was secretly asked a different one. Four question styles. |
 | [Dragon's Path](games/dragons-path/) | 2–8 | Lay path tiles in front of your dragon and follow where they lead. Last dragon on the board wins. The host can add bots. |
 | [Inkception](games/inkception/) | 2–6 | One secret word: the first player draws it, the next guesses the drawing, the next draws the guess, once round the table. Then the chain is revealed. |
+| [Station Zero](games/station-zero/) | 1–4 | A virus has the space station. Move, key in room codes to search for access cards, a probe and three devices, fight other commandos, and destroy the virus before the hidden clock runs out. The phone of whoever's turn it is does the talking. |
 
 The site is plain HTML/CSS/JS (no build step) hosted on GitHub Pages. Game rules, scoring and timers run inside a Supabase Postgres database, so phones can't cheat or drift out of sync.
 
@@ -25,7 +26,7 @@ The site is plain HTML/CSS/JS (no build step) hosted on GitHub Pages. Game rules
 
 That creates the game's private tables and functions and loads the 300 questions. It is safe to run again later (it resets any games in progress).
 
-For the other games, do the same with the `install.sql` in [`supabase/in-sync/`](supabase/in-sync/install.sql), [`supabase/walled-in/`](supabase/walled-in/install.sql) and [`supabase/full-moon/`](supabase/full-moon/install.sql) [`supabase/fake-it/`](supabase/fake-it/install.sql) [`supabase/short-fuse/`](supabase/short-fuse/install.sql) [`supabase/wrong-question/`](supabase/wrong-question/install.sql) [`supabase/dragons-path/`](supabase/dragons-path/install.sql) and [`supabase/inkception/`](supabase/inkception/install.sql). Each game keeps to its own schema (`ou`, `insync`, `walls`, `wolf`, `fakeit`, `bomb`, `wrongq`, `dpath`, `inkc`).
+For the other games, do the same with the `install.sql` in [`supabase/in-sync/`](supabase/in-sync/install.sql), [`supabase/walled-in/`](supabase/walled-in/install.sql) and [`supabase/full-moon/`](supabase/full-moon/install.sql) [`supabase/fake-it/`](supabase/fake-it/install.sql) [`supabase/short-fuse/`](supabase/short-fuse/install.sql) [`supabase/wrong-question/`](supabase/wrong-question/install.sql) [`supabase/dragons-path/`](supabase/dragons-path/install.sql) [`supabase/inkception/`](supabase/inkception/install.sql) and [`supabase/station-zero/`](supabase/station-zero/install.sql). Each game keeps to its own schema (`ou`, `insync`, `walls`, `wolf`, `fakeit`, `bomb`, `wrongq`, `dpath`, `inkc`, `szero`).
 
 Fake It's words are in [`supabase/fake-it/words.sql`](supabase/fake-it/words.sql): add rows with new ids and run that file again. Wrong Question's question pairs work the same way, in [`supabase/wrong-question/questions.sql`](supabase/wrong-question/questions.sql).
 

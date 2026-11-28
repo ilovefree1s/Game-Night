@@ -1,0 +1,84 @@
+/* Station Zero: neon theme. Cold blue sign, red alarms. */
+:root { --neon: #3d9bff; }
+.row, .gear li { background: var(--glass); border: 1.5px solid var(--glass-line); }
+.row { border-left: 4px solid var(--c); }
+.tag { background: rgba(255, 255, 255, 0.1); color: var(--muted); }
+.tag.host { background: var(--neon); color: #0b0d14; font-weight: 800; }
+.tag.col { background: var(--c); color: #0b0d14; font-weight: 800; }
+.logo span:first-child { color: #e8f2ff; }
+.logo-art { filter: drop-shadow(0 0 6px var(--neon)) drop-shadow(0 0 16px var(--neon)); }
+.status { font-family: var(--tube); }
+.status b { font-weight: 400; color: var(--c, #fff); text-shadow: 0 0 10px var(--c, var(--neon)); }
+.status.alarm { color: #ff5a72; text-shadow: 0 0 12px #ff3d5a; animation: blink 0.6s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0.45; } }
+.digit { background: var(--glass); }
+.digit button { color: var(--muted); font-family: var(--tube); }
+.digit button.on, .seg.skill button.on { color: #fff; box-shadow: inset 0 0 0 2px var(--neon), 0 0 12px var(--neon); }
+.seg.skill button:disabled { opacity: 0.75; }
+.btn.ghost { border: 1.5px solid var(--glass-line); color: var(--muted); background: var(--glass); }
+
+/* what the station and the virus say */
+.console { background: #05070c; border: 1.5px solid rgba(61, 155, 255, 0.35); font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
+.console .station { color: #9fd0ff; }
+.console .virus { color: #ff6b81; }
+.console .virus.new { text-shadow: 0 0 10px rgba(255, 61, 90, 0.8); }
+.console .station.new { text-shadow: 0 0 10px rgba(61, 155, 255, 0.7); }
+.console i { color: var(--muted); }
+
+/* the station */
+.hull { fill: #070910; stroke: #2a3350; stroke-width: 4; }
+.sector { fill: color-mix(in srgb, var(--c) 9%, #0b0d14); stroke: color-mix(in srgb, var(--c) 70%, transparent); stroke-width: 3; }
+.sector.closed { fill: #050608; stroke: #2a2d38; stroke-dasharray: 14 12; }
+.tube { stroke: #56607f; stroke-width: 9; stroke-linecap: round; }
+.tube.closed { stroke: #1c1f2a; }
+.core { fill: #10131f; stroke: #8fa2d8; stroke-width: 3; filter: drop-shadow(0 0 8px rgba(143, 162, 216, 0.7)); }
+.core-t { font: 800 15px 'Outfit', sans-serif; fill: #c9d5ff; text-anchor: middle; dominant-baseline: central; letter-spacing: 0.08em; }
+.room rect { fill: color-mix(in srgb, var(--c) 30%, #0b0d14); stroke: var(--c); stroke-width: 4; }
+.room .rc { font: 800 34px 'Outfit', sans-serif; fill: #fff; text-anchor: middle; dominant-baseline: central; letter-spacing: 0.04em; paint-order: stroke; stroke: rgba(0, 0, 0, 0.55); stroke-width: 5; }
+.pad circle { fill: #1a2033; stroke: #8792b5; stroke-width: 3; }
+.bay polygon { fill: color-mix(in srgb, var(--c) 28%, #0b0d14); stroke: var(--c); stroke-width: 4; }
+.bay text { font: 800 16px 'Outfit', sans-serif; fill: #fff; text-anchor: middle; dominant-baseline: central; letter-spacing: 0.08em; }
+.room, .pad, .bay { cursor: pointer; }
+.closed.room rect, .closed.bay polygon, .closed.pad circle { fill: #0a0b10; stroke: #2a2d38; }
+.closed .rc, .closed.bay text { fill: #3a3e4c; stroke: none; }
+.can.room rect, .can.bay polygon, .can.pad circle { stroke: #fff; stroke-width: 5; filter: drop-shadow(0 0 7px #fff); animation: can 1.1s ease-in-out infinite; }
+@keyframes can { 50% { filter: drop-shadow(0 0 2px #fff); } }
+.room.virus rect { stroke: #ff3d5a; stroke-width: 7; filter: drop-shadow(0 0 12px #ff3d5a); }
+.mark circle { stroke: #0b0d14; stroke-width: 2.5; }
+.mark text { font: 800 22px 'Outfit', sans-serif; text-anchor: middle; dominant-baseline: central; fill: #0b0d14; }
+.mark.mp circle, .lg.mp { fill: #3dff8b; background: #3dff8b; }
+.mark.mn circle, .lg.mn { fill: #ff5a72; background: #ff5a72; }
+.mark.mz circle, .lg.mz { fill: #aab1c9; background: #aab1c9; }
+.mark.mv circle, .lg.mv { fill: #fff; background: #fff; }
+.mark.v { font: 800 20px 'Outfit', sans-serif; fill: #ff5a72; text-anchor: middle; }
+.lg { color: #0b0d14; }
+.legend { color: var(--muted); }
+.man circle { fill: var(--c); stroke: #fff; stroke-width: 3; filter: drop-shadow(0 0 5px var(--c)); }
+.man text, .probe text { font: 800 19px 'Outfit', sans-serif; fill: #0b0d14; text-anchor: middle; dominant-baseline: central; }
+.probe path { fill: var(--c); stroke: #fff; stroke-width: 2.5; stroke-dasharray: 5 3; filter: drop-shadow(0 0 4px var(--c)); }
+.probe text { font-size: 14px; }
+.man.turn circle, .probe.turn path { stroke-width: 4.5; animation: turn 0.9s ease-in-out infinite; }
+@keyframes turn { 50% { filter: drop-shadow(0 0 14px #fff); } }
+
+/* the four buttons */
+.keypad { background: #10131f; border: 2px solid #3a4468; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6); }
+.keypad.alarm { border-color: #ff3d5a; box-shadow: 0 0 22px #ff3d5a; }
+.keypad.off { opacity: 0.6; }
+.lcd { background: #05070c; border: 1.5px solid #26304c; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; color: #7dffb0; }
+.hint { color: var(--muted); font-family: var(--font); }
+.keys button { background: linear-gradient(#2a3352, #1a2038); border: 2px solid #56607f; color: #fff; font-family: var(--tube); }
+.keys button:active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 0 12px var(--neon); }
+.keys button.on { border-color: #7dffb0; box-shadow: 0 0 14px #3dff8b, inset 0 0 12px rgba(61, 255, 139, 0.5); }
+.keys button[data-key='3'] { border-color: #ff5a72; color: #ff8a9b; }
+.keys .clr { color: var(--muted); font-family: var(--font); }
+
+/* who has what */
+.gear li.turn { border-color: var(--c); box-shadow: 0 0 10px color-mix(in srgb, var(--c) 70%, transparent); }
+.cc { background: rgba(255, 255, 255, 0.08); color: var(--muted); font-family: ui-monospace, Menlo, Consolas, monospace; }
+.cc.mine { color: #7dffb0; border: 1px solid rgba(125, 255, 176, 0.4); }
+.card { border: 1.5px dashed color-mix(in srgb, var(--k) 55%, transparent); opacity: 0.45; }
+.card.has { background: var(--k); border: 1.5px solid #fff; opacity: 1; box-shadow: 0 0 8px var(--k); }
+.avd { border: 1.5px dashed color-mix(in srgb, var(--k) 45%, transparent); color: var(--muted); opacity: 0.55; }
+.avd.has { border: 1.5px solid var(--k); color: #fff; opacity: 1; box-shadow: 0 0 8px color-mix(in srgb, var(--k) 70%, transparent), inset 0 0 8px color-mix(in srgb, var(--k) 35%, transparent); }
+.banner { background: var(--glass); border: 3px solid var(--c, var(--neon)); box-shadow: 0 0 20px var(--c, var(--neon)), inset 0 0 16px color-mix(in srgb, var(--c, var(--neon)) 40%, transparent); }
+.banner .eyebrow { color: var(--c, var(--neon)); text-shadow: 0 0 10px var(--c, var(--neon)); }
