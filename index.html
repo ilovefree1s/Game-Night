@@ -67,29 +67,32 @@
     }
     @keyframes flicker { 0%, 41%, 43%, 45%, 100% { opacity: 1; } 42%, 44% { opacity: 0.55; } }
 
-    /* the games: each one a wide neon sign with its own picture, a brush-lettered name, and how many can play */
-    .grid { display: grid; grid-template-columns: 1fr; gap: 14px; list-style: none; padding: 0; }
-    @media (min-width: 680px) { .grid { grid-template-columns: 1fr 1fr; } }
+    /* the games, two side by side: each a neon sign with its name on top, its picture, and how many can play underneath */
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; list-style: none; padding: 0; }
+    @media (min-width: 680px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+    .grid li:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: calc(50% - 7px); }
+    @media (min-width: 680px) { .grid li:last-child:nth-child(odd) { grid-column: auto; justify-self: stretch; width: auto; } }
     .tile {
-      display: grid; grid-template-columns: 44% 1fr; align-items: stretch; height: 132px; border-radius: 20px; overflow: hidden; text-decoration: none; color: #fff;
-      background: rgba(8, 6, 12, 0.6); border: 3px solid var(--c);
+      display: flex; flex-direction: column; align-items: center; height: 100%; padding: 14px 8px 13px; border-radius: 20px; text-decoration: none; color: #fff;
+      background: radial-gradient(circle at 50% 56%, color-mix(in srgb, var(--c) 18%, transparent), rgba(8, 6, 12, 0.62) 70%); border: 3px solid var(--c);
       box-shadow: 0 0 14px var(--c), inset 0 0 14px color-mix(in srgb, var(--c) 45%, transparent);
       transition: transform 0.12s, box-shadow 0.12s;
     }
-    .tile .art { display: grid; place-items: center; padding: 8px 6px 8px 10px; background: radial-gradient(circle at 50% 55%, color-mix(in srgb, var(--c) 22%, transparent), rgba(0, 0, 0, 0.35) 75%);
-      border-right: 1.5px solid color-mix(in srgb, var(--c) 45%, transparent); }
-    .tile .art svg { display: block; width: 100%; height: 100%; overflow: visible; }
+    .tile .words { display: contents; }
+    .tile .name { order: 1; }
+    .tile .art { order: 2; display: block; width: 100%; max-width: 168px; margin: 8px 0 9px; }
+    .tile .count { order: 3; margin-top: auto; }
+    .tile .art svg { display: block; width: 100%; height: auto; overflow: visible; }
     .tile .g { filter: drop-shadow(0 0 2.5px var(--g)) drop-shadow(0 0 7px var(--g)); }
     .tile .num { font: italic 800 30px 'Outfit', sans-serif; fill: #fff; stroke: #0d0a12; stroke-width: 5px; paint-order: stroke; }
     .tile .q { font: 400 34px 'Tilt Neon', sans-serif; fill: #fff; filter: drop-shadow(0 0 3px var(--g)) drop-shadow(0 0 8px var(--g)); }
-    .tile .words { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; padding: 8px 10px 8px 6px; min-width: 0; }
     .tile .name {
-      position: relative; display: block; text-align: center; text-transform: uppercase; transform: rotate(-4deg);
-      font: 400 clamp(25px, 7.6vw, 31px)/0.98 'Permanent Marker', 'Tilt Neon', sans-serif; letter-spacing: 0.01em; color: var(--t, #fff);
+      position: relative; display: flex; flex-direction: column; justify-content: center; min-height: 2.25em; text-align: center; text-transform: uppercase; transform: rotate(-3deg);
+      font: 400 clamp(20px, 6vw, 27px)/0.98 'Permanent Marker', 'Tilt Neon', sans-serif; letter-spacing: 0.01em; color: var(--t, #fff);
       text-shadow: 0 0 5px var(--c), 0 0 14px var(--c), 0 0 28px var(--c);
     }
-    .tile .name.long { font-size: clamp(21px, 6.2vw, 26px); }
-    .tile .name::after { content: ''; display: block; height: 3px; margin: 5px auto 0; width: 78%; border-radius: 3px; background: var(--t, #fff); box-shadow: 0 0 6px var(--c), 0 0 14px var(--c); transform: rotate(-1.5deg) translateX(6%); }
+    .tile .name.long { font-size: clamp(18px, 5.3vw, 24px); }
+    .tile .name::after { content: ''; display: block; height: 3px; margin: 5px auto 0; width: 76%; border-radius: 3px; background: var(--t, #fff); box-shadow: 0 0 6px var(--c), 0 0 14px var(--c); transform: rotate(-1.5deg); }
     .tile .count { display: inline-flex; align-items: center; gap: 6px; padding: 2px 13px 2px 10px; border-radius: 999px; border: 1.5px solid rgba(255, 255, 255, 0.75);
       font: 700 15px/1.4 'Outfit', sans-serif; letter-spacing: 0.04em; box-shadow: 0 0 8px color-mix(in srgb, var(--c) 70%, transparent); background: rgba(0, 0, 0, 0.3); }
     .tile .count svg { width: 19px; height: 13px; fill: #fff; }
@@ -157,7 +160,7 @@
 <g transform="translate(592 566) rotate(9) scale(1)"><g fill="#130e18" stroke="#130e18" stroke-width="16" stroke-linejoin="round"><rect x="-46" y="-46" width="92" height="92" rx="14"/></g><g class="tube orange"><rect x="-46" y="-46" width="92" height="92" rx="14"/></g><text x="0" y="24" font-family="Tilt Neon, sans-serif" font-size="70" class="orange-t" transform="rotate(0)">?</text></g>
         </svg>
       </h1>
-      <span class="version" aria-label="Version 1.19">v1.19</span>
+      <span class="version" aria-label="Version 1.20">v1.20</span>
       <div><button class="hello" id="hello" hidden></button></div>
     </div>
     <!-- Add a new game: copy an <li>, point it at games/<your-game>/, pick a glow color (--c) and a pale tint of it for the lettering (--t), and draw its picture in the 160 x 110 svg. -->
