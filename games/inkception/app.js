@@ -1,8 +1,8 @@
 /* Inkception: game client.
    Follows the Inkception game in Secret Ink: one secret word, one chain, once round the table,
    one player at a time, each on their own phone. The chain lives in the database
-   (supabase/inkception/schema.sql); only the player whose turn it is gets sent the piece to work from,
-   and nothing else is shown to anyone until the reveal.
+   (supabase/inkception/schema.sql). Everyone watches each drawing as it is made; the secret word and
+   the guesses are only sent to the player who has to work from them, until the reveal.
 
    A drawing is a list of strokes: { c: marker number, w: pen width, p: [x, y, x, y, ...] } on a 1000 x 1000 board. */
 (() => {
@@ -135,6 +135,7 @@
       if (!canDraw()) return;
       ev.preventDefault(); try { pad.setPointerCapture(ev.pointerId); } catch { /* fine */ }
       const [x, y] = where(ev); ink.cur = { c: me().slot % INK.length, w: PEN, p: [x, y] }; paintStroke(ink.cur);
+      shareStroke(true);
     });
     pad.addEventListener('pointermove', (ev) => {
       const st = ink.cur; if (!st) return;
@@ -142,12 +143,13 @@
       const [x, y] = where(ev); const n = st.p.length; const dx = x - st.p[n - 2]; const dy = y - st.p[n - 1];
       if (dx * dx + dy * dy < 36 || n > 3000) return;
       st.p.push(x, y);
+      shareStroke(false);
       // only the newest bit of line needs painting
       const k = pad.width / 1000;
       pctx.strokeStyle = INK[st.c]; pctx.lineWidth = st.w * k; pctx.lineCap = 'round'; pctx.shadowColor = INK[st.c]; pctx.shadowBlur = 5 * k;
       pctx.beginPath(); pctx.moveTo(st.p[n - 2] * k, st.p[n - 1] * k); pctx.lineTo(x * k, y * k); pctx.stroke();
     });
-    const end = () => { if (!ink.cur) return; if (ink.strokes.length < 500) ink.strokes.push(ink.cur); ink.cur = null; render(); };
+    const end = () => { if (!ink.cur) return; shareStroke(true); if (ink.strokes.length < 500) ink.strokes.push(ink.cur); ink.cur = null; saveLive(); render(); };
     pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end);
   }
 
@@ -157,6 +159,53 @@
   let openLobby = null;
   let task = null; let taskKey = ''; let sending = false;      // my turn: the piece I'm working from
   let chain = null; let chainKey = '';                         // the finished chain
+
+  // Everyone watches the drawing as it is made. `live` is what this phone is showing of someone else's turn.
+  const live = { key: '', strokes: [], heardAt: 0 };
+  const liveKey = () => (S ? `${S.room.round_no}:${S.room.step - (S.room.step % 2)}` : '');   // a guess step shows the drawing before it
+  let lastShare = 0; let saveTimer = 0;
+
+  // Drawer → everyone, phone to phone (when realtime is connected): the stroke in progress, a few times a second.
+  function shareStroke(force) {
+    const st = ink.cur; if (!st || !channel || !sb) return;
+    const now = Date.now(); if (!force && now - lastShare < 110) return;
+    lastShare = now;
+    try { channel.send({ type: 'broadcast', event: 'ink', payload: { k: liveKey(), i: ink.strokes.length, s: st } }); } catch { /* the saved copy still gets through */ }
+  }
+  function shareCount() {
+    if (channel && sb) { try { channel.send({ type: 'broadcast', event: 'ink', payload: { k: liveKey(), n: ink.strokes.length } }); } catch { /* fine */ } }
+  }
+  // Drawer → database: the whole picture so far, about once a second, for phones that missed the direct feed.
+  function saveLive(now) {
+    clearTimeout(saveTimer);
+    const go = () => { if (task && task.kind === 'draw' && myTurn()) return rpc('inkc_live', { p_code: code, p_token: token, p_step: task.step, p_drawing: ink.strokes }).catch(() => {}); return Promise.resolve(); };
+    if (now) return go();
+    saveTimer = setTimeout(go, 700); return null;
+  }
+  // Viewer: a piece of the drawing arrived.
+  function onInk(m) {
+    if (!S || !m || myTurn() || m.k !== liveKey()) return;
+    if (live.key !== m.k) { live.key = m.k; live.strokes = []; }
+    if (typeof m.n === 'number') live.strokes.length = Math.max(0, Math.min(live.strokes.length, m.n));
+    else if (m.s && typeof m.i === 'number' && m.i >= 0 && m.i < 600) { live.strokes.length = Math.min(live.strokes.length, m.i + 1); live.strokes[m.i] = m.s; }
+    live.heardAt = Date.now(); paintLive();
+  }
+  // Viewer: nothing has come directly for a moment, so read the saved copy.
+  async function pullLive() {
+    if (!S || S.room.phase !== 'play' || myTurn() || Date.now() - live.heardAt < 2000) return;
+    const key = liveKey();
+    try {
+      const l = await rpc('inkc_get_live', { p_code: code, p_token: token });
+      if (key !== liveKey() || Date.now() - live.heardAt < 2000) return;
+      live.key = key; live.strokes = l && `${l.round_no}:${l.step}` === key && Array.isArray(l.drawing) ? l.drawing : [];
+      paintLive();
+    } catch { /* try again on the next check-in */ }
+  }
+  function paintLive() {
+    const el = document.getElementById('live-art'); if (!el) return;
+    const strokes = live.key === liveKey() ? live.strokes.filter(Boolean) : [];
+    el.innerHTML = drawingSvg(strokes);
+  }
 
   const player = (id) => (S && S.players.find((p) => p.id === id)) || { nickname: 'Someone', slot: 0 };
   const me = () => player(S.me);
@@ -173,7 +222,9 @@
     subscribe(state.room.id);
     react(prev, state);
     loadWork();
+    if (live.key !== liveKey()) { live.key = liveKey(); live.strokes = []; live.heardAt = 0; }
     render();
+    pullLive();
   }
 
   // Fetches what this phone needs: the piece to work from on my turn, or the whole chain at the reveal.
@@ -217,6 +268,7 @@
     if (channel) sb.removeChannel(channel);
     channel = sb.channel('inkc-' + roomId)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'inkc_pings', filter: `room_id=eq.${roomId}` }, refresh)
+      .on('broadcast', { event: 'ink' }, (msg) => onInk(msg && msg.payload))
       .subscribe();
     channel.roomId = roomId;
   }
@@ -253,6 +305,7 @@
       if (ink.cur) { ink.strokes.push(ink.cur); ink.cur = null; }
       if (!ink.strokes.length) { toast('Draw something first.'); return; }
       args.p_drawing = ink.strokes;
+      await saveLive(true);          // so everyone is looking at the finished picture while the next player guesses
     } else {
       const el = $('#guess-in'); const v = el ? el.value.trim() : '';
       if (!v) { toast('Type your best guess first.'); if (el) el.focus(); return; }
@@ -265,8 +318,8 @@
 
   // ------------------------------------------------------------------ menu (one shared lobby, no codes)
   const HOW = `<ol>
-      <li>One player gets a <b>secret word</b> and draws it. Nobody else sees the word, only the drawing.</li>
-      <li>The next only sees the drawing, and writes what they think it is.</li>
+      <li>One player gets a <b>secret word</b> and draws it. Everyone watches the drawing appear, but nobody else sees the word.</li>
+      <li>The next player writes what they think it is. The guess stays secret.</li>
       <li>The next draws that guess. Draw, guess, draw, guess, once round the table.</li>
       <li>Then the whole chain is revealed next to the word it started as.</li>
     </ol>`;
@@ -364,12 +417,15 @@
   function playView() {
     const r = S.room; const t = player(r.turn_id); const drawStep = r.step % 2 === 0;
     if (!myTurn()) {
-      const m = me();
-      return { main: `<p class="eyebrow center">${m.in_game ? (r.order.indexOf(S.me) < r.step ? 'Your part is done' : 'Your turn is coming') : "You're watching this chain"}</p>
-        <h1 class="center">${esc(t.nickname)} is ${drawStep ? 'drawing' : 'guessing'}…</h1>
-        <p class="dim center">${drawStep ? (r.step === 0 ? 'They have the secret word.' : 'They are drawing the last guess.') : 'They only get to see the last drawing.'} Nobody else sees anything until the reveal.</p>
-        ${chainList()}
-        ${isHost() && !t.connected ? `<button class="link" data-act="skip">${esc(t.nickname)} is away. Skip them</button>` : ''}` };
+      const m = me(); const nextId = r.order[r.step + 1]; const next = nextId ? player(nextId) : null;
+      const nextLine = next ? `Next up: <b>${next.id === S.me ? 'you' : esc(next.nickname)}</b> ${(r.step + 1) % 2 ? (next.id === S.me ? 'guess' : 'guesses') : (next.id === S.me ? 'draw' : 'draws')}` : 'Then the reveal';
+      return {
+        head: `<div class="brief"><p class="eyebrow">${m.in_game ? (r.order.indexOf(S.me) < r.step ? 'Your part is done' : 'Your turn is coming') : "You're watching this chain"}</p>
+          <h2>${esc(t.nickname)} is ${drawStep ? 'drawing' : 'guessing this'}…</h2></div>
+          <div class="art-card watch" id="live-art"></div>
+          <p class="next ${next && next.id === S.me ? 'me' : ''}">${nextLine}</p>`,
+        main: `${chainList()}
+          ${isHost() && !t.connected ? `<button class="link" data-act="skip">${esc(t.nickname)} is away. Skip them</button>` : ''}` };
     }
     if (!task) return { main: '<p class="dim center">Getting your piece of the chain…</p>' };
     if (task.kind === 'draw') {
@@ -442,7 +498,7 @@
     screen(`game:${r.phase}:${r.round_no}:${r.phase === 'play' ? r.step + ':' + myTurn() : ''}`, '<div id="r-top"></div><section><div id="r-head"></div><div id="r-pad"></div><div id="r-tools"></div><div id="r-main"></div></section>');
     const v = ({ lobby: lobbyView, play: playView, reveal: revealView }[r.phase])();
     patch('r-top', topbar());
-    patch('r-head', v.head || '');
+    if (patch('r-head', v.head || '')) paintLive();
     if (patch('r-pad', v.pad || '')) initPad();
     patch('r-tools', v.tools || '');
     patch('r-main', v.main || '');
@@ -455,7 +511,7 @@
     const b = ev.target.closest('button'); if (!b || b.disabled || (b.form && b.type === 'submit')) return;
     const d = b.dataset;
     switch (d.act) {
-      case 'undo': ink.strokes.pop(); repaint(); render(); break;
+      case 'undo': ink.strokes.pop(); repaint(); shareCount(); saveLive(); render(); break;
       case 'done': handIn(); break;
       case 'skip': act('inkc_skip', {}, b); break;
       case 'start': sfx.tap(); act('inkc_start_round', {}, b); break;

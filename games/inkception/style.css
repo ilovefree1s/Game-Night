@@ -75,6 +75,10 @@ input { width: 100%; padding: 15px; border-radius: 16px; font-size: 21px; font-w
 .guess-form { gap: 10px; }
 .guess-form input { font-size: 22px; }
 
+/* watching someone else's turn */
+.art-card.watch { max-width: min(100%, 40dvh); }
+.next { text-align: center; font-size: 19px; }
+
 /* reveal */
 .ends { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .ends .origin:only-child { grid-column: 1 / -1; }

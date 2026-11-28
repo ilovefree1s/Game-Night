@@ -21,3 +21,7 @@
 .origin.end h2 { text-shadow: 0 0 8px rgba(255, 255, 255, 0.5), 0 0 22px #ff4d6d; }
 .lbl { color: var(--neon); font-family: var(--tube); text-shadow: 0 0 10px var(--neon); }
 body[data-turn='1'] .title { color: var(--neon); text-shadow: 0 0 10px var(--neon); }
+.next { font-family: var(--tube); color: #fff; }
+.next b { font-weight: 400; color: var(--neon); text-shadow: 0 0 10px var(--neon); }
+.next.me { animation: nextme 1.1s ease-in-out infinite; }
+@keyframes nextme { 50% { opacity: 0.55; } }
