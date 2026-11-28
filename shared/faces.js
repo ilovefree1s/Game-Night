@@ -9,7 +9,7 @@
   const PEOPLE = [
     { name: 'Justin', file: 'justin.jpg' },
     { name: 'Craig', file: 'craig.jpg' },
-    { name: 'Brad', file: '' },              // photo to come
+    { name: 'Brad', file: 'brad.jpg' },
     { name: 'Jeff', file: 'jeff.jpg' },
   ];
   const list = PEOPLE.map((p) => ({ name: p.name, src: p.file ? base + 'faces/' + p.file : '' }));
