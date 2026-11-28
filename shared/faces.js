@@ -19,6 +19,8 @@
     { name: 'Tracy', file: 'tracy.jpg' },
     { name: 'Som', file: 'som.jpg' },
     { name: 'Bun', file: 'bun.jpg' },
+    { name: 'Chelsea', file: 'chelsea.jpg' },
+    { name: 'Richard', file: 'richard.jpg' },
   ];
   const list = PEOPLE.map((p) => ({ name: p.name, src: p.file ? base + 'faces/' + p.file : '' }));
   const byName = {};
