@@ -53,6 +53,8 @@
 .mark.v { font: 800 20px 'Outfit', sans-serif; fill: #ff5a72; text-anchor: middle; }
 .lg { color: #0b0d14; }
 .legend { color: var(--muted); }
+/* pieces never block a tap: you can always tap the space underneath them */
+.man, .probe { pointer-events: none; }
 .man circle { fill: var(--c); stroke: #fff; stroke-width: 3; filter: drop-shadow(0 0 5px var(--c)); }
 .man text, .probe text { font: 800 19px 'Outfit', sans-serif; fill: #0b0d14; text-anchor: middle; dominant-baseline: central; }
 .probe path { fill: var(--c); stroke: #fff; stroke-width: 2.5; stroke-dasharray: 5 3; filter: drop-shadow(0 0 4px var(--c)); }
