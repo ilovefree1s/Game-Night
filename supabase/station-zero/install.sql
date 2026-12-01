@@ -34,6 +34,7 @@ create table szero.rooms (
   host_id     uuid,
   phase       text not null default 'lobby',     -- lobby | play | over
   skill       int not null default 0,            -- 0 longest clock, 1 shorter, 2 shortest (and no sector shutdowns)
+  mode        text not null default 'ffa',       -- ffa: one winner, like the original | teams: two sides | coop: everyone against the virus
   turn_id     uuid,
   turn_piece  text,                              -- commando | probe
   turn_from   text,                              -- where the piece stood when its move began
@@ -70,6 +71,8 @@ create table szero.players (
   avds      text[] not null default '{}',        -- negatron | disruptor | decoder
   last_c    text,                                -- the room my commando searched last (searching it again straight away finds nothing)
   last_p    text,
+  trapped_in text,                             -- the room my commando is sealed in (only counts while it is still standing there)
+  trapped_turns int not null default 0,        -- turns missed while sealed in; on the third it breaks out by itself
   log       jsonb not null default '{}',         -- my exploration log: room -> '+', '-', '0' or 'V'
   knows     boolean not null default false,
   has_left  boolean not null default false,
@@ -165,6 +168,12 @@ end $$;
 -- A random 2-digit code using only 0, 1 and 2.
 create function szero.rand_code() returns text language sql as $$
   select floor(random() * 3)::int::text || floor(random() * 3)::int::text
+$$;
+
+-- Are these two players on the same side? Never in a free-for-all; always when everyone is against the virus;
+-- in a team game, red and green play yellow and blue (the corners opposite each other).
+create function szero.allies(p_mode text, slot_a int, slot_b int) returns boolean language sql immutable as $$
+  select case p_mode when 'coop' then true when 'teams' then slot_a % 2 = slot_b % 2 else false end
 $$;
 
 -- Something is said out loud. `speaker` is the player whose phone speaks it (whoever's turn it is).
@@ -310,23 +319,54 @@ end $$;
 -- ---------------------------------------------------------------- turns
 
 -- The piece that just acted is done: the same player's probe goes next, or the next player's commando.
-create function szero.advance(rid uuid) returns void language plpgsql as $$
+-- Team and all-against-the-virus games have sealed rooms: a commando locked in misses its turns until a piece
+-- on its side (an ally's commando or probe, or its own probe) ends a turn in that room. Third turn in, it breaks out.
+create or replace function szero.advance(rid uuid) returns void language plpgsql as $$
 declare
-  rm szero.rooms; cur szero.players; nx szero.players;
+  rm szero.rooms; cur szero.players; nx szero.players; prev uuid;
+  here text; t record; guard int := 0;
 begin
   select * into rm from szero.rooms where id = rid;
   if rm.phase <> 'play' then return; end if;
   select * into cur from szero.players where id = rm.turn_id;
+  prev := cur.id;
+  -- a rescue
+  here := case when rm.turn_piece = 'probe' then cur.probe_pos else cur.pos end;
+  for t in select p.* from szero.players p
+            where p.room_id = rid and p.playing and p.trapped_in is not null and p.trapped_in = p.pos and p.pos = here
+              and ((p.id = cur.id and rm.turn_piece = 'probe') or (p.id <> cur.id and szero.allies(rm.mode, cur.slot, p.slot))) loop
+    update szero.players set trapped_in = null, trapped_turns = 0 where id = t.id;
+    perform szero.say(rid, 'station', 'rescued', jsonb_build_object('color', szero.color(t.slot), 'by', szero.color(cur.slot), 'piece', rm.turn_piece));
+  end loop;
   if rm.turn_piece = 'commando' and cur.has_probe and not cur.has_left then
     update szero.rooms set turn_piece = 'probe', turn_from = cur.probe_pos, turn_at = now(), pending = null where id = rid;
     return;
   end if;
-  select * into nx from szero.players
-   where room_id = rid and playing and not has_left and id <> rm.turn_id
-   order by (slot < cur.slot), slot limit 1;
-  if nx.id is null then nx := cur; end if;
+  loop
+    guard := guard + 1;
+    select * into nx from szero.players
+     where room_id = rid and playing and not has_left and id <> cur.id
+     order by (slot < cur.slot), slot limit 1;
+    if nx.id is null then select * into nx from szero.players where id = cur.id; end if;
+    if nx.trapped_in is not null and nx.trapped_in = nx.pos and guard <= 8 then
+      if nx.trapped_turns >= 2 then
+        update szero.players set trapped_in = null, trapped_turns = 0 where id = nx.id;
+        perform szero.say(rid, 'station', 'escaped', jsonb_build_object('color', szero.color(nx.slot)));
+      else
+        update szero.players set trapped_turns = trapped_turns + 1 where id = nx.id;
+        perform szero.say(rid, 'station', 'still_trapped', jsonb_build_object('color', szero.color(nx.slot)));
+        if nx.has_probe then      -- its probe can still go
+          update szero.rooms set turn_id = nx.id, turn_piece = 'probe', turn_from = nx.probe_pos, turn_at = now(), pending = null where id = rid;
+          return;
+        end if;
+        cur := nx;
+        continue;
+      end if;
+    end if;
+    exit;
+  end loop;
   update szero.rooms set turn_id = nx.id, turn_piece = 'commando', turn_from = nx.pos, turn_at = now(), pending = null where id = rid;
-  if nx.id is distinct from cur.id then
+  if nx.id is distinct from prev then
     perform szero.say(rid, 'station', 'turn', jsonb_build_object('color', szero.color(nx.slot)));
   end if;
 end $$;
@@ -518,7 +558,7 @@ begin
   perform szero.advance(rid);
 end $$;
 
-create function szero.state(rid uuid, pid uuid) returns jsonb language plpgsql stable as $$
+create or replace function szero.state(rid uuid, pid uuid) returns jsonb language plpgsql stable as $$
 declare rm szero.rooms; me szero.players;
 begin
   select * into rm from szero.rooms where id = rid;
@@ -527,7 +567,7 @@ begin
     'now', szero.ms(clock_timestamp()),
     'me', pid,
     'room', jsonb_build_object(
-      'id', rm.id, 'code', rm.code, 'phase', rm.phase, 'version', rm.version, 'host_id', rm.host_id, 'skill', rm.skill,
+      'id', rm.id, 'code', rm.code, 'phase', rm.phase, 'version', rm.version, 'host_id', rm.host_id, 'skill', rm.skill, 'mode', rm.mode,
       'turn_id', rm.turn_id, 'turn_piece', rm.turn_piece, 'turn_from', rm.turn_from, 'closed', to_jsonb(rm.closed),
       'pending', case when rm.pending is null then null else jsonb_build_object(
           'type', rm.pending ->> 'type', 'pid', rm.pending ->> 'pid', 'n', (rm.pending ->> 'n')::int,
@@ -539,7 +579,7 @@ begin
     'players', (
       select coalesce(jsonb_agg(jsonb_build_object(
         'id', p.id, 'nickname', p.nickname, 'slot', p.slot, 'color', szero.color(p.slot), 'playing', p.playing,
-        'pos', p.pos, 'has_probe', p.has_probe, 'probe_pos', p.probe_pos,
+        'pos', p.pos, 'has_probe', p.has_probe, 'probe_pos', p.probe_pos, 'trapped', (p.trapped_in is not null and p.trapped_in = p.pos),
         'cards', to_jsonb(p.cards), 'avds', to_jsonb(p.avds),
         'connected', szero.connected(p.last_seen)
       ) order by p.slot), '[]'::jsonb)
@@ -651,6 +691,22 @@ begin
   if rm.phase = 'play' then raise exception 'Not during a mission.'; end if;
   if p_skill not in (0, 1, 2) then raise exception 'Skill level is 0, 1 or 2.'; end if;
   update szero.rooms set skill = p_skill where id = a.rid;
+  perform szero.bump(a.rid);
+  return szero.state(a.rid, a.pid);
+end $$;
+
+-- Host picks who is against whom: 'ffa' (every commando for themselves, like the original),
+-- 'teams' (red and green against yellow and blue) or 'coop' (everyone against the virus).
+create or replace function public.szero_set_mode(p_code text, p_token uuid, p_mode text) returns jsonb
+language plpgsql security definer set search_path = szero, public, pg_temp as $$
+declare a record; rm szero.rooms;
+begin
+  a := szero.auth(p_code, p_token);
+  select * into rm from szero.rooms where id = a.rid for update;
+  if rm.host_id is distinct from a.pid then raise exception 'Only the host can change the mode.'; end if;
+  if rm.phase = 'play' then raise exception 'Not during a mission.'; end if;
+  if p_mode not in ('ffa', 'teams', 'coop') then raise exception 'Unknown mode.'; end if;
+  update szero.rooms set mode = p_mode where id = a.rid;
   perform szero.bump(a.rid);
   return szero.state(a.rid, a.pid);
 end $$;
@@ -826,7 +882,12 @@ begin
     end if;
   elsif here.id <> rm.virus_node and random() < (case when here.id = any (rm.hazards) then 0.65 else 0.10 end) then
     mark := '-';
-    if random() < 0.5 then
+    if not probe and random() < 0.3 and exists (select 1 from szero.players o
+          where o.room_id = a.rid and o.playing and not o.has_left and o.id <> a.pid and szero.allies(rm.mode, me.slot, o.slot)) then
+      -- sealed in: only when there is someone on your side who could come and get you
+      update szero.players set trapped_in = here.id, trapped_turns = 0 where id = a.pid;
+      perform szero.say(a.rid, 'virus', 'trapped', jsonb_build_object('color', szero.color(me.slot)));
+    elsif random() < 0.5 then
       bay := szero.open_bay(a.rid, a.pid, true);
       perform szero.teleport(a.rid, a.pid, rm.turn_piece, bay);
       perform szero.say(a.rid, 'virus', 'teleport_trap', jsonb_build_object('bay', split_part(bay, '.', 1)));
@@ -884,6 +945,9 @@ begin
   tpiece := case when idx <= 4 then 'commando' else 'probe' end;
   select * into tg from szero.players where room_id = a.rid and playing and not has_left and slot = (idx - 1) % 4;
   if tg.id is null or tg.id = a.pid then raise exception 'That piece is not in this mission.'; end if;
+  if szero.allies(rm.mode, me.slot, tg.slot) then
+    raise exception '%', case when rm.mode = 'coop' then 'No attacks in this mode. You are all on the same side.' else 'That is your teammate.' end;
+  end if;
   if tpiece = 'probe' and not tg.has_probe then raise exception 'They have no probe to attack.'; end if;
   mypos := case when rm.turn_piece = 'probe' then me.probe_pos else me.pos end;
   tpos := case when tpiece = 'probe' then tg.probe_pos else tg.pos end;
@@ -897,6 +961,43 @@ begin
     'n', 1 + floor(random() * 3)::int, 'btn', p_button, 'expires', now() + interval '15 seconds') where id = a.rid;
   perform szero.say(a.rid, 'station', 'attack', jsonb_build_object('attacker', szero.color(me.slot), 'color', szero.color(tg.slot), 'piece', tpiece,
     'n', (select (pending ->> 'n')::int from szero.rooms where id = a.rid)));
+  perform szero.bump(a.rid);
+  return szero.state(a.rid, a.pid);
+end $$;
+
+-- Hand something to an ally standing on the same space as my commando. It takes my action for the turn.
+-- Only in team games and all-against-the-virus games. p_item: card:red | card:blue | card:yellow | negatron | disruptor | decoder
+create or replace function public.szero_give(p_code text, p_token uuid, p_item text, p_to uuid) returns jsonb
+language plpgsql security definer set search_path = szero, public, pg_temp as $$
+declare
+  a record;
+  rm szero.rooms; me szero.players; tg szero.players;
+  is_card boolean := p_item like 'card:%';
+  thing text := split_part(p_item, ':', 2);
+begin
+  a := szero.auth(p_code, p_token);
+  rm := szero.my_turn(a.rid, a.pid);
+  if rm.turn_piece <> 'commando' then raise exception 'Only your commando can hand things over.'; end if;
+  select * into me from szero.players where id = a.pid;
+  select * into tg from szero.players where id = p_to and room_id = a.rid and playing and not has_left;
+  if tg.id is null or tg.id = a.pid then raise exception 'They are not in this mission.'; end if;
+  if not szero.allies(rm.mode, me.slot, tg.slot) then raise exception 'You can only give to someone on your side.'; end if;
+  if tg.pos is distinct from me.pos then raise exception 'You have to be on the same space to hand it over.'; end if;
+  if is_card then
+    if thing = 'green' or not (thing = any (me.cards)) then raise exception 'You don''t have that to give.'; end if;
+    if thing = any (tg.cards) then raise exception 'They already have one.'; end if;
+    update szero.players set cards = array_remove(cards, thing) where id = a.pid;
+    update szero.players set cards = cards || thing where id = tg.id;
+  else
+    if not (p_item = any (me.avds)) then raise exception 'You don''t have that to give.'; end if;
+    if p_item = any (tg.avds) then raise exception 'They already have one.'; end if;
+    update szero.players set avds = array_remove(avds, p_item) where id = a.pid;
+    update szero.players set avds = avds || p_item where id = tg.id;
+  end if;
+  delete from szero.items where room_id = a.rid and player_id = tg.id and item = p_item;   -- they needn't find their own now
+  perform szero.hide(a.rid, a.pid, p_item);                                                  -- and mine is out there again
+  perform szero.say(a.rid, 'station', 'gave', jsonb_build_object('from', szero.color(me.slot), 'to', szero.color(tg.slot), 'item', p_item));
+  perform szero.advance(a.rid);
   perform szero.bump(a.rid);
   return szero.state(a.rid, a.pid);
 end $$;

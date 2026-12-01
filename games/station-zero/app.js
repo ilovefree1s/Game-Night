@@ -139,6 +139,11 @@
     taunt_knows: (d) => `${cap(d.color)} commando knows too much!`,
     teleport_trap: (d) => `Wrong room, human. Enjoy the ride to ${d.bay} docking bay.`,
     teleported: (d) => `Teleported to ${d.bay} docking bay.`,
+    gave: (d) => `${cap(d.from)} hands the ${ITEM(d.item)} to ${d.to}.`,
+    trapped: (d) => `The doors are sealed, human. You are going nowhere.`,
+    still_trapped: (d) => `${cap(d.color)} commando is sealed in. Send help.`,
+    rescued: (d) => `${cap(d.color)} commando is free. Rescued by the ${d.by} ${d.piece}.`,
+    escaped: (d) => `${cap(d.color)} commando breaks out.`,
     breach: (d) => `Security breach! Energize ${d.n} shield${d.n === 1 ? '' : 's'}. Now!`,
     breach_blocked: () => 'Your shields held. This time.',
     breach_hit: (d) => (d.lost === 'teleport' ? `Too slow. Off you go, to ${d.bay} docking bay.` : `Too slow. Your ${ITEM(d.lost)} is gone.`),
@@ -162,7 +167,7 @@
   const V = window.SZVoice;
   const synth = V && V.can ? { cancel: V.cancel } : null;
   // After these, the virus laughs.
-  const LAUGHS = (e) => ['teleport_trap', 'breach_hit', 'shutdown', 'battle_miss', 'lose', 'probe_destroyed'].includes(e.kind)
+  const LAUGHS = (e) => ['teleport_trap', 'trapped', 'breach_hit', 'shutdown', 'battle_miss', 'lose', 'probe_destroyed'].includes(e.kind)
     || (e.kind === 'time' && e.data && e.data.minutes <= 3);
   let lastSaid = null;
   function say(e) {
@@ -188,9 +193,17 @@
   const myTurn = () => S && S.room.phase === 'play' && S.room.turn_id === S.me && !S.room.pending;
   const myAlarm = () => S && S.room.phase === 'play' && S.room.pending && S.room.pending.pid === S.me;
   const crew = () => S.players.filter((p) => p.playing);
+  const iWon = () => { const r = S.room; if (r.outcome !== 'commando') return false; const w = player(r.winner_id); return r.winner_id === S.me || allies(me(), w); };
   const hue = (p) => HUE[p.color];
   const dot = (p) => `<span class="dot" style="--c:${hue(p)}"></span>`;
   const turnPos = () => (S.room.turn_piece === 'probe' ? me().probe_pos : me().pos);
+  // Who is on whose side. Free-for-all: nobody. Teams: red and green against yellow and blue. Co-op: everybody.
+  const mode = () => S.room.mode || 'ffa';
+  const allies = (a, b) => a.id !== b.id && (mode() === 'coop' || (mode() === 'teams' && a.slot % 2 === b.slot % 2));
+  const teamName = (p) => (p.slot % 2 === 0 ? 'Team 1' : 'Team 2');
+  const MODES = [['ffa', 'Every commando for themselves', 'One winner, like the original.'],
+    ['teams', '2 v 2', 'Red and green against yellow and blue.'],
+    ['coop', 'Everyone against the virus', 'Win or lose together. No attacks.']];
 
   function accept(state) {
     if (S && state.room.id === S.room.id && state.room.version < S.room.version) return;
@@ -271,7 +284,7 @@
       const sp = next.players.find((p) => p.id === e.speaker);
       const mine = e.speaker === next.me || ((!sp || !sp.connected) && next.room.host_id === next.me);
       if (mine) say(e); else lastSaid = e;
-      if (e.kind === 'breach' || e.kind === 'attack' || e.kind === 'shutdown') { sfx.alarm(); if (navigator.vibrate && next.room.pending && next.room.pending.pid === next.me) navigator.vibrate([200, 80, 200]); }
+      if (e.kind === 'breach' || e.kind === 'attack' || e.kind === 'shutdown' || e.kind === 'trapped') { sfx.alarm(); if (navigator.vibrate && next.room.pending && next.room.pending.pid === next.me) navigator.vibrate([200, 80, 200]); }
       if (/^found_/.test(e.kind)) sfx.good();
     }
     const a = prev && prev.room; const b = next.room;
@@ -280,7 +293,7 @@
       return;
     }
     if (b.phase === 'play' && a) sfx.deal();
-    if (b.phase === 'over' && a) setTimeout(b.outcome === 'commando' && b.winner_id === next.me ? sfx.win : sfx.lose, 600);
+    if (b.phase === 'over' && a) setTimeout(iWon() ? sfx.win : sfx.lose, 600);
   }
 
   // ------------------------------------------------------------------ menu (one shared lobby, no codes)
@@ -312,6 +325,7 @@
     <li>Share a space with another player? Key in their <b>command code</b>, then a secret button, to attack. They energize shields to block.</li>
     <li>On a docking bay, press <b>0</b> to teleport to another bay.</li>
     <li>With all 3 devices, explore the virus's room and pick the right button out of 0, 1, 2 and R to destroy it.</li>
+    <li>The host can also pick <b>2 v 2</b> or <b>everyone against the virus</b>. There you can't attack your own side, you can hand a card or device to an ally on your space, and a room may <b>seal you in</b> until an ally's commando or probe (or your own probe) comes to that room.</li>
   </ol>`;
   function paintMenu() {
     const btn = $('#main-btn'); if (!btn) return;
@@ -360,12 +374,16 @@
     const ps = S.players; const sec = S.my.secret;
     return `<div class="center"><p class="eyebrow">Commandos</p><h1>${ps.length} of 4 aboard</h1></div>
       <ul class="roster">${ps.map((p) => `<li class="row" style="--c:${hue(p)}">${dot(p)}<span class="who">${esc(p.nickname)}${p.id === S.me ? ' <em>(you)</em>' : ''}</span>
-        <span class="tag col">${cap(p.color)}</span>${p.id === S.room.host_id ? '<span class="tag host">Host</span>' : ''}${p.connected ? '' : '<span class="tag">away</span>'}</li>`).join('')}</ul>
+        <span class="tag col">${cap(p.color)}</span>${mode() === 'teams' ? `<span class="tag team t${p.slot % 2}">${teamName(p)}</span>` : ''}${p.id === S.room.host_id ? '<span class="tag host">Host</span>' : ''}${p.connected ? '' : '<span class="tag">away</span>'}</li>`).join('')}</ul>
       <h3><span>Your secret code</span></h3>
       <div class="secret-pick">
         ${[0, 1].map((i) => `<div class="digit">${['0', '1', '2'].map((dgt) => `<button data-sec="${i}${dgt}" class="${sec[i] === dgt ? 'on' : ''}">${dgt}</button>`).join('')}</div>`).join('')}
       </div>
       <p class="dim center">Keep it to yourself. When the station reads out <b>${sec[0]} ${sec[1]}</b> after you search a room, the virus is in there.</p>
+      <h3><span>Who's against who</span></h3>
+      <div class="seg skill modes">${MODES.map(([id, t, sub]) => `<button data-mode="${id}" class="${mode() === id ? 'on' : ''}" ${isHost() ? '' : 'disabled'}>${t}<small>${sub}</small></button>`).join('')}</div>
+      ${mode() === 'teams' && ps.length !== 4 ? '<p class="dim center">2 v 2 is made for 4 players. With fewer, the sides are uneven.</p>' : ''}
+      ${mode() !== 'ffa' ? '<p class="dim center">In this mode a room can seal you in. Someone on your side has to come and get you, or you miss turns until you break out.</p>' : ''}
       <h3><span>Skill level</span></h3>
       <div class="seg skill">${SKILL.map((t, i) => `<button data-skill="${i}" class="${S.room.skill === i ? 'on' : ''}" ${isHost() ? '' : 'disabled'}>${t}</button>`).join('')}</div>
       ${isHost() ? `<button class="btn primary" data-act="start">Start mission</button>` : `<p class="dim center">Waiting for ${esc(player(S.room.host_id).nickname)} to start…</p>`}
@@ -406,7 +424,7 @@
     const put = (node, html) => { (at[node] = at[node] || []).push(html); };
     for (const p of crew()) {
       const turnC = r.phase === 'play' && r.turn_id === p.id;
-      if (p.pos) put(p.pos, (x, y) => `<g class="man ${turnC && r.turn_piece === 'commando' ? 'turn' : ''} ${p.id === S.me ? 'me' : ''}" style="--c:${hue(p)}" transform="translate(${x} ${y})"><circle r="19"/><text y="1">${esc((p.nickname || '?').trim().charAt(0).toUpperCase())}</text></g>`);
+      if (p.pos) put(p.pos, (x, y) => `<g class="man ${turnC && r.turn_piece === 'commando' ? 'turn' : ''} ${p.id === S.me ? 'me' : ''} ${p.trapped ? 'trapped' : ''}" style="--c:${hue(p)}" transform="translate(${x} ${y})">${p.trapped ? '<circle class="cage" r="27"/>' : ''}<circle r="19"/><text y="1">${esc((p.nickname || '?').trim().charAt(0).toUpperCase())}</text></g>`);
       if (p.has_probe && p.probe_pos) put(p.probe_pos, (x, y) => `<g class="probe ${turnC && r.turn_piece === 'probe' ? 'turn' : ''}" style="--c:${hue(p)}" transform="translate(${x} ${y})"><path d="M0 -19L17 0L0 19L-17 0Z"/><text y="1">P</text></g>`);
     }
     for (const [node, list] of Object.entries(at)) {
@@ -429,6 +447,7 @@
       if (teleporting) return `<p class="status" style="--c:${hue(t)}">Tap a docking bay to teleport, or press <b>0</b> to stay.</p>`;
       return `<p class="status" style="--c:${hue(t)}"><b>Your ${piece}.</b> Move, then press a button.</p>`;
     }
+    if (me().trapped) return `<p class="status alarm">You're sealed in! Someone on your side has to reach your room.</p>`;
     return `<p class="status" style="--c:${hue(t)}"><b>${esc(t.nickname)}</b>'s ${piece}</p>`;
   }
 
@@ -463,12 +482,27 @@
     </div>`;
   }
 
+  // Handing something to someone on your side who is standing on your space. It uses your turn.
+  function giveHtml() {
+    if (!myTurn() || S.room.turn_piece !== 'commando' || keys || teleporting) return '';
+    const m = me(); const rows = [];
+    for (const p of crew()) {
+      if (!allies(m, p) || p.pos !== m.pos) continue;
+      for (const c of m.cards) if (c !== 'green' && !p.cards.includes(c)) rows.push([`card:${c}`, `${cap(c)} card`, HUE[c], p]);
+      for (const a of m.avds) if (!p.avds.includes(a)) rows.push([a, cap(a), '#fff', p]);
+    }
+    if (!rows.length) return '';
+    return `<div class="give"><p>Give instead of pressing a button:</p>${rows.map(([item, label, k, p]) => `<button data-give="${item}" data-to="${p.id}" style="--k:${k}">${label} → ${esc(p.nickname)}</button>`).join('')}</div>`;
+  }
+
   const CARD_ORDER = ['green', 'red', 'blue', 'yellow'];
   const AVDS = [['negatron', 'Negatron', 'red'], ['disruptor', 'Disruptor', 'blue'], ['decoder', 'Decoder', 'yellow']];
   function gearHtml() {
     return `<ul class="gear">${crew().map((p) => `<li class="${S.room.turn_id === p.id ? 'turn' : ''}" style="--c:${hue(p)}">
       <div class="g-top">${dot(p)}<span class="who">${esc(p.nickname)}${p.id === S.me ? ' <em>(you)</em>' : ''}</span>
-        ${p.id !== S.me ? `<span class="cc" title="Command codes">⚔ ${CMD.commando[p.slot]}${p.has_probe ? ` · probe ${CMD.probe[p.slot]}` : ''}</span>` : `<button class="cc mine" data-act="secret">${showSecret ? `My code ${S.my.secret[0]} ${S.my.secret[1]}` : 'My code • •'}</button>`}
+        ${p.id === S.me ? '' : allies(me(), p) ? '<span class="cc ally">on your side</span>' : `<span class="cc" title="Command codes">⚔ ${CMD.commando[p.slot]}${p.has_probe ? ` · probe ${CMD.probe[p.slot]}` : ''}</span>`}
+        ${p.trapped ? '<span class="tag sealed">sealed in</span>' : ''}
+        ${p.id !== S.me ? '' : `<button class="cc mine" data-act="secret">${showSecret ? `My code ${S.my.secret[0]} ${S.my.secret[1]}` : 'My code • •'}</button>`}
         ${p.connected ? '' : '<span class="tag">away</span>'}</div>
       <div class="g-items">
         ${CARD_ORDER.map((c) => `<span class="card ${p.cards.includes(c) ? 'has' : ''}" style="--k:${HUE[c]}" title="${c} access card"></span>`).join('')}
@@ -481,9 +515,17 @@
 
   function overHtml() {
     const r = S.room; const w = player(r.winner_id);
-    const banner = r.outcome === 'commando'
-      ? `<div class="banner" style="--c:${hue(w)}"><p class="eyebrow">Virus destroyed</p><h1>${r.winner_id === S.me ? 'You win!' : `${esc(w.nickname)} wins!`}</h1><p class="dim">Station Zero is safe.</p></div>`
-      : `<div class="banner" style="--c:#ff3d5a"><p class="eyebrow">Time ran out</p><h1>The virus wins</h1><p class="dim">Everybody loses. It was hiding in the marked room.</p></div>`;
+    let banner;
+    if (r.outcome !== 'commando') {
+      banner = `<div class="banner" style="--c:#ff3d5a"><p class="eyebrow">Time ran out</p><h1>The virus wins</h1><p class="dim">Everybody loses. It was hiding in the marked room.</p></div>`;
+    } else if (mode() === 'coop') {
+      banner = `<div class="banner" style="--c:#3dff8b"><p class="eyebrow">Virus destroyed</p><h1>You all win!</h1><p class="dim">${esc(w.nickname)} struck the final blow. Station Zero is safe.</p></div>`;
+    } else if (mode() === 'teams') {
+      const side = crew().filter((p) => p.id === w.id || allies(w, p)).map((p) => esc(p.nickname)).join(' and ');
+      banner = `<div class="banner" style="--c:${hue(w)}"><p class="eyebrow">Virus destroyed</p><h1>${iWon() ? 'Your side wins!' : `${teamName(w)} wins`}</h1><p class="dim">${side} saved Station Zero.</p></div>`;
+    } else {
+      banner = `<div class="banner" style="--c:${hue(w)}"><p class="eyebrow">Virus destroyed</p><h1>${r.winner_id === S.me ? 'You win!' : `${esc(w.nickname)} wins!`}</h1><p class="dim">Station Zero is safe.</p></div>`;
+    }
     return `${banner}${consoleHtml()}${boardHtml()}
       ${isHost() ? `<button class="btn primary" data-act="start">New mission</button><button class="btn ghost" data-act="lobby">Back to lobby</button>` : `<p class="dim center">Waiting for ${esc(player(r.host_id).nickname)}…</p>`}`;
   }
@@ -517,9 +559,9 @@
     const ph = S.room.phase;
     if (ph !== 'lobby') loadMap().catch(() => {});
     if (ph === 'play') {
-      screen('game:play', '<div id="r-top"></div><section><div id="r-status"></div><div id="r-console"></div><div id="r-board"></div><div id="r-keys"></div><div id="r-gear"></div></section>');
+      screen('game:play', '<div id="r-top"></div><section><div id="r-status"></div><div id="r-console"></div><div id="r-board"></div><div id="r-keys"></div><div id="r-give"></div><div id="r-gear"></div></section>');
       patch('r-top', topbar()); patch('r-status', statusHtml()); patch('r-console', consoleHtml());
-      patch('r-board', boardHtml()); patch('r-keys', keypadHtml()); patch('r-gear', gearHtml());
+      patch('r-board', boardHtml()); patch('r-keys', keypadHtml()); patch('r-give', giveHtml()); patch('r-gear', gearHtml());
       return;
     }
     screen('game:' + ph, '<div id="r-top"></div><section><div id="r-main"></div></section>');
@@ -585,6 +627,8 @@
     const ds = b.dataset;
     if (ds.key !== undefined) { pressKey(Number(ds.key)); return; }
     if (ds.skill !== undefined) { sfx.tap(); act('szero_set_skill', { p_skill: Number(ds.skill) }, b); return; }
+    if (ds.mode) { sfx.tap(); act('szero_set_mode', { p_mode: ds.mode }, b); return; }
+    if (ds.give) { sfx.tap(); act('szero_give', { p_item: ds.give, p_to: ds.to }, b); return; }
     if (ds.sec) {
       const cur = S.my.secret.split(''); cur[Number(ds.sec[0])] = ds.sec[1];
       sfx.tap(); act('szero_set_secret', { p_secret: cur.join('') }); return;

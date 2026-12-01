@@ -57,7 +57,8 @@ input { width: 100%; padding: 15px; border-radius: 16px; font-size: 21px; font-w
 .secret-pick { display: flex; gap: 14px; justify-content: center; }
 .digit { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 14px; }
 .digit button { width: 46px; height: 46px; border-radius: 10px; font-size: 22px; }
-.seg.skill { grid-template-columns: 1fr; }
+.seg.skill { display: grid; grid-template-columns: 1fr; gap: 6px; }
+.seg.skill button { width: 100%; text-align: center; }
 .seg.skill button { padding: 11px 8px; border-radius: 11px; font-size: 15px; }
 .btn.ghost { padding: 12px; font-size: 17px; }
 .logo-art { width: 104px; height: 104px; margin: 0 auto; display: block; }
@@ -78,6 +79,10 @@ body[data-phase='play'] #app { padding-top: 6px; }
 .keys { display: grid; grid-template-columns: repeat(4, 1fr) auto; gap: 8px; }
 .keys button { height: 56px; border-radius: 14px; font-size: 26px; }
 .keys .clr { font-size: 14px; padding: 0 10px; }
+.seg.skill.modes button small { display: block; font-size: 12px; margin-top: 2px; }
+.give { display: grid; gap: 6px; padding: 10px; border-radius: 14px; }
+.give p { font-size: 13px; }
+.give button { padding: 11px; border-radius: 11px; font-size: 16px; }
 .gear { display: grid; gap: 6px; }
 .gear li { border-radius: 14px; padding: 8px 10px; display: grid; gap: 6px; }
 .g-top { display: flex; align-items: center; gap: 8px; min-width: 0; }

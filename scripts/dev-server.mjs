@@ -37,6 +37,14 @@ createServer(async (req, res) => {
     }
     return;
   }
+  // Test-only: lets a test put the local, in-memory database into a particular situation.
+  if (req.method === 'POST' && url.pathname === '/sql') {
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    res.setHeader('content-type', 'application/json');
+    try { const out = await db.query(body); res.end(JSON.stringify({ rows: out.rows })); } catch (e) { res.end(JSON.stringify({ error: e.message })); }
+    return;
+  }
   let path = normalize(decodeURIComponent(url.pathname));
   if (path.endsWith('/')) path += 'index.html';
   try {

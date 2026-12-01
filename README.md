@@ -13,7 +13,7 @@ A hub of party, board and card games you play together on your phones. No accoun
 | [Wrong Question](games/wrong-question/) | 3–12 | Everyone answers a question, but one player was secretly asked a different one. Four question styles. |
 | [Dragon's Path](games/dragons-path/) | 2–8 | Lay path tiles in front of your dragon and follow where they lead. Last dragon on the board wins. The host can add bots. |
 | [Inkception](games/inkception/) | 2–6 | One secret word: the first player draws it, the next guesses the drawing, the next draws the guess, once round the table. Then the chain is revealed. |
-| [Station Zero](games/station-zero/) | 1–4 | A virus has the space station. Move, key in room codes to search for access cards, a probe and three devices, fight other commandos, and destroy the virus before the hidden clock runs out. The phone of whoever's turn it is does the talking. |
+| [Station Zero](games/station-zero/) | 1–4 | A virus has the space station. Move, key in room codes to search for access cards, a probe and three devices, fight other commandos, and destroy the virus before the hidden clock runs out. The phone of whoever's turn it is does the talking. The host can also pick 2 v 2 or everyone against the virus. |
 
 The site is plain HTML/CSS/JS (no build step) hosted on GitHub Pages. Game rules, scoring and timers run inside a Supabase Postgres database, so phones can't cheat or drift out of sync.
 
