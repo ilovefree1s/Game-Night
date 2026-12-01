@@ -54,9 +54,9 @@ input { width: 100%; padding: 15px; border-radius: 16px; font-size: 21px; font-w
 .tag { flex: none; font-size: 12px; padding: 2px 8px; border-radius: 999px; font-weight: 600; }
 
 /* lobby */
-.secret-pick { display: flex; gap: 14px; justify-content: center; }
-.digit { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 14px; }
-.digit button { width: 46px; height: 46px; border-radius: 10px; font-size: 22px; }
+.secret-type { display: flex; justify-content: center; }
+#secret-in { width: 150px; height: 68px; text-align: center; font-size: 40px; letter-spacing: 0.35em; padding-left: 0.35em; border-radius: 16px; }
+.secret-msg { text-align: center; font-size: 13px; }
 .seg.skill { display: grid; grid-template-columns: 1fr; gap: 6px; }
 .seg.skill button { width: 100%; text-align: center; }
 .seg.skill button { padding: 11px 8px; border-radius: 11px; font-size: 15px; }

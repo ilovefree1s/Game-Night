@@ -11,9 +11,7 @@
 .status b { font-weight: 400; color: var(--c, #fff); text-shadow: 0 0 10px var(--c, var(--neon)); }
 .status.alarm { color: #ff5a72; text-shadow: 0 0 12px #ff3d5a; animation: blink 0.6s steps(2) infinite; }
 @keyframes blink { 50% { opacity: 0.45; } }
-.digit { background: var(--glass); }
-.digit button { color: var(--muted); font-family: var(--tube); }
-.digit button.on, .seg.skill button.on { color: #fff; box-shadow: inset 0 0 0 2px var(--neon), 0 0 12px var(--neon); }
+.seg.skill button.on { color: #fff; box-shadow: inset 0 0 0 2px var(--neon), 0 0 12px var(--neon); }
 .seg.skill button:disabled { opacity: 0.75; }
 .btn.ghost { border: 1.5px solid var(--glass-line); color: var(--muted); background: var(--glass); }
 
@@ -97,3 +95,8 @@
 .give button { background: var(--glass); border: 2px solid var(--k); color: #fff; box-shadow: 0 0 8px color-mix(in srgb, var(--k) 60%, transparent); }
 .man .cage { fill: none; stroke: #ff3d5a; stroke-width: 5; stroke-dasharray: 9 6; filter: drop-shadow(0 0 6px #ff3d5a); animation: cage 1s linear infinite; }
 @keyframes cage { to { stroke-dashoffset: -30; } }
+
+/* typing your secret code */
+#secret-in { background: #05070c; border: 2px solid var(--neon); color: #fff; font-family: var(--tube); box-shadow: 0 0 12px var(--neon), inset 0 0 10px rgba(61, 155, 255, 0.35); outline: none; }
+.secret-msg { color: var(--muted); }
+.secret-msg.bad { color: #ff8095; }

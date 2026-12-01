@@ -186,6 +186,8 @@
   let teleporting = false;            // I pressed 0 on a docking bay and may pick another bay
   let shields = [];                   // buttons I've pressed to answer an alarm
   let showSecret = false;
+  let secretDraft = null;             // what I'm part-way through typing as my secret code
+  let secretBad = false;
 
   const player = (id) => (S && S.players.find((p) => p.id === id)) || { nickname: 'Someone', slot: 0, color: 'red', cards: [], avds: [] };
   const me = () => player(S.me);
@@ -376,10 +378,11 @@
       <ul class="roster">${ps.map((p) => `<li class="row" style="--c:${hue(p)}">${dot(p)}<span class="who">${esc(p.nickname)}${p.id === S.me ? ' <em>(you)</em>' : ''}</span>
         <span class="tag col">${cap(p.color)}</span>${mode() === 'teams' ? `<span class="tag team t${p.slot % 2}">${teamName(p)}</span>` : ''}${p.id === S.room.host_id ? '<span class="tag host">Host</span>' : ''}${p.connected ? '' : '<span class="tag">away</span>'}</li>`).join('')}</ul>
       <h3><span>Your secret code</span></h3>
-      <div class="secret-pick">
-        ${[0, 1].map((i) => `<div class="digit">${['0', '1', '2'].map((dgt) => `<button data-sec="${i}${dgt}" class="${sec[i] === dgt ? 'on' : ''}">${dgt}</button>`).join('')}</div>`).join('')}
+      <div class="secret-type">
+        <input id="secret-in" inputmode="numeric" pattern="[0-2]{2}" maxlength="2" autocomplete="off" value="${esc(secretDraft === null ? sec : secretDraft)}" aria-label="Your secret code: two digits, each 0, 1 or 2">
       </div>
-      <p class="dim center">Keep it to yourself. When the station reads out <b>${sec[0]} ${sec[1]}</b> after you search a room, the virus is in there.</p>
+      <p class="secret-msg ${secretBad ? 'bad' : ''}" id="secret-msg">${secretBad ? 'Only the digits 0, 1 and 2, like the buttons on the keypad.' : 'Type two digits. Each one is 0, 1 or 2.'}</p>
+      <p class="dim center">Every player picks their own, on their own phone. Keep it to yourself: when the station reads out <b>${sec[0]} ${sec[1]}</b> after you search a room, the virus is in there.</p>
       <h3><span>Who's against who</span></h3>
       <div class="seg skill modes">${MODES.map(([id, t, sub]) => `<button data-mode="${id}" class="${mode() === id ? 'on' : ''}" ${isHost() ? '' : 'disabled'}>${t}<small>${sub}</small></button>`).join('')}</div>
       ${mode() === 'teams' && ps.length !== 4 ? '<p class="dim center">2 v 2 is made for 4 players. With fewer, the sides are uneven.</p>' : ''}
@@ -566,7 +569,9 @@
     }
     screen('game:' + ph, '<div id="r-top"></div><section><div id="r-main"></div></section>');
     patch('r-top', topbar());
+    const typing = document.activeElement && document.activeElement.id === 'secret-in';
     patch('r-main', (ph === 'lobby' ? lobbyHtml : overHtml)());
+    if (typing) { const el = $('#secret-in'); if (el && document.activeElement !== el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
   }
   setInterval(() => { if (S && S.room.phase === 'play' && S.room.pending) patch('r-keys', keypadHtml()); }, 500);   // alarm countdown
 
@@ -629,10 +634,6 @@
     if (ds.skill !== undefined) { sfx.tap(); act('szero_set_skill', { p_skill: Number(ds.skill) }, b); return; }
     if (ds.mode) { sfx.tap(); act('szero_set_mode', { p_mode: ds.mode }, b); return; }
     if (ds.give) { sfx.tap(); act('szero_give', { p_item: ds.give, p_to: ds.to }, b); return; }
-    if (ds.sec) {
-      const cur = S.my.secret.split(''); cur[Number(ds.sec[0])] = ds.sec[1];
-      sfx.tap(); act('szero_set_secret', { p_secret: cur.join('') }); return;
-    }
     switch (ds.act) {
       case 'clear': keys = ''; teleporting = false; sfx.tap(); render(); break;
       case 'secret': showSecret = !showSecret; render(); break;
@@ -648,6 +649,18 @@
       default:
     }
   });
+
+  // Typing your own secret code in the lobby. It saves itself as soon as there are two good digits.
+  app.addEventListener('input', (ev) => {
+    if (ev.target.id !== 'secret-in') return;
+    const raw = ev.target.value; const clean = raw.replace(/[^0-2]/g, '').slice(0, 2);
+    secretBad = clean !== raw.slice(0, 2);
+    ev.target.value = clean; secretDraft = clean;
+    const msg = $('#secret-msg');
+    if (msg) { msg.classList.toggle('bad', secretBad); msg.textContent = secretBad ? 'Only the digits 0, 1 and 2, like the buttons on the keypad.' : 'Type two digits. Each one is 0, 1 or 2.'; }
+    if (clean.length === 2) { secretDraft = null; if (clean !== S.my.secret) { sfx.good(); act('szero_set_secret', { p_secret: clean }); } }
+  });
+  app.addEventListener('focusout', (ev) => { if (ev.target.id === 'secret-in') { secretDraft = null; secretBad = false; regions = {}; render(); } });
 
   // ------------------------------------------------------------------ boot
   render();
