@@ -1,4 +1,4 @@
--- Station Zero: adds team games (2 v 2), all-against-the-virus games and sealed rooms to an already-installed copy.
+-- Station Zero: adds team games (2 v 2), all-against-the-virus games and (in those) sealed rooms to an already-installed copy.
 -- Safe to run more than once. Not needed after a fresh install.sql.
 
 alter table szero.rooms add column if not exists mode text not null default 'ffa';
@@ -158,9 +158,9 @@ begin
     end if;
   elsif here.id <> rm.virus_node and random() < (case when here.id = any (rm.hazards) then 0.65 else 0.10 end) then
     mark := '-';
-    if not probe and random() < 0.3 and exists (select 1 from szero.players o
-          where o.room_id = a.rid and o.playing and not o.has_left and o.id <> a.pid and szero.allies(rm.mode, me.slot, o.slot)) then
-      -- sealed in: only when there is someone on your side who could come and get you
+    if not probe and rm.mode = 'coop' and random() < 0.3 and exists (select 1 from szero.players o
+          where o.room_id = a.rid and o.playing and not o.has_left and o.id <> a.pid) then
+      -- sealed in: only when everyone is against the virus, and there is someone who could come and get you
       update szero.players set trapped_in = here.id, trapped_turns = 0 where id = a.pid;
       perform szero.say(a.rid, 'virus', 'trapped', jsonb_build_object('color', szero.color(me.slot)));
     elsif random() < 0.5 then

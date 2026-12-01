@@ -325,7 +325,7 @@
     <li>Share a space with another player? Key in their <b>command code</b>, then a secret button, to attack. They energize shields to block.</li>
     <li>On a docking bay, press <b>0</b> to teleport to another bay.</li>
     <li>With all 3 devices, explore the virus's room and pick the right button out of 0, 1, 2 and R to destroy it.</li>
-    <li>The host can also pick <b>2 v 2</b> or <b>everyone against the virus</b>. There you can't attack your own side, you can hand a card or device to an ally on your space, and a room may <b>seal you in</b> until an ally's commando or probe (or your own probe) comes to that room.</li>
+    <li>The host can also pick <b>2 v 2</b> or <b>everyone against the virus</b>. There you can't attack your own side, and you can hand a card or device to an ally on your space. When it's everyone against the virus, a room may also <b>seal you in</b> until someone's commando or probe (or your own probe) comes to that room.</li>
   </ol>`;
   function paintMenu() {
     const btn = $('#main-btn'); if (!btn) return;
@@ -383,7 +383,7 @@
       <h3><span>Who's against who</span></h3>
       <div class="seg skill modes">${MODES.map(([id, t, sub]) => `<button data-mode="${id}" class="${mode() === id ? 'on' : ''}" ${isHost() ? '' : 'disabled'}>${t}<small>${sub}</small></button>`).join('')}</div>
       ${mode() === 'teams' && ps.length !== 4 ? '<p class="dim center">2 v 2 is made for 4 players. With fewer, the sides are uneven.</p>' : ''}
-      ${mode() !== 'ffa' ? '<p class="dim center">In this mode a room can seal you in. Someone on your side has to come and get you, or you miss turns until you break out.</p>' : ''}
+      ${mode() === 'coop' ? '<p class="dim center">In this mode a room can seal you in. Someone has to come and get you, or you miss turns until you break out.</p>' : ''}
       <h3><span>Skill level</span></h3>
       <div class="seg skill">${SKILL.map((t, i) => `<button data-skill="${i}" class="${S.room.skill === i ? 'on' : ''}" ${isHost() ? '' : 'disabled'}>${t}</button>`).join('')}</div>
       ${isHost() ? `<button class="btn primary" data-act="start">Start mission</button>` : `<p class="dim center">Waiting for ${esc(player(S.room.host_id).nickname)} to start…</p>`}
@@ -447,7 +447,7 @@
       if (teleporting) return `<p class="status" style="--c:${hue(t)}">Tap a docking bay to teleport, or press <b>0</b> to stay.</p>`;
       return `<p class="status" style="--c:${hue(t)}"><b>Your ${piece}.</b> Move, then press a button.</p>`;
     }
-    if (me().trapped) return `<p class="status alarm">You're sealed in! Someone on your side has to reach your room.</p>`;
+    if (me().trapped) return `<p class="status alarm">You're sealed in! Someone has to reach your room.</p>`;
     return `<p class="status" style="--c:${hue(t)}"><b>${esc(t.nickname)}</b>'s ${piece}</p>`;
   }
 

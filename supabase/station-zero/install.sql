@@ -319,8 +319,8 @@ end $$;
 -- ---------------------------------------------------------------- turns
 
 -- The piece that just acted is done: the same player's probe goes next, or the next player's commando.
--- Team and all-against-the-virus games have sealed rooms: a commando locked in misses its turns until a piece
--- on its side (an ally's commando or probe, or its own probe) ends a turn in that room. Third turn in, it breaks out.
+-- All-against-the-virus games have sealed rooms: a commando locked in misses its turns until another player's
+-- commando or probe, or its own probe, ends a turn in that room. Third turn in, it breaks out.
 create or replace function szero.advance(rid uuid) returns void language plpgsql as $$
 declare
   rm szero.rooms; cur szero.players; nx szero.players; prev uuid;
@@ -882,9 +882,9 @@ begin
     end if;
   elsif here.id <> rm.virus_node and random() < (case when here.id = any (rm.hazards) then 0.65 else 0.10 end) then
     mark := '-';
-    if not probe and random() < 0.3 and exists (select 1 from szero.players o
-          where o.room_id = a.rid and o.playing and not o.has_left and o.id <> a.pid and szero.allies(rm.mode, me.slot, o.slot)) then
-      -- sealed in: only when there is someone on your side who could come and get you
+    if not probe and rm.mode = 'coop' and random() < 0.3 and exists (select 1 from szero.players o
+          where o.room_id = a.rid and o.playing and not o.has_left and o.id <> a.pid) then
+      -- sealed in: only when everyone is against the virus, and there is someone who could come and get you
       update szero.players set trapped_in = here.id, trapped_turns = 0 where id = a.pid;
       perform szero.say(a.rid, 'virus', 'trapped', jsonb_build_object('color', szero.color(me.slot)));
     elsif random() < 0.5 then
