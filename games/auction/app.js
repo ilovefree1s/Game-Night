@@ -248,8 +248,11 @@
   const skips = () => (S.room.skips || []);
   const rivalSkipped = () => { const ms = mySeat(); return ms >= 0 && skips().includes(1 - ms); };
   const iSkipped = () => { const ms = mySeat(); return ms >= 0 && skips().includes(ms); };
+  const soloLeft = () => { const ms = mySeat(); return ms >= 0 && seat(1 - ms) && seat(1 - ms).open <= 0 && seat(ms).open > 0 ? Math.max(0, 1 - (S.room.solo_skips || 0)) : -1; };
   function skipLine() {
-    const ms = mySeat(); if (ms < 0 || !skips().length) return '';
+    const ms = mySeat(); const solo = soloLeft();
+    if (solo >= 0) return `${esc(seat(1 - ms).nickname)}'s team is full · ${solo ? '1 skip left' : 'no skips left'}`;
+    if (ms < 0 || !skips().length) return '';
     const rival = esc(seat(1 - ms).nickname);
     return rivalSkipped() ? `${rival} skipped · take him for $1 or skip too` : `You skipped · waiting on ${rival}`;
   }
@@ -294,10 +297,10 @@
     const sellOk = L0 >= 0 && !r.sold && ms >= 0 && ms !== L0;
     return `${topbar(leaveBtn)}<main class="wrap">${cardHtml()}
       <div class="teams">${order.map(teamHtml).join('')}</div>
-      <div class="acts"><button type="button" data-act="skip" ${r.bid > 0 || r.sold || ms < 0 || iSkipped() ? 'disabled' : ''}>${iSkipped() ? 'Skipped' : rivalSkipped() ? 'Skip too' : 'Skip'}</button><button type="button" data-act="ros">Rosters</button><button type="button" data-act="sellnow" ${sellOk ? '' : 'disabled'}>Sold now</button></div>
+      <div class="acts"><button type="button" data-act="skip" ${r.bid > 0 || r.sold || ms < 0 || iSkipped() || soloLeft() === 0 || (ms >= 0 && seat(ms).open <= 0) ? 'disabled' : ''}>${soloLeft() >= 0 ? `Skip (${soloLeft()} left)` : iSkipped() ? 'Skipped' : rivalSkipped() ? 'Skip too' : 'Skip'}</button><button type="button" data-act="ros">Rosters</button><button type="button" data-act="sellnow" ${sellOk ? '' : 'disabled'}>Sold now</button></div>
       ${r.sold && L ? `<div class="ov"><div style="border-top-color:${col(r.sold.who)}"><h2>${r.sold.who < 0 ? 'SKIP' : 'SOLD!'}</h2><p>${esc(L[r.sold.id][0])}${r.sold.who < 0 ? '' : ' to ' + esc(seat(r.sold.who).nickname) + ' for $' + r.sold.price}</p></div></div>` : ''}
       ${showRos && L ? `<div class="ov"><div style="border-top-color:var(--ball)"><h2>ROSTERS</h2><div class="rl">${[0, 1].map((i) => `<div><h4 style="color:${col(i)}">${esc(seat(i).nickname)}</h4><ul>${seat(i).ros.length ? seat(i).ros.map((x) => `<li><span>${esc(L[x.id][0])}</span><b>$${x.price}</b></li>`).join('') : '<li class="mut">No players yet</li>'}</ul></div>`).join('')}</div><p class="foot">Stats are each player's standout season and are approximate. Steals and blocks weren't tracked before 1973-74, so they count as zero for those seasons.</p><button type="button" class="close" data-act="closeros">Back to the draft</button></div></div>` : ''}
-      <p class="foot outside">A legend only goes by when you both skip him. If one of you skips, the other can take him for $1. "Sold now" lets the player who's been outbid hand him over without waiting for the clock.</p></main>`;
+      <p class="foot outside">A legend only goes by when you both skip him. If one of you skips, the other can take him for $1. Once a team has 5, the other player gets one skip for the rest of the draft, then each legend is his for $1. "Sold now" lets the player who's been outbid hand him over without waiting for the clock.</p></main>`;
   }
 
   function doneHtml() {
