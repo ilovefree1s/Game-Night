@@ -38,6 +38,7 @@ input{font:inherit;font-size:16px;padding:12px 14px;border-radius:12px;border:0;
 .link{background:none;color:var(--ball);min-height:0;padding:4px 6px;font-size:15px;text-decoration:underline}
 .lobby-info{margin:10px 0 0;text-align:center}
 #fresh-btn{display:block;margin:4px auto 0}
+#fresh-btn[hidden]{display:none}
 
 .pc{background:#06060a;color:#fff;border:4px solid #fff;box-shadow:0 0 0 4px #000,0 10px 24px #0006;padding:10px;background-image:repeating-linear-gradient(0deg,#ffffff0a 0 2px,transparent 2px 4px)}
 .px{font-family:'Press Start 2P',monospace;font-weight:400}
