@@ -242,7 +242,17 @@
       ${howHtml()}</div></section></main>`;
   }
 
-  const stat = (k, v, m, c) => { const n = v == null ? 0 : Math.max(1, Math.round(v / m * 10)); return `<div class="sr${v == null ? ' na' : ''}" style="--c:${c}"><span>${k}</span><div class="blk">${Array.from({ length: 10 }, (_, j) => `<i class="${j < n ? 'on' : ''}"></i>`).join('')}</div><span class="v">${v == null ? 'N/A' : Number(v).toFixed(1)}</span></div>`; };
+  // Each block is a tenth of the best ever; the bar fills to the exact number, partial blocks included.
+  const stat = (k, v, m, c) => { const f = v == null ? 0 : Math.min(10, v / m * 10); return `<div class="sr${v == null ? ' na' : ''}" style="--c:${c}"><span>${k}</span><div class="blk">${Array.from({ length: 10 }, (_, j) => { const x = Math.max(0, Math.min(1, f - j)); return x >= 1 ? '<i class="on"></i>' : x > 0 ? `<i class="pt" style="--f:${(x * 100).toFixed(0)}%"></i>` : '<i></i>'; }).join('')}</div><span class="v">${v == null ? 'N/A' : Number(v).toFixed(1)}</span></div>`; };
+
+  const skips = () => (S.room.skips || []);
+  const rivalSkipped = () => { const ms = mySeat(); return ms >= 0 && skips().includes(1 - ms); };
+  const iSkipped = () => { const ms = mySeat(); return ms >= 0 && skips().includes(ms); };
+  function skipLine() {
+    const ms = mySeat(); if (ms < 0 || !skips().length) return '';
+    const rival = esc(seat(1 - ms).nickname);
+    return rivalSkipped() ? `${rival} skipped · take him for $1 or skip too` : `You skipped · waiting on ${rival}`;
+  }
 
   function cardHtml() {
     const r = S.room; const p = L ? L[r.up] : null; const lead = r.lead;
@@ -252,7 +262,7 @@
       <div class="sts">${stat('SCORE', p[2], MAXS[0], '#ff3b3b')}${stat('BOARDS', p[3], MAXS[1], '#38b6ff')}${stat('PASS', p[4], MAXS[2], '#ffd400')}${stat('STEAL', p[5], MAXS[3], '#3cff72')}${stat('BLOCK', p[6], MAXS[4], '#ff7ad9')}</div>
       <div class="block ${lead >= 0 ? 'l' + lead : ''}">
         <svg class="ring" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34" stroke="#ffffff33"/><circle id="clk" cx="40" cy="40" r="34" stroke="#fff" stroke-dasharray="213.6" stroke-dashoffset="${lead >= 0 ? 0 : 213.6}" transform="rotate(-90 40 40)"/></svg>
-        <div class="bi"><div class="px">${lead >= 0 ? '$' + r.bid + ' ' + esc(seat(lead).nickname).toUpperCase() : 'NO BIDS'}</div><small id="clkt">${lead >= 0 ? 'Going…' : eraName() + ' · pick ' + picks + ' of 10'}</small></div>
+        <div class="bi"><div class="px">${lead >= 0 ? '$' + r.bid + ' ' + esc(seat(lead).nickname).toUpperCase() : 'NO BIDS'}</div><small id="clkt">${lead >= 0 ? 'Going…' : skipLine() || eraName() + ' · pick ' + picks + ' of 10'}</small></div>
       </div></section>`;
   }
 
@@ -265,12 +275,13 @@
     if (mine) {
       const ok = !r.sold && !lead && canTop; const nb = (n) => Math.min(r.bid + n, m);
       let prev = r.bid;
-      pad = `<div class="pad">${[[1, ''], [2, ''], [5, ''], [0, 'All in ']].map(([n, lab]) => {
+      if (ok && rivalSkipped()) pad = `<div class="pad"><button type="button" class="one" data-bid="1" style="background:${col(i)}">Take him · $1</button></div>`;
+      else pad = `<div class="pad">${[[1, ''], [2, ''], [5, ''], [0, 'All in ']].map(([n, lab]) => {
         const a = n ? nb(n) : m; const on = ok && a > prev; if (on) prev = a;
         return `<button type="button" data-bid="${a}" style="background:${col(i)}" ${on ? '' : 'disabled'}>${on ? lab + '$' + a : (n ? '+$' + n : 'All in')}</button>`;
       }).join('')}</div>`;
     } else {
-      pad = `<div class="rival">${t.connected === false ? 'Not connected' : 'Bidding on their phone'}</div>`;
+      pad = `<div class="rival">${t.connected === false ? 'Not connected' : !r.sold && r.bid === 0 && skips().includes(i) ? 'Skipped this one' : 'Bidding on their phone'}</div>`;
     }
     return `<div class="tp ${mine ? 'mine' : ''}" style="border-top-color:${col(i)}"><div class="th"><h3><span class="who">${esc(t.nickname)}</span></h3><span class="num">$${t.money}</span></div>
       <div class="pips">${Array.from({ length: SLOTS }, (_, k) => `<i style="${k < t.ros.length ? 'background:' + col(i) : ''}"></i>`).join('')}</div>
@@ -283,10 +294,10 @@
     const sellOk = L0 >= 0 && !r.sold && ms >= 0 && ms !== L0;
     return `${topbar(leaveBtn)}<main class="wrap">${cardHtml()}
       <div class="teams">${order.map(teamHtml).join('')}</div>
-      <div class="acts"><button type="button" data-act="skip" ${r.bid > 0 || r.sold || ms < 0 ? 'disabled' : ''}>Skip</button><button type="button" data-act="ros">Rosters</button><button type="button" data-act="sellnow" ${sellOk ? '' : 'disabled'}>Sold now</button></div>
+      <div class="acts"><button type="button" data-act="skip" ${r.bid > 0 || r.sold || ms < 0 || iSkipped() ? 'disabled' : ''}>${iSkipped() ? 'Skipped' : rivalSkipped() ? 'Skip too' : 'Skip'}</button><button type="button" data-act="ros">Rosters</button><button type="button" data-act="sellnow" ${sellOk ? '' : 'disabled'}>Sold now</button></div>
       ${r.sold && L ? `<div class="ov"><div style="border-top-color:${col(r.sold.who)}"><h2>${r.sold.who < 0 ? 'SKIP' : 'SOLD!'}</h2><p>${esc(L[r.sold.id][0])}${r.sold.who < 0 ? '' : ' to ' + esc(seat(r.sold.who).nickname) + ' for $' + r.sold.price}</p></div></div>` : ''}
       ${showRos && L ? `<div class="ov"><div style="border-top-color:var(--ball)"><h2>ROSTERS</h2><div class="rl">${[0, 1].map((i) => `<div><h4 style="color:${col(i)}">${esc(seat(i).nickname)}</h4><ul>${seat(i).ros.length ? seat(i).ros.map((x) => `<li><span>${esc(L[x.id][0])}</span><b>$${x.price}</b></li>`).join('') : '<li class="mut">No players yet</li>'}</ul></div>`).join('')}</div><p class="foot">Stats are each player's standout season and are approximate. Steals and blocks weren't tracked before 1973-74, so they count as zero for those seasons.</p><button type="button" class="close" data-act="closeros">Back to the draft</button></div></div>` : ''}
-      <p class="foot outside">"Sold now" lets the player who's been outbid hand him over without waiting for the clock.</p></main>`;
+      <p class="foot outside">A legend only goes by when you both skip him. If one of you skips, the other can take him for $1. "Sold now" lets the player who's been outbid hand him over without waiting for the clock.</p></main>`;
   }
 
   function doneHtml() {

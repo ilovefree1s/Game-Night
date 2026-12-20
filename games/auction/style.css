@@ -50,6 +50,8 @@ input{font:inherit;font-size:16px;padding:12px 14px;border-radius:12px;border:0;
 .blk{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:2px;height:14px}
 .blk i{background:#1c1c24;border:1px solid #2c2c38}
 .blk i.on{background:var(--c);border-color:#000;box-shadow:inset -2px -2px 0 #0007,inset 2px 2px 0 #fff8}
+.blk i.pt{background:linear-gradient(90deg,var(--c) var(--f),#1c1c24 var(--f));border-color:#000}
+.pad .one{grid-column:1/-1}
 .sr .v{text-align:right;font-size:10px}
 .sr.na .v{color:#777}
 .block{margin-top:10px;display:flex;align-items:center;gap:10px;padding:8px 10px;border:3px solid #fff;background:#1c1c24;transition:background .2s}
