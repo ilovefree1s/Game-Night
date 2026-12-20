@@ -121,7 +121,9 @@
     .hello { margin-top: 14px; font-size: 16px; color: #b9b3c7; background: none; border: 0; font-family: inherit; cursor: pointer; }
     .hello b { color: #fff; font: 400 20px 'Tilt Neon', sans-serif; text-shadow: 0 0 6px #ffc400, 0 0 16px #ffc400; margin-left: 4px; }
     .hello[hidden], .modal[hidden], .ghost-btn[hidden] { display: none; }
-    .modal { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 22px; background: rgba(6, 4, 10, 0.86); }
+    .modal { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; padding: 22px; background: rgba(6, 4, 10, 0.86);
+      overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+    .modal > .panel { margin: auto; flex: none; }   /* centered when it fits, scrolls when it's taller than the screen */
     .panel { width: min(100%, 380px); display: grid; gap: 14px; padding: 24px 20px; border-radius: 22px; text-align: center; background: rgba(8, 6, 12, 0.92);
       border: 3px solid #2de2ff; box-shadow: 0 0 22px #18c6ff, inset 0 0 18px rgba(24, 198, 255, 0.4); }
     .panel h2 { font: 400 30px/1.05 'Tilt Neon', sans-serif; text-shadow: 0 0 6px #2de2ff, 0 0 18px #18c6ff; }
@@ -193,7 +195,7 @@
 <g transform="translate(592 566) rotate(9) scale(1)"><g fill="#130e18" stroke="#130e18" stroke-width="16" stroke-linejoin="round"><rect x="-46" y="-46" width="92" height="92" rx="14"/></g><g class="tube orange"><rect x="-46" y="-46" width="92" height="92" rx="14"/></g><text x="0" y="24" font-family="Tilt Neon, sans-serif" font-size="70" class="orange-t" transform="rotate(0)">?</text></g>
         </svg>
       </h1>
-      <span class="version" aria-label="Version 1.47">v1.47</span>
+      <span class="version" aria-label="Version 1.48">v1.48</span>
       <div><button class="hello" id="hello" hidden></button></div>
     </div>
     <!-- Add a new game: copy an <li>, point it at games/<your-game>/, pick a glow color (--c) and a pale tint of it for the lettering (--t), and draw its picture in the 160 x 110 svg. -->
