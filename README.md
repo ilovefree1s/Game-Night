@@ -14,7 +14,7 @@ A hub of party, board and card games you play together on your phones. No accoun
 | [Dragon's Path](games/dragons-path/) | 2–8 | Lay path tiles in front of your dragon and follow where they lead. Last dragon on the board wins. The host can add bots. |
 | [Inkception](games/inkception/) | 2–6 | One secret word: the first player draws it, the next guesses the drawing, the next draws the guess, once round the table. Then the chain is revealed. |
 | [Station Zero](games/station-zero/) | 1–4 | A virus has the space station. Move, key in room codes to search for access cards, a probe and three devices, fight other commandos, and destroy the virus before the hidden clock runs out. The phone of whoever's turn it is does the talking. The host can also pick 2 v 2 or everyone against the virus. |
-| [82-0 Auction](games/auction/) | 2 | Justin's head-to-head basketball auction draft: $20 each, bid on legends from your own phone with a 6-second clock, then an 82-game season and a best-of-7 Finals. |
+| [82-0 Auction](games/auction/) | 2 | Justin's head-to-head basketball auction draft: $20 each, bid on legends from your own phone with a 6-second clock, then an 82-game season and a best-of-7 Finals. Two modes: All-Time (145 legends) and New School (100 legends from 2000-01 on). |
 
 The site is plain HTML/CSS/JS (no build step) hosted on GitHub Pages. Game rules, scoring and timers run inside a Supabase Postgres database, so phones can't cheat or drift out of sync.
 

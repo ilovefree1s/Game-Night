@@ -104,3 +104,12 @@ input{font:inherit;font-size:16px;padding:12px 14px;border-radius:12px;border:0;
 #toast.show{transform:translate(-50%,0)}
 body.offline::before{content:'Reconnecting…';position:fixed;top:0;left:0;right:0;background:var(--r);color:#fff;text-align:center;font-weight:800;font-size:13px;padding:4px;z-index:10}
 .gn-face{border-color:#fff}
+
+/* mode: All-Time or New School */
+.sub{font-size:15px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin:16px 0 8px}
+.eras{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.eras button{background:var(--soft);color:var(--ink);font-family:Oswald,Impact,sans-serif;font-size:20px;line-height:1.1;padding:10px 8px;display:grid;gap:4px;border:3px solid transparent}
+.eras button small{font-family:Inter,system-ui,sans-serif;font-size:12px;font-weight:600;color:var(--mut)}
+.eras button.on{border-color:var(--ball);background:#ff6b1a22}
+.eras button:disabled{opacity:1;cursor:default}
+.eras button:disabled:not(.on){opacity:.45}

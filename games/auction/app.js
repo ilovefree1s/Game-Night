@@ -181,6 +181,11 @@
       <li><b>4</b><span>Once both teams have 5, you each play an 82-game season, then meet in a best-of-7 Finals. Finals winner is champ.</span></li>
     </ol>`;
 
+  const ERAS = [['all', 'All-Time', 'Every decade'], ['new', 'New School', '2000-01 and later']];
+  const eraCount = (id) => (L ? L.filter((l) => id === 'all' || l[1] >= '2000').length : 0);
+  const eraName = () => (ERAS.find((e) => e[0] === (S && S.room.era)) || ERAS[0])[1];
+  const eraPick = () => `<h3 class="sub">Mode</h3><div class="eras">${ERAS.map(([id, t, sub]) => `<button type="button" data-era="${id}" class="${(S.room.era || 'all') === id ? 'on' : ''}" ${isHost() ? '' : 'disabled'}>${t}<small>${sub}${eraCount(id) ? ' · ' + eraCount(id) + ' legends' : ''}</small></button>`).join('')}</div>`;
+
   const topbar = (right) => `<div class="top"><h1 class="logo">82<b>–</b>0 AUCTION</h1>${right}</div>`;
 
   // ------------------------------------------------------------------ menu (one shared lobby, no codes)
@@ -230,6 +235,7 @@
     const ready = ps.length >= 2 && ps.every((p) => p.connected);
     return `${topbar(leaveBtn)}<main class="wrap"><section class="hero">${court}<div class="hin"><h2>${ps.length >= 2 ? 'Ready to draft' : 'Waiting for a rival'}</h2>
       <div class="names">${slot(0)}${slot(1)}</div>
+      ${eraPick()}
       ${isHost() ? `<button class="go" type="button" data-act="start" ${ready ? '' : 'disabled'}>Start the draft</button>
         ${ps.length < 2 ? '<p class="mut center">The other player opens Game Night, picks 82-0 Auction and taps Join.</p>' : ''}`
         : `<p class="mut center">Waiting for ${esc((S.players.find((p) => p.id === S.room.host_id) || {}).nickname || 'the host')} to start the draft…</p>`}
@@ -246,7 +252,7 @@
       <div class="sts">${stat('SCORE', p[2], MAXS[0], '#ff3b3b')}${stat('BOARDS', p[3], MAXS[1], '#38b6ff')}${stat('PASS', p[4], MAXS[2], '#ffd400')}${stat('STEAL', p[5], MAXS[3], '#3cff72')}${stat('BLOCK', p[6], MAXS[4], '#ff7ad9')}</div>
       <div class="block ${lead >= 0 ? 'l' + lead : ''}">
         <svg class="ring" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34" stroke="#ffffff33"/><circle id="clk" cx="40" cy="40" r="34" stroke="#fff" stroke-dasharray="213.6" stroke-dashoffset="${lead >= 0 ? 0 : 213.6}" transform="rotate(-90 40 40)"/></svg>
-        <div class="bi"><div class="px">${lead >= 0 ? '$' + r.bid + ' ' + esc(seat(lead).nickname).toUpperCase() : 'NO BIDS'}</div><small id="clkt">${lead >= 0 ? 'Going…' : 'Either player can open · pick ' + picks + ' of 10'}</small></div>
+        <div class="bi"><div class="px">${lead >= 0 ? '$' + r.bid + ' ' + esc(seat(lead).nickname).toUpperCase() : 'NO BIDS'}</div><small id="clkt">${lead >= 0 ? 'Going…' : eraName() + ' · pick ' + picks + ' of 10'}</small></div>
       </div></section>`;
   }
 
@@ -286,7 +292,7 @@
   function doneHtml() {
     const R = S.room.res; const c = R.champ; const mx = Math.max(...R.sc);
     return `${topbar(leaveBtn)}<main class="wrap"><section class="champ" style="background:${col(c)}"><h2>${esc(seat(c).nickname)} win it all</h2>
-      <div style="font-weight:800;font-size:18px;margin-top:6px">Finals ${R.w[c]}-${R.w[1 - c]}</div>
+      <div style="font-weight:800;font-size:18px;margin-top:6px">Finals ${R.w[c]}-${R.w[1 - c]} · ${eraName()}</div>
       <div class="gms">${R.games.map((g, k) => `<span class="gm">G${k + 1} · ${esc(seat(g.win).nickname)} ${g.hi}-${g.lo}</span>`).join('')}</div></section>
       <div class="res">${[0, 1].map((i) => `<div class="tc" style="border-top-color:${col(i)}"><h3><span class="who">${esc(seat(i).nickname)}</span></h3>
         <div class="num">${R.rec[i]}-${82 - R.rec[i]}</div><div class="mut">Regular season</div>
@@ -321,7 +327,7 @@
       return;
     }
     const ph = S.room.phase;
-    if (ph !== 'lobby') loadLegends().catch(() => {});
+    loadLegends().catch(() => {});
     screen(ph);
     paint(ph === 'lobby' ? lobbyHtml() : ph === 'auction' ? auctionHtml() : doneHtml());
     drawClock();
@@ -331,6 +337,7 @@
   app.addEventListener('click', (ev) => {
     const b = ev.target.closest('button'); if (!b || b.disabled || (b.form && b.type === 'submit')) return;
     const ds = b.dataset;
+    if (ds.era) { sfx.tap(); act('auc_set_era', { p_era: ds.era }, b); return; }
     if (ds.bid) { sfx.tap(); act('auc_bid', { p_amount: Number(ds.bid) }, b); return; }
     switch (ds.act) {
       case 'start': sfx.tap(); act('auc_start_game', {}, b); break;

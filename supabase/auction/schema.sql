@@ -24,6 +24,7 @@ create table auc.rooms (
   code       text unique not null,
   host_id    uuid,
   phase      text not null default 'lobby',     -- lobby | auction | done
+  era        text not null default 'all',       -- all: every decade | new: the 2000-01 season and later
   pool       int[] not null default '{}',       -- the order legends come up in
   pos        int not null default 0,            -- which one is up now
   bid        int not null default 0,
@@ -108,6 +109,11 @@ begin
   if nh is not null then update auc.rooms set host_id = nh where id = rid; end if;
 end $$;
 
+-- Which legends a draft uses. 'new' keeps seasons from 2000-01 on (the last 26 years).
+create function auc.in_era(p_season text, p_era text) returns boolean language sql immutable as $$
+  select p_era <> 'new' or p_season >= '2000'
+$$;
+
 -- How good a legend is: points + rebounds x1.2 + assists x1.5 + steals and blocks x3.
 create function auc.val(l auc.legends) returns numeric language sql immutable as $$
   select l.pts + 1.2 * l.reb + 1.5 * l.ast + 3 * coalesce(l.stl, 0) + 3 * coalesce(l.blk, 0)
@@ -174,7 +180,7 @@ begin
   end if;
   if rm.pos >= cardinality(rm.pool) then      -- everyone was skipped: bring back the ones nobody owns
     select array_agg((r ->> 'id')::int) into taken from auc.players pl, jsonb_array_elements(pl.ros) r where pl.room_id = rid;
-    update auc.rooms set pool = pool || array(select id from auc.legends where not (id = any (coalesce(taken, '{}'))) order by random()) where id = rid;
+    update auc.rooms set pool = pool || array(select id from auc.legends where not (id = any (coalesce(taken, '{}'))) and auc.in_era(season, rm.era) order by random()) where id = rid;
   end if;
 end $$;
 
@@ -204,7 +210,7 @@ begin
   select * into rm from auc.rooms where id = rid;
   return jsonb_build_object(
     'now', auc.ms(clock_timestamp()), 'me', pid,
-    'room', jsonb_build_object('id', rm.id, 'code', rm.code, 'phase', rm.phase, 'version', rm.version, 'host_id', rm.host_id,
+    'room', jsonb_build_object('id', rm.id, 'code', rm.code, 'phase', rm.phase, 'version', rm.version, 'host_id', rm.host_id, 'era', rm.era,
       'up', case when rm.phase = 'auction' then rm.pool[rm.pos + 1] end, 'pick', rm.pos,
       'bid', rm.bid, 'lead', rm.lead, 'ends_at', auc.ms(rm.ends_at), 'sold', rm.sold, 'sold_at', auc.ms(rm.sold_at), 'res', rm.res),
     'players', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'nickname', p.nickname, 'seat', p.seat, 'money', p.money,
@@ -296,8 +302,23 @@ begin
     from (select id, (row_number() over (order by (id = rm.host_id) desc, joined_at, id) - 1)::int s from auc.players
            where room_id = a.rid and not has_left and auc.connected(last_seen) order by (id = rm.host_id) desc, joined_at, id limit 2) q
    where p.id = q.id;
-  update auc.rooms set phase = 'auction', pool = array(select id from auc.legends order by random()), pos = 0, bid = 0, lead = -1,
+  update auc.rooms set phase = 'auction', pool = array(select id from auc.legends where auc.in_era(season, rm.era) order by random()), pos = 0, bid = 0, lead = -1,
     ends_at = null, sold = null, sold_at = null, res = null where id = a.rid;
+  perform auc.bump(a.rid);
+  return auc.state(a.rid, a.pid);
+end $$;
+
+-- Host picks the mode: 'all' (All-Time, every decade) or 'new' (New School, 2000-01 and later).
+create or replace function public.auc_set_era(p_code text, p_token uuid, p_era text) returns jsonb
+language plpgsql security definer set search_path = auc, public, pg_temp as $$
+declare a record; rm auc.rooms;
+begin
+  a := auc.auth(p_code, p_token);
+  select * into rm from auc.rooms where id = a.rid for update;
+  if rm.host_id is distinct from a.pid then raise exception 'Only the host can pick the mode.'; end if;
+  if rm.phase = 'auction' then raise exception 'Not during a draft.'; end if;
+  if p_era not in ('all', 'new') then raise exception 'Unknown mode.'; end if;
+  update auc.rooms set era = p_era where id = a.rid;
   perform auc.bump(a.rid);
   return auc.state(a.rid, a.pid);
 end $$;
