@@ -1,0 +1,355 @@
+/* 82-0 Auction: game client.
+   Justin's head-to-head auction draft, with each player bidding from their own phone. The rules and the clock live
+   in the database (supabase/auction/schema.sql) so both phones always agree; this file draws the card and the bids. */
+(() => {
+  'use strict';
+
+  // ------------------------------------------------------------------ setup
+  const params = new URLSearchParams(location.search);
+  const DEV = params.has('dev') && ['localhost', '127.0.0.1'].includes(location.hostname);
+  const NS = params.get('p') ? `auc${params.get('p')}_` : 'auc_';
+  const store = {
+    get(k) { try { return localStorage.getItem(NS + k); } catch { return null; } },
+    set(k, v) { try { v === null ? localStorage.removeItem(NS + k) : localStorage.setItem(NS + k, v); } catch { /* private mode */ } },
+  };
+  const uuid = () => (crypto.randomUUID ? crypto.randomUUID()
+    : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16)));
+  let token = store.get('token');
+  if (!token) { token = uuid(); store.set('token', token); }
+
+  const cfg = window.GAME_HUB || {};
+  const sb = !DEV && window.supabase && cfg.supabaseUrl
+    ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: false } })
+    : null;
+
+  async function rpc(fn, args) {
+    if (DEV) {
+      const res = await fetch('/rpc/' + fn, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(args) });
+      const body = await res.json();
+      if (body.error) throw new Error(body.error);
+      return body.data;
+    }
+    if (!sb) throw new Error('The game server is not configured yet.');
+    const { data, error } = await sb.rpc(fn, args);
+    if (error) throw new Error(error.message || 'Something went wrong.');
+    return data;
+  }
+
+  const COLORS = ['#ff595e', '#1982c4', '#8ac926', '#ffca3a', '#6a4c93', '#ff924c', '#52a675', '#4267ac', '#c5ca30', '#b5179e', '#36949d', '#f15bb5'];
+  const $ = (sel, el = document) => el.querySelector(sel);
+  const app = $('#app');
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // The player's name is picked once (in Settings on the home screen) and shared by every game.
+  const NAME_KEY = 'gn_name' + (params.get('p') || '');
+  const savedName = () => { try { return (localStorage.getItem(NAME_KEY) || '').trim(); } catch { return ''; } };
+  const saveName = (v) => { try { localStorage.setItem(NAME_KEY, v); } catch { /* private mode */ } };
+  let renaming = false;
+  const nameField = () => (savedName() && !renaming
+    ? `<p class="playing-as">Playing as <b>${esc(savedName())}</b> <button type="button" class="link" data-act="rename">Change</button></p><input id="nick-in" type="hidden" value="${esc(savedName())}">`
+    : `<input id="nick-in" maxlength="16" placeholder="Your name" aria-label="Your name" value="${esc(savedName())}" required>`);
+
+  // ------------------------------------------------------------------ sound + toast
+  let muted = store.get('muted') === '1';
+  if (window.GNAudio) window.GNAudio.mute(muted);
+  let actx = null;
+  function tone(freq, start, dur, type = 'triangle', vol = 0.1) {
+    if (muted) return;
+    vol *= window.GNAudio ? window.GNAudio.sfx() : 1; if (vol < 0.0002) return;      // Settings → sound effects volume
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+      const t = actx.currentTime + start;
+      const o = actx.createOscillator(); const g = actx.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur + 0.05);
+    } catch { /* audio is optional */ }
+  }
+  const sfx = {
+    tap: () => tone(520, 0, 0.07),
+    deal: () => { [392, 523, 659].forEach((f, i) => tone(f, i * 0.09, 0.2)); },
+    alarm: () => { for (let i = 0; i < 3; i++) { tone(740, i * 0.22, 0.12, 'square', 0.07); tone(560, i * 0.22 + 0.11, 0.12, 'square', 0.07); } },
+    win: () => { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.4)); },
+    lose: () => { tone(330, 0, 0.3, 'sawtooth', 0.06); tone(220, 0.22, 0.5, 'sawtooth', 0.06); },
+  };
+  let toastTimer = 0;
+  function toast(msg) {
+    const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+  }
+
+
+  sfx.bid = () => tone(660, 0, 0.08, 'square', 0.06);
+  sfx.mine = () => { [523, 659, 784].forEach((f, i) => tone(f, i * 0.08, 0.22)); };
+  sfx.theirs = () => { tone(300, 0, 0.18, 'triangle', 0.08); tone(240, 0.12, 0.25, 'triangle', 0.08); };
+
+  // ------------------------------------------------------------------ the legends
+  // [name, season, points, rebounds, assists, steals, blocks]. Kept on the server so both phones read the same list.
+  let L = null;
+  const MAXS = [50.4, 25.7, 14.5, 3.2, 4.5];
+  const SLOTS = 5;
+  async function loadLegends() { if (!L) { L = await rpc('auc_legends', {}); regions = {}; render(); } }
+
+  // ------------------------------------------------------------------ state + sync
+  let S = null; let code = store.get('code'); let offset = 0;
+  let busy = false; let again = false; let offline = false; let channel = null;
+  let openLobby = null; let showRos = false;
+
+  const now = () => Date.now() + offset;
+  const me = () => (S && S.players.find((p) => p.id === S.me)) || null;
+  const seat = (i) => (S && S.players.find((p) => p.seat === i)) || { nickname: i ? 'Blue' : 'Red', money: 20, ros: [], open: 5, max: 16, seat: i };
+  const mySeat = () => { const m = me(); return m && m.seat !== null && m.seat !== undefined ? m.seat : -1; };
+  const isHost = () => S && S.room.host_id === S.me;
+  const col = (i) => (i === 0 ? 'var(--r)' : i === 1 ? 'var(--b)' : '#555');
+
+  let wake = 0;
+  function accept(state) {
+    if (S && state.room.id === S.room.id && state.room.version < S.room.version) return;
+    const prev = S;
+    S = state; offset = state.now - Date.now();
+    code = state.room.code; store.set('code', code);
+    subscribe(state.room.id);
+    if (S.room.phase !== 'auction') showRos = false;
+    render(); react(prev, state);
+    // check in with the server the moment the clock runs out, and when the "Sold!" moment is over
+    clearTimeout(wake);
+    const r = S.room; let at = 0;
+    if (r.phase === 'auction' && r.sold) at = r.sold_at + 1650;
+    else if (r.phase === 'auction' && r.lead >= 0 && r.ends_at) at = r.ends_at + 150;
+    if (at) wake = setTimeout(refresh, Math.max(120, at - now()));
+  }
+
+  async function refresh() {
+    if (!code) return;
+    if (busy) { again = true; return; }
+    busy = true;
+    try { accept(await rpc('auc_get_state', { p_code: code, p_token: token })); setOffline(false); }
+    catch (e) { if (/not in this lobby|no longer exists/i.test(e.message)) { leaveLocal(); toast(e.message); } else setOffline(true); }
+    finally { busy = false; if (again) { again = false; refresh(); } }
+  }
+  function setOffline(v) { if (offline !== v) { offline = v; document.body.classList.toggle('offline', v); } }
+  function subscribe(roomId) {
+    if (!sb || (channel && channel.roomId === roomId)) return;
+    if (channel) sb.removeChannel(channel);
+    channel = sb.channel('auc-' + roomId)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'auc_pings', filter: `room_id=eq.${roomId}` }, refresh)
+      .subscribe();
+    channel.roomId = roomId;
+  }
+  function leaveLocal() {
+    if (channel && sb) { sb.removeChannel(channel); channel = null; }
+    clearTimeout(wake); S = null; code = null; store.set('code', null); regions = {}; lastScreen = ''; render();
+  }
+  setInterval(refresh, 2500);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  window.addEventListener('online', refresh);
+
+  async function act(fn, args = {}, btn) {
+    if (btn) btn.disabled = true;
+    try { accept(await rpc(fn, { p_code: code, p_token: token, ...args })); return true; }
+    catch (e) { toast(e.message); refresh(); return false; }
+    finally { if (btn && btn.isConnected) btn.disabled = false; }
+  }
+
+  function react(prev, next) {
+    if (!prev) return;
+    const a = prev.room; const b = next.room;
+    if (b.phase === 'auction' && b.bid !== a.bid && b.lead >= 0) sfx.bid();
+    if (b.sold && !a.sold) { if (b.sold.who < 0) sfx.tap(); else if (b.sold.who === mySeat()) sfx.mine(); else sfx.theirs(); }
+    if (a.phase !== b.phase) {
+      if (b.phase === 'auction') sfx.deal();
+      if (b.phase === 'done' && b.res) setTimeout(b.res.champ === mySeat() ? sfx.win : sfx.lose, 400);
+    }
+  }
+
+  // ------------------------------------------------------------------ pictures
+  const court = `<svg viewBox="0 0 400 190" role="img" aria-label="Basketball and court"><defs><linearGradient id="fl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e0a865"/><stop offset="1" stop-color="#b9763c"/></linearGradient><radialGradient id="bl" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#ff9a4d"/><stop offset="1" stop-color="#d9480f"/></radialGradient></defs>
+<rect width="400" height="190" fill="url(#fl)"/>${Array.from({ length: 20 }, (_, k) => `<line x1="${k * 20}" y1="0" x2="${k * 20}" y2="190" stroke="#0000001a"/>`).join('')}
+<g fill="none" stroke="#fff" stroke-width="3" opacity=".9"><line x1="200" y1="0" x2="200" y2="190"/><circle cx="200" cy="95" r="38"/><rect x="0" y="55" width="70" height="80"/><path d="M0 12 H40 A95 95 0 0 1 40 178 H0"/><rect x="330" y="55" width="70" height="80"/><path d="M400 12 H360 A95 95 0 0 0 360 178 H400"/></g>
+<rect x="0" y="55" width="70" height="80" fill="#e5383b" opacity=".55"/><rect x="330" y="55" width="70" height="80" fill="#1f6fe0" opacity=".55"/>
+<ellipse cx="206" cy="160" rx="40" ry="8" fill="#0000004d"/><circle cx="200" cy="100" r="46" fill="url(#bl)"/>
+<g fill="none" stroke="#3b1a06" stroke-width="3"><line x1="200" y1="54" x2="200" y2="146"/><line x1="154" y1="100" x2="246" y2="100"/><path d="M168 66 Q190 100 168 134"/><path d="M232 66 Q210 100 232 134"/></g>
+<text x="200" y="40" text-anchor="middle" font-family="Oswald,Impact,sans-serif" font-weight="700" font-size="22" fill="#fff">$20 EACH · 5 PLAYERS · ONE CHAMP</text></svg>`;
+
+  const howHtml = () => `<ol class="how">
+      <li><b>1</b><span>A legend comes up for auction. Either of you can open the bidding, from your own phone.</span></li>
+      <li><b>2</b><span>Every bid restarts a 6-second clock. If nobody tops it before it runs out, the high bidder gets him.</span></li>
+      <li><b>3</b><span>Jump bids are allowed. You must keep $1 for each empty spot, so your max bid shrinks as you spend.</span></li>
+      <li><b>4</b><span>Once both teams have 5, you each play an 82-game season, then meet in a best-of-7 Finals. Finals winner is champ.</span></li>
+    </ol>`;
+
+  const topbar = (right) => `<div class="top"><h1 class="logo">82<b>–</b>0 AUCTION</h1>${right}</div>`;
+
+  // ------------------------------------------------------------------ menu (one shared lobby, no codes)
+  function menuHtml() {
+    return `${topbar('<a class="hub" href="../../">← All games</a>')}<main class="wrap"><section class="hero">${court}<div class="hin"><h2>Head-to-head auction draft</h2>
+      <form id="menu-form" autocomplete="off">${nameField()}<button class="go" id="main-btn" type="submit">Create lobby</button></form>
+      <p class="mut lobby-info" id="lobby-info">&nbsp;</p>
+      <button class="link" id="fresh-btn" data-act="fresh" type="button" hidden>Start a new lobby instead</button>
+      ${howHtml()}</div></section></main>`;
+  }
+  function paintMenu() {
+    const btn = $('#main-btn'); if (!btn) return;
+    const info = $('#lobby-info'); const fresh = $('#fresh-btn');
+    if (openLobby) {
+      const n = openLobby.players.length;
+      btn.textContent = openLobby.phase === 'auction' ? 'Join (draft in progress)' : 'Join lobby';
+      info.textContent = `${openLobby.host || 'Someone'}'s lobby is open · ${n} player${n === 1 ? '' : 's'}: ${openLobby.players.join(', ')}`;
+      fresh.hidden = false;
+    } else { btn.textContent = 'Create lobby'; info.textContent = 'No lobby open yet. Create one and the other player can join.'; fresh.hidden = true; }
+  }
+  async function checkLobby() {
+    if (S) return openLobby;
+    try { openLobby = await rpc('auc_current_lobby', {}); paintMenu(); } catch { /* keep the last answer */ }
+    return openLobby;
+  }
+  setInterval(() => { if (!S && !document.hidden) checkLobby(); }, 3000);
+  async function enter(forceNew) {
+    const input = $('#nick-in'); const nickname = input.value.trim();
+    if (!nickname) { toast('Type your name first.'); input.focus(); return; }
+    saveName(nickname); renaming = false;
+    const btn = $('#main-btn'); btn.disabled = true;
+    try {
+      const lobby = forceNew ? null : await checkLobby();
+      const state = lobby ? await rpc('auc_join_room', { p_code: lobby.code, p_nickname: nickname, p_token: token })
+        : await rpc('auc_create_room', { p_nickname: nickname, p_token: token });
+      sfx.tap(); S = null; accept(state);
+    } catch (e) { toast(e.message); if (btn.isConnected) btn.disabled = false; }
+  }
+
+  // ------------------------------------------------------------------ screens
+  const leaveBtn = '<button id="leaveBtn" type="button" data-act="leave">Leave</button>';
+
+  function lobbyHtml() {
+    const ps = S.players.filter((p) => !p.has_left);
+    const slot = (i) => { const p = ps[i]; return `<div class="nm" style="background:${i ? 'var(--b)' : 'var(--r)'}"><label>${i ? 'Blue team' : 'Red team'}</label>
+      <div class="seatname">${p ? `<span class="who">${esc(p.nickname)}</span>${p.id === S.me ? ' <em>(you)</em>' : ''}${p.connected ? '' : ' <em>(away)</em>'}` : '<span class="waiting">Waiting…</span>'}</div></div>`; };
+    const ready = ps.length >= 2 && ps.every((p) => p.connected);
+    return `${topbar(leaveBtn)}<main class="wrap"><section class="hero">${court}<div class="hin"><h2>${ps.length >= 2 ? 'Ready to draft' : 'Waiting for a rival'}</h2>
+      <div class="names">${slot(0)}${slot(1)}</div>
+      ${isHost() ? `<button class="go" type="button" data-act="start" ${ready ? '' : 'disabled'}>Start the draft</button>
+        ${ps.length < 2 ? '<p class="mut center">The other player opens Game Night, picks 82-0 Auction and taps Join.</p>' : ''}`
+        : `<p class="mut center">Waiting for ${esc((S.players.find((p) => p.id === S.room.host_id) || {}).nickname || 'the host')} to start the draft…</p>`}
+      ${howHtml()}</div></section></main>`;
+  }
+
+  const stat = (k, v, m, c) => { const n = v == null ? 0 : Math.max(1, Math.round(v / m * 10)); return `<div class="sr${v == null ? ' na' : ''}" style="--c:${c}"><span>${k}</span><div class="blk">${Array.from({ length: 10 }, (_, j) => `<i class="${j < n ? 'on' : ''}"></i>`).join('')}</div><span class="v">${v == null ? 'N/A' : Number(v).toFixed(1)}</span></div>`; };
+
+  function cardHtml() {
+    const r = S.room; const p = L ? L[r.up] : null; const lead = r.lead;
+    if (!p) return '<section class="pc"><h2>Loading…</h2></section>';
+    const picks = seat(0).ros.length + seat(1).ros.length + 1;
+    return `<section class="pc"><div class="hd"><h2>${esc(p[0])}</h2><span class="yr">${esc(p[1].replace('-', '–'))}</span></div>
+      <div class="sts">${stat('SCORE', p[2], MAXS[0], '#ff3b3b')}${stat('BOARDS', p[3], MAXS[1], '#38b6ff')}${stat('PASS', p[4], MAXS[2], '#ffd400')}${stat('STEAL', p[5], MAXS[3], '#3cff72')}${stat('BLOCK', p[6], MAXS[4], '#ff7ad9')}</div>
+      <div class="block ${lead >= 0 ? 'l' + lead : ''}">
+        <svg class="ring" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34" stroke="#ffffff33"/><circle id="clk" cx="40" cy="40" r="34" stroke="#fff" stroke-dasharray="213.6" stroke-dashoffset="${lead >= 0 ? 0 : 213.6}" transform="rotate(-90 40 40)"/></svg>
+        <div class="bi"><div class="px">${lead >= 0 ? '$' + r.bid + ' ' + esc(seat(lead).nickname).toUpperCase() : 'NO BIDS'}</div><small id="clkt">${lead >= 0 ? 'Going…' : 'Either player can open · pick ' + picks + ' of 10'}</small></div>
+      </div></section>`;
+  }
+
+  // Your own panel has the bid buttons; your rival's shows what they have and can spend.
+  function teamHtml(i) {
+    const r = S.room; const t = seat(i); const mine = i === mySeat();
+    const o = t.open; const m = t.max; const lead = r.lead === i; const canTop = o > 0 && m > r.bid;
+    const cap = o <= 0 ? 'Roster full' : lead ? 'Leading' : !canTop ? 'Can\'t go higher' : `Max bid $${m}`;
+    let pad = '';
+    if (mine) {
+      const ok = !r.sold && !lead && canTop; const nb = (n) => Math.min(r.bid + n, m);
+      let prev = r.bid;
+      pad = `<div class="pad">${[[1, ''], [2, ''], [5, ''], [0, 'All in ']].map(([n, lab]) => {
+        const a = n ? nb(n) : m; const on = ok && a > prev; if (on) prev = a;
+        return `<button type="button" data-bid="${a}" style="background:${col(i)}" ${on ? '' : 'disabled'}>${on ? lab + '$' + a : (n ? '+$' + n : 'All in')}</button>`;
+      }).join('')}</div>`;
+    } else {
+      pad = `<div class="rival">${t.connected === false ? 'Not connected' : 'Bidding on their phone'}</div>`;
+    }
+    return `<div class="tp ${mine ? 'mine' : ''}" style="border-top-color:${col(i)}"><div class="th"><h3><span class="who">${esc(t.nickname)}</span></h3><span class="num">$${t.money}</span></div>
+      <div class="pips">${Array.from({ length: SLOTS }, (_, k) => `<i style="${k < t.ros.length ? 'background:' + col(i) : ''}"></i>`).join('')}</div>
+      <div class="cap">${mine ? 'You · ' : ''}${cap}</div>${pad}</div>`;
+  }
+
+  function auctionHtml() {
+    const r = S.room; const ms = mySeat(); const L0 = r.lead;
+    const order = ms === 1 ? [1, 0] : [0, 1];
+    const sellOk = L0 >= 0 && !r.sold && ms >= 0 && ms !== L0;
+    return `${topbar(leaveBtn)}<main class="wrap">${cardHtml()}
+      <div class="teams">${order.map(teamHtml).join('')}</div>
+      <div class="acts"><button type="button" data-act="skip" ${r.bid > 0 || r.sold || ms < 0 ? 'disabled' : ''}>Skip</button><button type="button" data-act="ros">Rosters</button><button type="button" data-act="sellnow" ${sellOk ? '' : 'disabled'}>Sold now</button></div>
+      ${r.sold && L ? `<div class="ov"><div style="border-top-color:${col(r.sold.who)}"><h2>${r.sold.who < 0 ? 'SKIP' : 'SOLD!'}</h2><p>${esc(L[r.sold.id][0])}${r.sold.who < 0 ? '' : ' to ' + esc(seat(r.sold.who).nickname) + ' for $' + r.sold.price}</p></div></div>` : ''}
+      ${showRos && L ? `<div class="ov"><div style="border-top-color:var(--ball)"><h2>ROSTERS</h2><div class="rl">${[0, 1].map((i) => `<div><h4 style="color:${col(i)}">${esc(seat(i).nickname)}</h4><ul>${seat(i).ros.length ? seat(i).ros.map((x) => `<li><span>${esc(L[x.id][0])}</span><b>$${x.price}</b></li>`).join('') : '<li class="mut">No players yet</li>'}</ul></div>`).join('')}</div><p class="foot">Stats are each player's standout season and are approximate. Steals and blocks weren't tracked before 1973-74, so they count as zero for those seasons.</p><button type="button" class="close" data-act="closeros">Back to the draft</button></div></div>` : ''}
+      <p class="foot outside">"Sold now" lets the player who's been outbid hand him over without waiting for the clock.</p></main>`;
+  }
+
+  function doneHtml() {
+    const R = S.room.res; const c = R.champ; const mx = Math.max(...R.sc);
+    return `${topbar(leaveBtn)}<main class="wrap"><section class="champ" style="background:${col(c)}"><h2>${esc(seat(c).nickname)} win it all</h2>
+      <div style="font-weight:800;font-size:18px;margin-top:6px">Finals ${R.w[c]}-${R.w[1 - c]}</div>
+      <div class="gms">${R.games.map((g, k) => `<span class="gm">G${k + 1} · ${esc(seat(g.win).nickname)} ${g.hi}-${g.lo}</span>`).join('')}</div></section>
+      <div class="res">${[0, 1].map((i) => `<div class="tc" style="border-top-color:${col(i)}"><h3><span class="who">${esc(seat(i).nickname)}</span></h3>
+        <div class="num">${R.rec[i]}-${82 - R.rec[i]}</div><div class="mut">Regular season</div>
+        <div class="mut" style="margin-top:8px">Team rating ${Number(R.sc[i]).toFixed(0)}</div><div class="rb"><i style="width:${(R.sc[i] / mx * 100).toFixed(0)}%;background:${col(i)}"></i></div>
+        <ul>${seat(i).ros.map((x) => `<li><span>${esc(L ? L[x.id][0] : '')}</span><b>$${x.price}</b></li>`).join('')}</ul>
+        <div class="mut" style="margin-top:6px">$${seat(i).money} left over</div></div>`).join('')}</div>
+      <p class="foot">Team rating = points + rebounds ×1.2 + assists ×1.5 + steals and blocks ×3, added up for all five. The better team had a ${(Math.max(R.pA, 1 - R.pA) * 100).toFixed(0)}% chance in each Finals game.</p>
+      ${isHost() ? '<button class="again" type="button" data-act="start">Rematch</button><button class="again ghost" type="button" data-act="lobby">Back to lobby</button>'
+        : `<p class="foot center">Waiting for ${esc((S.players.find((p) => p.id === S.room.host_id) || {}).nickname || 'the host')} to start a rematch…</p>`}</main>`;
+  }
+
+  // ------------------------------------------------------------------ render
+  let regions = {}; let lastScreen = '';
+  function screen(name) { if (lastScreen !== name) { lastScreen = name; regions = {}; window.scrollTo(0, 0); } }
+  function paint(html) { if (regions.main === html) return; regions.main = html; app.innerHTML = html; }
+
+  function drawClock() {
+    const c = document.getElementById('clk'); if (!c || !S || S.room.phase !== 'auction' || S.room.lead < 0 || S.room.sold || !S.room.ends_at) return;
+    const left = Math.max(0, S.room.ends_at - now()); const f = left / 6000;
+    c.setAttribute('stroke-dashoffset', (213.6 * (1 - f)).toFixed(1));
+    const t = document.getElementById('clkt'); if (t) t.textContent = left > 4000 ? 'Going…' : left > 2000 ? 'Going once…' : 'Going twice…';
+  }
+  setInterval(drawClock, 100);
+
+  function render() {
+    document.body.dataset.phase = S ? S.room.phase : 'menu';
+    if (!S) {
+      const first = lastScreen !== 'menu'; screen('menu'); paint(menuHtml() + `<!--${renaming}-->`);
+      const f = $('#menu-form');
+      if (f && !f.dataset.bound) { f.dataset.bound = '1'; f.addEventListener('submit', (ev) => { ev.preventDefault(); enter(false); }); }
+      paintMenu(); if (first) checkLobby();
+      return;
+    }
+    const ph = S.room.phase;
+    if (ph !== 'lobby') loadLegends().catch(() => {});
+    screen(ph);
+    paint(ph === 'lobby' ? lobbyHtml() : ph === 'auction' ? auctionHtml() : doneHtml());
+    drawClock();
+  }
+
+  // ------------------------------------------------------------------ touch
+  app.addEventListener('click', (ev) => {
+    const b = ev.target.closest('button'); if (!b || b.disabled || (b.form && b.type === 'submit')) return;
+    const ds = b.dataset;
+    if (ds.bid) { sfx.tap(); act('auc_bid', { p_amount: Number(ds.bid) }, b); return; }
+    switch (ds.act) {
+      case 'start': sfx.tap(); act('auc_start_game', {}, b); break;
+      case 'lobby': sfx.tap(); act('auc_back_to_lobby', {}, b); break;
+      case 'skip': sfx.tap(); act('auc_skip', {}, b); break;
+      case 'sellnow': sfx.tap(); act('auc_sell_now', {}, b); break;
+      case 'ros': showRos = true; regions = {}; render(); break;
+      case 'closeros': showRos = false; regions = {}; render(); break;
+      case 'rename': renaming = true; regions = {}; render(); { const el = $('#nick-in'); if (el) { el.focus(); el.select(); } } break;
+      case 'fresh': enter(true); break;
+      case 'leave':
+        if (ds.sure) { rpc('auc_leave_room', { p_code: code, p_token: token }).catch(() => {}); leaveLocal(); }
+        else { ds.sure = '1'; b.textContent = 'Leave?'; b.classList.add('danger'); setTimeout(() => { if (b.isConnected) { delete ds.sure; b.textContent = 'Leave'; b.classList.remove('danger'); } }, 2500); }
+        break;
+      default:
+    }
+  });
+
+  // ------------------------------------------------------------------ boot
+  render();
+  if (code) checkLobby().then((lobby) => { if (lobby && lobby.code !== code) { code = null; store.set('code', null); return; } refresh(); });
+})();
