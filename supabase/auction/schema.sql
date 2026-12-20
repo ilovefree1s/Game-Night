@@ -1,9 +1,10 @@
--- 82-0 Auction: a head-to-head basketball auction draft, each player on their own phone. Server rules for Supabase.
+-- 82-0 Auction: a basketball auction draft for 2-4 players, each on their own phone. Server rules for Supabase.
 -- Safe to re-run: it rebuilds only this game's own schema (games in progress are wiped).
 --
--- Two players start with $20 each and bid on legends one at a time. Every bid restarts a 6-second clock;
--- when it runs out the high bidder gets him. You must keep $1 for every empty spot. Once both have five,
--- each team plays an 82-game season and the two meet in a best-of-seven Finals.
+-- Every team gets $10 for each player in the draft ($20 each with 2, $40 each with 4) and bids on legends one at
+-- a time. Every bid restarts a 6-second clock; when it runs out the high bidder gets him. You must keep $1 for
+-- every empty spot. Once every team has five, each plays an 82-game season, then seeded best-of-seven playoffs:
+-- 2 teams go straight to the Finals; with 3 the top seed gets a bye; with 4 it's 1 v 4 and 2 v 3, then the Finals.
 
 drop schema if exists auc cascade;
 create schema auc;
@@ -32,9 +33,11 @@ create table auc.rooms (
   ends_at    timestamptz,                       -- when the clock runs out
   sold       jsonb,                             -- {who, id, price}: shown for a moment before the next legend (who -1 = skipped)
   sold_at    timestamptz,
+  nseats     int not null default 2,             -- teams in this draft (2-4)
   skips      int[] not null default '{}',       -- seats that passed on the legend up now
-  solo_skips int not null default 0,            -- skips used while the other team was already full (only 1 allowed)
-  res        jsonb,                             -- the season and the Finals
+  sellnow    int[] not null default '{}',       -- outbid seats that tapped "Sold now"
+  solo_skips int not null default 0,            -- skips used while every other team was already full (only 1 allowed)
+  res        jsonb,                             -- the season and the playoffs
   version    bigint not null default 0,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -45,7 +48,7 @@ create table auc.players (
   room_id   uuid not null references auc.rooms(id) on delete cascade,
   token     uuid not null,
   nickname  text not null,
-  seat      int,                                -- 0 red, 1 blue, while drafting
+  seat      int,                                -- 0 red, 1 blue, 2 green, 3 yellow, while drafting
   money     int not null default 20,
   ros       jsonb not null default '[]',        -- [{id, price}]
   has_left  boolean not null default false,
@@ -136,6 +139,11 @@ create function auc.seat(rid uuid, s int) returns auc.players language sql stabl
   select * from auc.players where room_id = rid and seat = s limit 1
 $$;
 
+-- Seats that still have an empty spot.
+create function auc.drafting(rid uuid) returns int[] language sql stable as $$
+  select coalesce(array_agg(seat order by seat), '{}') from auc.players where room_id = rid and seat is not null and jsonb_array_length(ros) < 5
+$$;
+
 -- The high bidder gets him.
 create function auc.sell(rid uuid) returns void language plpgsql as $$
 declare rm auc.rooms; lid int;
@@ -147,38 +155,58 @@ begin
   update auc.rooms set sold = jsonb_build_object('who', rm.lead, 'id', lid, 'price', rm.bid), sold_at = now(), ends_at = null where id = rid;
 end $$;
 
--- The 82-game seasons and the Finals.
+-- One best-of-seven series between seats a and b.
+create function auc.series(a int, b int, sc numeric[]) returns jsonb language plpgsql as $$
+declare pa numeric; w int[] := array[0, 0]; g jsonb := '[]'; x int; hi int;
+begin
+  pa := 1 / (1 + exp(-(sc[a + 1] - sc[b + 1]) / 25));
+  while w[1] < 4 and w[2] < 4 loop
+    x := case when random() < pa then 0 else 1 end;
+    w[x + 1] := w[x + 1] + 1;
+    hi := 98 + floor(random() * 28)::int;
+    g := g || jsonb_build_array(jsonb_build_object('win', case when x = 0 then a else b end, 'hi', hi, 'lo', hi - 1 - floor(random() * 16)::int));
+  end loop;
+  return jsonb_build_object('a', a, 'b', b, 'wa', w[1], 'wb', w[2], 'win', case when w[1] = 4 then a else b end, 'pA', round(pa, 4), 'games', g);
+end $$;
+
+-- The 82-game seasons and the playoffs, seeded by record (team rating breaks ties).
 create function auc.simulate(rid uuid) returns void language plpgsql as $$
 declare
-  sc numeric[] := array[0, 0]; rec int[] := array[0, 0]; w int[] := array[0, 0];
-  p numeric; pa numeric; t numeric; s int; g int; a int; hi int; games jsonb := '[]';
+  n int; sc numeric[]; rec int[]; seeds int[]; p numeric; t numeric; s int; g int;
+  semis jsonb := '[]'; f jsonb; x jsonb; y jsonb;
 begin
-  for s in 0..1 loop
+  select nseats into n from auc.rooms where id = rid;
+  sc := array_fill(0::numeric, array[n]); rec := array_fill(0, array[n]);
+  for s in 0..n - 1 loop
     select coalesce(sum(auc.val(l)), 0) into t
       from auc.players pl, jsonb_array_elements(pl.ros) r, auc.legends l
      where pl.room_id = rid and pl.seat = s and l.id = (r ->> 'id')::int;
     sc[s + 1] := t;
-    p := 1 / (1 + exp(-(sc[s + 1] - 215) / 18));
+    p := 1 / (1 + exp(-(t - 215) / 18));
     for g in 1..82 loop if random() < p then rec[s + 1] := rec[s + 1] + 1; end if; end loop;
   end loop;
-  pa := 1 / (1 + exp(-(sc[1] - sc[2]) / 25));
-  while w[1] < 4 and w[2] < 4 loop
-    a := case when random() < pa then 0 else 1 end;
-    w[a + 1] := w[a + 1] + 1;
-    hi := 98 + floor(random() * 28)::int;
-    games := games || jsonb_build_array(jsonb_build_object('win', a, 'hi', hi, 'lo', hi - 1 - floor(random() * 16)::int));
-  end loop;
-  update auc.rooms set phase = 'done', res = jsonb_build_object('sc', to_jsonb(array[round(sc[1], 1), round(sc[2], 1)]), 'rec', to_jsonb(rec),
-    'pA', round(pa, 4), 'games', games, 'w', to_jsonb(w), 'champ', case when w[1] = 4 then 0 else 1 end) where id = rid;
+  select array_agg(k order by rec[k + 1] desc, sc[k + 1] desc, random()) into seeds from generate_series(0, n - 1) k;
+  if n = 2 then
+    f := auc.series(seeds[1], seeds[2], sc);
+  elsif n = 3 then
+    x := auc.series(seeds[2], seeds[3], sc); semis := jsonb_build_array(x);
+    f := auc.series(seeds[1], (x ->> 'win')::int, sc);
+  else
+    x := auc.series(seeds[1], seeds[4], sc); y := auc.series(seeds[2], seeds[3], sc); semis := jsonb_build_array(x, y);
+    f := auc.series((x ->> 'win')::int, (y ->> 'win')::int, sc);
+  end if;
+  update auc.rooms set phase = 'done', res = jsonb_build_object(
+    'sc', to_jsonb(array(select round(v, 1) from unnest(sc) with ordinality u(v, o) order by o)), 'rec', to_jsonb(rec),
+    'seeds', to_jsonb(seeds), 'semis', semis, 'finals', f, 'champ', (f ->> 'win')::int) where id = rid;
 end $$;
 
--- Next legend up. Once both rosters are full, play the season.
+-- Next legend up. Once every roster is full, play the season.
 create function auc.advance(rid uuid) returns void language plpgsql as $$
-declare rm auc.rooms; taken int[]; o0 int; o1 int; s int;
+declare rm auc.rooms; taken int[]; d int[];
 begin
-  update auc.rooms set sold = null, sold_at = null, pos = pos + 1, bid = 0, lead = -1, ends_at = null, skips = '{}' where id = rid returning * into rm;
-  o0 := auc.open_slots(auc.seat(rid, 0)); o1 := auc.open_slots(auc.seat(rid, 1));
-  if o0 <= 0 and o1 <= 0 then
+  update auc.rooms set sold = null, sold_at = null, pos = pos + 1, bid = 0, lead = -1, ends_at = null, skips = '{}', sellnow = '{}' where id = rid returning * into rm;
+  d := auc.drafting(rid);
+  if cardinality(d) = 0 then
     perform auc.simulate(rid); return;
   end if;
   if rm.pos >= cardinality(rm.pool) then
@@ -186,9 +214,8 @@ begin
     update auc.rooms set pool = pool || array(select id from auc.legends where not (id = any (coalesce(taken, '{}'))) and auc.in_era(season, rm.era) order by random()) where id = rid;
   end if;
   -- Drafting alone and your one skip is used: he's yours for $1.
-  if rm.solo_skips >= 1 and (o0 <= 0 or o1 <= 0) then
-    s := case when o0 <= 0 then 1 else 0 end;
-    update auc.rooms set bid = 1, lead = s where id = rid;
+  if rm.solo_skips >= 1 and cardinality(d) = 1 then
+    update auc.rooms set bid = 1, lead = d[1] where id = rid;
     perform auc.sell(rid);
   end if;
 end $$;
@@ -221,7 +248,7 @@ begin
     'now', auc.ms(clock_timestamp()), 'me', pid,
     'room', jsonb_build_object('id', rm.id, 'code', rm.code, 'phase', rm.phase, 'version', rm.version, 'host_id', rm.host_id, 'era', rm.era,
       'up', case when rm.phase = 'auction' then rm.pool[rm.pos + 1] end, 'pick', rm.pos,
-      'bid', rm.bid, 'lead', rm.lead, 'skips', to_jsonb(rm.skips), 'solo_skips', rm.solo_skips, 'ends_at', auc.ms(rm.ends_at), 'sold', rm.sold, 'sold_at', auc.ms(rm.sold_at), 'res', rm.res),
+      'nseats', rm.nseats, 'bid', rm.bid, 'lead', rm.lead, 'skips', to_jsonb(rm.skips), 'sellnow', to_jsonb(rm.sellnow), 'solo_skips', rm.solo_skips, 'ends_at', auc.ms(rm.ends_at), 'sold', rm.sold, 'sold_at', auc.ms(rm.sold_at), 'res', rm.res),
     'players', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'nickname', p.nickname, 'seat', p.seat, 'money', p.money,
         'ros', p.ros, 'open', auc.open_slots(p), 'max', auc.max_bid(p), 'connected', auc.connected(p.last_seen)) order by p.seat nulls last, p.joined_at), '[]'::jsonb)
       from auc.players p where p.room_id = rid and (not p.has_left or (p.seat is not null and rm.phase <> 'lobby'))));
@@ -278,7 +305,7 @@ begin
     update auc.players set has_left = false, last_seen = now() where id = pid;
   else
     select count(*) into n from auc.players where room_id = rm.id and not has_left;
-    if n >= 2 then raise exception 'That draft is full (2 players).'; end if;
+    if n >= 4 then raise exception 'That draft is full (4 players).'; end if;
     if rm.phase = 'auction' then raise exception 'A draft is already under way. Join the next one.'; end if;
     insert into auc.players (room_id, token, nickname) values (rm.id, p_token, auc.clean_nick(rm.id, p_nickname)) returning id into pid;
   end if;
@@ -295,7 +322,8 @@ begin
   return auc.state(a.rid, a.pid);
 end $$;
 
--- Host starts the draft (or a rematch): the host is red, the other player blue, $20 each, and an empty roster.
+-- Host starts the draft (or a rematch) with everyone here, up to 4: the host is red, then blue, green, yellow in
+-- the order they joined. $10 a team for every player in the draft, and empty rosters.
 create or replace function public.auc_start_game(p_code text, p_token uuid) returns jsonb
 language plpgsql security definer set search_path = auc, public, pg_temp as $$
 declare a record; rm auc.rooms; n int;
@@ -304,15 +332,15 @@ begin
   select * into rm from auc.rooms where id = a.rid for update;
   if rm.host_id is distinct from a.pid then raise exception 'Only the host can start the draft.'; end if;
   if rm.phase = 'auction' then return auc.state(a.rid, a.pid); end if;
-  select count(*) into n from auc.players where room_id = a.rid and not has_left and auc.connected(last_seen);
+  select least(count(*), 4) into n from auc.players where room_id = a.rid and not has_left and auc.connected(last_seen);
   if n < 2 then raise exception 'You need 2 players to start.'; end if;
   update auc.players set seat = null where room_id = a.rid;
-  update auc.players p set seat = q.s, money = 20, ros = '[]'
+  update auc.players p set seat = q.s, money = 10 * n, ros = '[]'
     from (select id, (row_number() over (order by (id = rm.host_id) desc, joined_at, id) - 1)::int s from auc.players
-           where room_id = a.rid and not has_left and auc.connected(last_seen) order by (id = rm.host_id) desc, joined_at, id limit 2) q
+           where room_id = a.rid and not has_left and auc.connected(last_seen) order by (id = rm.host_id) desc, joined_at, id limit n) q
    where p.id = q.id;
-  update auc.rooms set phase = 'auction', pool = array(select id from auc.legends where auc.in_era(season, rm.era) order by random()), pos = 0, bid = 0, lead = -1, skips = '{}', solo_skips = 0,
-    ends_at = null, sold = null, sold_at = null, res = null where id = a.rid;
+  update auc.rooms set phase = 'auction', nseats = n, pool = array(select id from auc.legends where auc.in_era(season, rm.era) order by random()), pos = 0, bid = 0, lead = -1,
+    skips = '{}', sellnow = '{}', solo_skips = 0, ends_at = null, sold = null, sold_at = null, res = null where id = a.rid;
   perform auc.bump(a.rid);
   return auc.state(a.rid, a.pid);
 end $$;
@@ -333,10 +361,10 @@ begin
 end $$;
 
 -- Bid. p_amount is the total you're bidding; it has to beat the current bid and fit under your max.
--- If your rival skipped him, he's yours for $1.
+-- If everyone else skipped him, he's yours for $1.
 create or replace function public.auc_bid(p_code text, p_token uuid, p_amount int) returns jsonb
 language plpgsql security definer set search_path = auc, public, pg_temp as $$
-declare a record; rm auc.rooms; me auc.players; other auc.players; amt int;
+declare a record; rm auc.rooms; me auc.players; amt int; others int[]; lastone boolean;
 begin
   a := auc.auth(p_code, p_token);
   perform auc.tick(a.rid);
@@ -347,21 +375,23 @@ begin
   if rm.lead = me.seat then raise exception 'You already have the high bid.'; end if;
   if not auc.can_top(me, rm.bid) then raise exception 'You can''t go any higher.'; end if;
   if p_amount is null or p_amount <= rm.bid then raise exception 'Someone just bid $%. Try again.', rm.bid; end if;
-  amt := least(p_amount, auc.max_bid(me));
-  if (1 - me.seat) = any (rm.skips) then amt := 1; end if;
-  update auc.rooms set bid = amt, lead = me.seat, ends_at = now() + interval '6 seconds', skips = '{}' where id = a.rid;
-  other := auc.seat(a.rid, 1 - me.seat);
-  if (1 - me.seat) = any (rm.skips) or not auc.can_top(other, amt) then perform auc.sell(a.rid); end if;
+  others := array(select x from unnest(auc.drafting(a.rid)) x where x <> me.seat);
+  lastone := rm.bid = 0 and cardinality(others) > 0 and others <@ rm.skips;     -- everyone else skipped him
+  amt := case when lastone then 1 else least(p_amount, auc.max_bid(me)) end;
+  update auc.rooms set bid = amt, lead = me.seat, ends_at = now() + interval '6 seconds', skips = '{}', sellnow = '{}' where id = a.rid;
+  if lastone or not exists (select 1 from auc.players p where p.room_id = a.rid and p.seat is not null and p.seat <> me.seat and auc.can_top(p, amt)) then
+    perform auc.sell(a.rid);                                                     -- nobody can beat it: sold straight away
+  end if;
   perform auc.bump(a.rid);
   return auc.state(a.rid, a.pid);
 end $$;
 
--- Pass on a legend nobody has bid on. He only goes by when both of you pass;
--- until then your rival can take him for $1. Drafting alone (the other team is
--- full), you get one skip for the rest of the draft.
+-- Pass on a legend nobody has bid on. He only goes by when everyone still drafting passes;
+-- once all but one have passed, the last one can take him for $1. Drafting alone (every
+-- other team is full), you get one skip for the rest of the draft.
 create or replace function public.auc_skip(p_code text, p_token uuid) returns jsonb
 language plpgsql security definer set search_path = auc, public, pg_temp as $$
-declare a record; rm auc.rooms; me auc.players; other auc.players;
+declare a record; rm auc.rooms; me auc.players; d int[];
 begin
   a := auc.auth(p_code, p_token);
   select * into rm from auc.rooms where id = a.rid for update;
@@ -369,8 +399,8 @@ begin
   if rm.phase <> 'auction' or me.seat is null then raise exception 'There is no draft running.'; end if;
   if rm.bid > 0 or rm.sold is not null then raise exception 'Someone has already bid on him.'; end if;
   if auc.open_slots(me) <= 0 then raise exception 'Your team is already full.'; end if;
-  other := auc.seat(a.rid, 1 - me.seat);
-  if other.id is not null and auc.open_slots(other) <= 0 then
+  d := auc.drafting(a.rid);
+  if cardinality(d) = 1 then
     -- Drafting alone: one skip for the rest of the draft.
     if rm.solo_skips >= 1 then raise exception 'You''ve used your one skip.'; end if;
     update auc.rooms set solo_skips = solo_skips + 1, sold = jsonb_build_object('who', -1, 'id', rm.pool[rm.pos + 1], 'price', 0), sold_at = now() where id = a.rid;
@@ -378,7 +408,7 @@ begin
     if not (me.seat = any (rm.skips)) then
       update auc.rooms set skips = skips || me.seat where id = a.rid returning * into rm;
     end if;
-    if (1 - me.seat) = any (rm.skips) or other.id is null then
+    if d <@ rm.skips then
       update auc.rooms set sold = jsonb_build_object('who', -1, 'id', rm.pool[rm.pos + 1], 'price', 0), sold_at = now() where id = a.rid;
     end if;
   end if;
@@ -386,17 +416,21 @@ begin
   return auc.state(a.rid, a.pid);
 end $$;
 
--- "Sold now": the player who's been outbid lets him go without waiting out the clock.
+-- "Sold now": once every player who could still top the bid has tapped it, he goes without waiting out the clock.
 create or replace function public.auc_sell_now(p_code text, p_token uuid) returns jsonb
 language plpgsql security definer set search_path = auc, public, pg_temp as $$
-declare a record; rm auc.rooms; me auc.players;
+declare a record; rm auc.rooms; me auc.players; need int[];
 begin
   a := auc.auth(p_code, p_token);
   select * into rm from auc.rooms where id = a.rid for update;
   select * into me from auc.players where id = a.pid;
   if rm.phase <> 'auction' or me.seat is null or rm.lead < 0 or rm.sold is not null then return auc.state(a.rid, a.pid); end if;
-  if rm.lead = me.seat then raise exception 'Only the other player can let him go early.'; end if;
-  perform auc.sell(a.rid);
+  if rm.lead = me.seat then raise exception 'Only the players who''ve been outbid can let him go early.'; end if;
+  if not (me.seat = any (rm.sellnow)) then
+    update auc.rooms set sellnow = sellnow || me.seat where id = a.rid returning * into rm;
+  end if;
+  need := array(select p.seat from auc.players p where p.room_id = a.rid and p.seat is not null and p.seat <> rm.lead and auc.can_top(p, rm.bid));
+  if need <@ rm.sellnow then perform auc.sell(a.rid); end if;
   perform auc.bump(a.rid);
   return auc.state(a.rid, a.pid);
 end $$;
@@ -423,7 +457,7 @@ begin
   select seat is not null into seated from auc.players where id = a.pid;
   update auc.players set has_left = true, last_seen = now() - interval '1 hour' where id = a.pid;
   if rm.host_id = a.pid then perform auc.pick_host(a.rid); end if;
-  if rm.phase = 'auction' and seated then              -- a draft can't go on with one team
+  if rm.phase = 'auction' and seated then              -- a team walked out: back to the lobby
     update auc.players set seat = null where room_id = a.rid;
     update auc.rooms set phase = 'lobby', sold = null, ends_at = null where id = a.rid;
   end if;

@@ -1,5 +1,5 @@
 /* 82-0 Auction: Justin's own look (hardwood floor, pixel trading card, red vs blue), plus the bits the online version adds. */
-:root{color-scheme:light dark;--wood:light-dark(#d9a066,#6b4424);--wood2:light-dark(#c98d52,#5a381d);--card:light-dark(#fff,#1d1712);--ink:light-dark(#17120d,#f7efe4);--mut:light-dark(#6e5f50,#bcab98);--soft:light-dark(#f4ece2,#2b221a);--r:#e5383b;--b:#1f6fe0;--ball:#ff6b1a}
+:root{color-scheme:light dark;--wood:light-dark(#d9a066,#6b4424);--wood2:light-dark(#c98d52,#5a381d);--card:light-dark(#fff,#1d1712);--ink:light-dark(#17120d,#f7efe4);--mut:light-dark(#6e5f50,#bcab98);--soft:light-dark(#f4ece2,#2b221a);--r:#e5383b;--b:#1f6fe0;--g:#1f9d55;--y:#d99a00;--ball:#ff6b1a}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;background:repeating-linear-gradient(90deg,var(--wood) 0 46px,var(--wood2) 46px 48px);background-attachment:fixed}
@@ -55,7 +55,7 @@ input{font:inherit;font-size:16px;padding:12px 14px;border-radius:12px;border:0;
 .sr .v{text-align:right;font-size:10px}
 .sr.na .v{color:#777}
 .block{margin-top:10px;display:flex;align-items:center;gap:10px;padding:8px 10px;border:3px solid #fff;background:#1c1c24;transition:background .2s}
-.block.l0{background:#c1121f}.block.l1{background:#1450b8}
+.block.l0{background:#c1121f}.block.l1{background:#1450b8}.block.l2{background:#157a40}.block.l3{background:#a87500}
 .ring{flex:none;width:54px;height:54px}
 .ring circle{fill:none;stroke-width:8}
 .bi{display:grid;gap:5px}
@@ -116,3 +116,16 @@ body.offline::before{content:'Reconnecting…';position:fixed;top:0;left:0;right
 .eras button.on{border-color:var(--ball);background:#ff6b1a22}
 .eras button:disabled{opacity:1;cursor:default}
 .eras button:disabled:not(.on){opacity:.45}
+
+/* 3-4 players: your panel across the top, everyone else in a row of small cards */
+.teams.many{grid-template-columns:minmax(0,1fr)}
+.rivals{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:8px}
+.tp.small{padding:6px;gap:4px}
+.tp.small .th{flex-direction:column;align-items:flex-start;gap:0}
+.tp.small .th h3{font-size:15px;max-width:100%}
+.tp.small .th .num{font-size:20px}
+.tp.small .cap{font-size:11px}
+.tp.small .cap.st{color:var(--ink);font-weight:700}
+.money{margin:8px 0 0}
+.path{display:grid;gap:4px;margin-top:12px;font-size:15px;font-weight:600}
+.path b{font-weight:800}

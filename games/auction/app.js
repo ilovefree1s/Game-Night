@@ -1,5 +1,5 @@
 /* 82-0 Auction: game client.
-   Justin's head-to-head auction draft, with each player bidding from their own phone. The rules and the clock live
+   Justin's auction draft for 2-4 players, each bidding from their own phone. The rules and the clock live
    in the database (supabase/auction/schema.sql) so both phones always agree; this file draws the card and the bids. */
 (() => {
   'use strict';
@@ -100,10 +100,14 @@
 
   const now = () => Date.now() + offset;
   const me = () => (S && S.players.find((p) => p.id === S.me)) || null;
-  const seat = (i) => (S && S.players.find((p) => p.seat === i)) || { nickname: i ? 'Blue' : 'Red', money: 20, ros: [], open: 5, max: 16, seat: i };
+  const TEAM = ['Red', 'Blue', 'Green', 'Yellow'];
+  const seat = (i) => (S && S.players.find((p) => p.seat === i)) || { nickname: TEAM[i] || 'Team', money: 0, ros: [], open: 5, max: 0, seat: i };
+  const nSeats = () => (S && S.room.nseats) || 2;
+  const seats = () => [...Array(nSeats()).keys()];
   const mySeat = () => { const m = me(); return m && m.seat !== null && m.seat !== undefined ? m.seat : -1; };
   const isHost = () => S && S.room.host_id === S.me;
-  const col = (i) => (i === 0 ? 'var(--r)' : i === 1 ? 'var(--b)' : '#555');
+  const col = (i) => ['var(--r)', 'var(--b)', 'var(--g)', 'var(--y)'][i] || '#555';
+  const names = (list) => { const n = list.map((i) => esc(seat(i).nickname)); return n.length <= 1 ? n.join('') : n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1]; };
 
   let wake = 0;
   function accept(state) {
@@ -172,13 +176,13 @@
 <rect x="0" y="55" width="70" height="80" fill="#e5383b" opacity=".55"/><rect x="330" y="55" width="70" height="80" fill="#1f6fe0" opacity=".55"/>
 <ellipse cx="206" cy="160" rx="40" ry="8" fill="#0000004d"/><circle cx="200" cy="100" r="46" fill="url(#bl)"/>
 <g fill="none" stroke="#3b1a06" stroke-width="3"><line x1="200" y1="54" x2="200" y2="146"/><line x1="154" y1="100" x2="246" y2="100"/><path d="M168 66 Q190 100 168 134"/><path d="M232 66 Q210 100 232 134"/></g>
-<text x="200" y="40" text-anchor="middle" font-family="Oswald,Impact,sans-serif" font-weight="700" font-size="22" fill="#fff">$20 EACH · 5 PLAYERS · ONE CHAMP</text></svg>`;
+<text x="200" y="40" text-anchor="middle" font-family="Oswald,Impact,sans-serif" font-weight="700" font-size="22" fill="#fff">2–4 TEAMS · 5 EACH · ONE CHAMP</text></svg>`;
 
   const howHtml = () => `<ol class="how">
-      <li><b>1</b><span>A legend comes up for auction. Either of you can open the bidding, from your own phone.</span></li>
+      <li><b>1</b><span>A legend comes up for auction. Anyone can open the bidding, from their own phone. Every team gets $10 for each player in the draft: $20 each with 2 players, $30 with 3, $40 with 4.</span></li>
       <li><b>2</b><span>Every bid restarts a 6-second clock. If nobody tops it before it runs out, the high bidder gets him.</span></li>
       <li><b>3</b><span>Jump bids are allowed. You must keep $1 for each empty spot, so your max bid shrinks as you spend.</span></li>
-      <li><b>4</b><span>Once both teams have 5, you each play an 82-game season, then meet in a best-of-7 Finals. Finals winner is champ.</span></li>
+      <li><b>4</b><span>Once every team has 5, each plays an 82-game season. Then best-of-7 playoffs, seeded by record: 2 teams go straight to the Finals, with 3 the top seed gets a bye, with 4 it's 1 v 4 and 2 v 3. Finals winner is champ.</span></li>
     </ol>`;
 
   const ERAS = [['all', 'All-Time', 'Every decade'], ['new', 'New School', '2000-01 and later']];
@@ -190,7 +194,7 @@
 
   // ------------------------------------------------------------------ menu (one shared lobby, no codes)
   function menuHtml() {
-    return `${topbar('<a class="hub" href="../../">← All games</a>')}<main class="wrap"><section class="hero">${court}<div class="hin"><h2>Head-to-head auction draft</h2>
+    return `${topbar('<a class="hub" href="../../">← All games</a>')}<main class="wrap"><section class="hero">${court}<div class="hin"><h2>Auction draft for 2–4</h2>
       <form id="menu-form" autocomplete="off">${nameField()}<button class="go" id="main-btn" type="submit">Create lobby</button></form>
       <p class="mut lobby-info" id="lobby-info">&nbsp;</p>
       <button class="link" id="fresh-btn" data-act="fresh" type="button" hidden>Start a new lobby instead</button>
@@ -204,7 +208,7 @@
       btn.textContent = openLobby.phase === 'auction' ? 'Join (draft in progress)' : 'Join lobby';
       info.textContent = `${openLobby.host || 'Someone'}'s lobby is open · ${n} player${n === 1 ? '' : 's'}: ${openLobby.players.join(', ')}`;
       fresh.hidden = false;
-    } else { btn.textContent = 'Create lobby'; info.textContent = 'No lobby open yet. Create one and the other player can join.'; fresh.hidden = true; }
+    } else { btn.textContent = 'Create lobby'; info.textContent = 'No lobby open yet. Create one and everyone else can join.'; fresh.hidden = true; }
   }
   async function checkLobby() {
     if (S) return openLobby;
@@ -230,14 +234,16 @@
 
   function lobbyHtml() {
     const ps = S.players.filter((p) => !p.has_left);
-    const slot = (i) => { const p = ps[i]; return `<div class="nm" style="background:${i ? 'var(--b)' : 'var(--r)'}"><label>${i ? 'Blue team' : 'Red team'}</label>
-      <div class="seatname">${p ? `<span class="who">${esc(p.nickname)}</span>${p.id === S.me ? ' <em>(you)</em>' : ''}${p.connected ? '' : ' <em>(away)</em>'}` : '<span class="waiting">Waiting…</span>'}</div></div>`; };
+    const n = Math.min(ps.length, 4);
+    const slot = (i) => { const p = ps[i]; return `<div class="nm" style="background:${col(i)}"><label>${TEAM[i]} team</label>
+      <div class="seatname">${p ? `<span class="who">${esc(p.nickname)}</span>${p.id === S.me ? ' <em>(you)</em>' : ''}${p.connected ? '' : ' <em>(away)</em>'}` : '<span class="waiting">Open</span>'}</div></div>`; };
     const ready = ps.length >= 2 && ps.every((p) => p.connected);
-    return `${topbar(leaveBtn)}<main class="wrap"><section class="hero">${court}<div class="hin"><h2>${ps.length >= 2 ? 'Ready to draft' : 'Waiting for a rival'}</h2>
-      <div class="names">${slot(0)}${slot(1)}</div>
+    return `${topbar(leaveBtn)}<main class="wrap"><section class="hero">${court}<div class="hin"><h2>${ps.length >= 2 ? `Ready to draft · ${n} teams` : 'Waiting for players'}</h2>
+      <div class="names">${[0, 1, 2, 3].map(slot).join('')}</div>
+      <p class="mut center money">${ps.length >= 2 ? `${n} players · $${10 * n} each` : '$10 a team for every player · up to 4'}</p>
       ${eraPick()}
       ${isHost() ? `<button class="go" type="button" data-act="start" ${ready ? '' : 'disabled'}>Start the draft</button>
-        ${ps.length < 2 ? '<p class="mut center">The other player opens Game Night, picks 82-0 Auction and taps Join.</p>' : ''}`
+        ${ps.length < 4 ? '<p class="mut center">Everyone else opens Game Night, picks 82-0 Auction and taps Join.</p>' : ''}`
         : `<p class="mut center">Waiting for ${esc((S.players.find((p) => p.id === S.room.host_id) || {}).nickname || 'the host')} to start the draft…</p>`}
       ${howHtml()}</div></section></main>`;
   }
@@ -246,31 +252,36 @@
   const stat = (k, v, m, c) => { const f = v == null ? 0 : Math.min(10, v / m * 10); return `<div class="sr${v == null ? ' na' : ''}" style="--c:${c}"><span>${k}</span><div class="blk">${Array.from({ length: 10 }, (_, j) => { const x = Math.max(0, Math.min(1, f - j)); return x >= 1 ? '<i class="on"></i>' : x > 0 ? `<i class="pt" style="--f:${(x * 100).toFixed(0)}%"></i>` : '<i></i>'; }).join('')}</div><span class="v">${v == null ? 'N/A' : Number(v).toFixed(1)}</span></div>`; };
 
   const skips = () => (S.room.skips || []);
-  const rivalSkipped = () => { const ms = mySeat(); return ms >= 0 && skips().includes(1 - ms); };
+  const drafting = () => seats().filter((i) => seat(i).open > 0);
+  const othersDrafting = () => { const ms = mySeat(); return drafting().filter((i) => i !== ms); };
+  const othersSkipped = () => { const o = othersDrafting(); return mySeat() >= 0 && o.length > 0 && o.every((i) => skips().includes(i)); };
   const iSkipped = () => { const ms = mySeat(); return ms >= 0 && skips().includes(ms); };
-  const soloLeft = () => { const ms = mySeat(); return ms >= 0 && seat(1 - ms) && seat(1 - ms).open <= 0 && seat(ms).open > 0 ? Math.max(0, 1 - (S.room.solo_skips || 0)) : -1; };
+  const soloLeft = () => { const ms = mySeat(); return ms >= 0 && seat(ms).open > 0 && othersDrafting().length === 0 ? Math.max(0, 1 - (S.room.solo_skips || 0)) : -1; };
   function skipLine() {
     const ms = mySeat(); const solo = soloLeft();
-    if (solo >= 0) return `${esc(seat(1 - ms).nickname)}'s team is full · ${solo ? '1 skip left' : 'no skips left'}`;
+    const others = seats().filter((i) => i !== ms);
+    if (solo >= 0) return `${others.length === 1 ? esc(seat(others[0]).nickname) + '\'s team is' : 'Every other team is'} full · ${solo ? '1 skip left' : 'no skips left'}`;
     if (ms < 0 || !skips().length) return '';
-    const rival = esc(seat(1 - ms).nickname);
-    return rivalSkipped() ? `${rival} skipped · take him for $1 or skip too` : `You skipped · waiting on ${rival}`;
+    if (othersSkipped()) return `${othersDrafting().length === 1 ? names(othersDrafting()) : 'Everyone else'} skipped · take him for $1 or skip too`;
+    const waiting = othersDrafting().filter((i) => !skips().includes(i));
+    if (iSkipped()) return `You skipped · waiting on ${names(waiting)}`;
+    return `${names(skips())} skipped`;
   }
 
   function cardHtml() {
     const r = S.room; const p = L ? L[r.up] : null; const lead = r.lead;
     if (!p) return '<section class="pc"><h2>Loading…</h2></section>';
-    const picks = seat(0).ros.length + seat(1).ros.length + 1;
+    const picks = seats().reduce((t, i) => t + seat(i).ros.length, 0) + 1;
     return `<section class="pc"><div class="hd"><h2>${esc(p[0])}</h2><span class="yr">${esc(p[1].replace('-', '–'))}</span></div>
       <div class="sts">${stat('SCORE', p[2], MAXS[0], '#ff3b3b')}${stat('BOARDS', p[3], MAXS[1], '#38b6ff')}${stat('PASS', p[4], MAXS[2], '#ffd400')}${stat('STEAL', p[5], MAXS[3], '#3cff72')}${stat('BLOCK', p[6], MAXS[4], '#ff7ad9')}</div>
       <div class="block ${lead >= 0 ? 'l' + lead : ''}">
         <svg class="ring" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34" stroke="#ffffff33"/><circle id="clk" cx="40" cy="40" r="34" stroke="#fff" stroke-dasharray="213.6" stroke-dashoffset="${lead >= 0 ? 0 : 213.6}" transform="rotate(-90 40 40)"/></svg>
-        <div class="bi"><div class="px">${lead >= 0 ? '$' + r.bid + ' ' + esc(seat(lead).nickname).toUpperCase() : 'NO BIDS'}</div><small id="clkt">${lead >= 0 ? 'Going…' : skipLine() || eraName() + ' · pick ' + picks + ' of 10'}</small></div>
+        <div class="bi"><div class="px">${lead >= 0 ? '$' + r.bid + ' ' + esc(seat(lead).nickname).toUpperCase() : 'NO BIDS'}</div><small id="clkt">${lead >= 0 ? 'Going…' : skipLine() || eraName() + ' · pick ' + picks + ' of ' + 5 * nSeats()}</small></div>
       </div></section>`;
   }
 
   // Your own panel has the bid buttons; your rival's shows what they have and can spend.
-  function teamHtml(i) {
+  function teamHtml(i, small) {
     const r = S.room; const t = seat(i); const mine = i === mySeat();
     const o = t.open; const m = t.max; const lead = r.lead === i; const canTop = o > 0 && m > r.bid;
     const cap = o <= 0 ? 'Roster full' : lead ? 'Leading' : !canTop ? 'Can\'t go higher' : `Max bid $${m}`;
@@ -278,42 +289,53 @@
     if (mine) {
       const ok = !r.sold && !lead && canTop; const nb = (n) => Math.min(r.bid + n, m);
       let prev = r.bid;
-      if (ok && rivalSkipped()) pad = `<div class="pad"><button type="button" class="one" data-bid="1" style="background:${col(i)}">Take him · $1</button></div>`;
+      if (ok && othersSkipped()) pad = `<div class="pad"><button type="button" class="one" data-bid="1" style="background:${col(i)}">Take him · $1</button></div>`;
       else pad = `<div class="pad">${[[1, ''], [2, ''], [5, ''], [0, 'All in ']].map(([n, lab]) => {
         const a = n ? nb(n) : m; const on = ok && a > prev; if (on) prev = a;
         return `<button type="button" data-bid="${a}" style="background:${col(i)}" ${on ? '' : 'disabled'}>${on ? lab + '$' + a : (n ? '+$' + n : 'All in')}</button>`;
       }).join('')}</div>`;
     } else {
-      pad = `<div class="rival">${t.connected === false ? 'Not connected' : !r.sold && r.bid === 0 && skips().includes(i) ? 'Skipped this one' : 'Bidding on their phone'}</div>`;
+      const what = t.connected === false ? 'Not connected' : !r.sold && r.bid === 0 && skips().includes(i) ? 'Skipped this one' : (r.sellnow || []).includes(i) ? 'Tapped Sold now' : small ? '' : 'Bidding on their phone';
+      pad = small ? (what ? `<div class="cap st">${what}</div>` : '') : `<div class="rival">${what}</div>`;
     }
-    return `<div class="tp ${mine ? 'mine' : ''}" style="border-top-color:${col(i)}"><div class="th"><h3><span class="who">${esc(t.nickname)}</span></h3><span class="num">$${t.money}</span></div>
+    return `<div class="tp ${mine ? 'mine' : ''}${small ? ' small' : ''}" style="border-top-color:${col(i)}"><div class="th"><h3><span class="who">${esc(t.nickname)}</span></h3><span class="num">$${t.money}</span></div>
       <div class="pips">${Array.from({ length: SLOTS }, (_, k) => `<i style="${k < t.ros.length ? 'background:' + col(i) : ''}"></i>`).join('')}</div>
       <div class="cap">${mine ? 'You · ' : ''}${cap}</div>${pad}</div>`;
   }
 
   function auctionHtml() {
     const r = S.room; const ms = mySeat(); const L0 = r.lead;
-    const order = ms === 1 ? [1, 0] : [0, 1];
-    const sellOk = L0 >= 0 && !r.sold && ms >= 0 && ms !== L0;
+    const n = nSeats();
+    const rest = seats().filter((i) => i !== ms);
+    const tapped = (r.sellnow || []).includes(ms);
+    const sellOk = L0 >= 0 && !r.sold && ms >= 0 && ms !== L0 && !tapped;
+    const teams = n === 2 ? `<div class="teams">${(ms === 1 ? [1, 0] : [0, 1]).map((i) => teamHtml(i)).join('')}</div>`
+      : `<div class="teams many">${ms >= 0 ? teamHtml(ms) : ''}<div class="rivals" style="--n:${rest.length}">${rest.map((i) => teamHtml(i, true)).join('')}</div></div>`;
     return `${topbar(leaveBtn)}<main class="wrap">${cardHtml()}
-      <div class="teams">${order.map(teamHtml).join('')}</div>
-      <div class="acts"><button type="button" data-act="skip" ${r.bid > 0 || r.sold || ms < 0 || iSkipped() || soloLeft() === 0 || (ms >= 0 && seat(ms).open <= 0) ? 'disabled' : ''}>${soloLeft() >= 0 ? `Skip (${soloLeft()} left)` : iSkipped() ? 'Skipped' : rivalSkipped() ? 'Skip too' : 'Skip'}</button><button type="button" data-act="ros">Rosters</button><button type="button" data-act="sellnow" ${sellOk ? '' : 'disabled'}>Sold now</button></div>
+      ${teams}
+      <div class="acts"><button type="button" data-act="skip" ${r.bid > 0 || r.sold || ms < 0 || iSkipped() || soloLeft() === 0 || (ms >= 0 && seat(ms).open <= 0) ? 'disabled' : ''}>${soloLeft() >= 0 ? `Skip (${soloLeft()} left)` : iSkipped() ? 'Skipped' : othersSkipped() ? 'Skip too' : 'Skip'}</button><button type="button" data-act="ros">Rosters</button><button type="button" data-act="sellnow" ${sellOk ? '' : 'disabled'}>${tapped ? 'Sold now ✓' : 'Sold now'}</button></div>
       ${r.sold && L ? `<div class="ov"><div style="border-top-color:${col(r.sold.who)}"><h2>${r.sold.who < 0 ? 'SKIP' : 'SOLD!'}</h2><p>${esc(L[r.sold.id][0])}${r.sold.who < 0 ? '' : ' to ' + esc(seat(r.sold.who).nickname) + ' for $' + r.sold.price}</p></div></div>` : ''}
-      ${showRos && L ? `<div class="ov"><div style="border-top-color:var(--ball)"><h2>ROSTERS</h2><div class="rl">${[0, 1].map((i) => `<div><h4 style="color:${col(i)}">${esc(seat(i).nickname)}</h4><ul>${seat(i).ros.length ? seat(i).ros.map((x) => `<li><span>${esc(L[x.id][0])}</span><b>$${x.price}</b></li>`).join('') : '<li class="mut">No players yet</li>'}</ul></div>`).join('')}</div><p class="foot">Stats are each player's standout season and are approximate. Steals and blocks weren't tracked before 1973-74, so they count as zero for those seasons.</p><button type="button" class="close" data-act="closeros">Back to the draft</button></div></div>` : ''}
-      <p class="foot outside">A legend only goes by when you both skip him. If one of you skips, the other can take him for $1. Once a team has 5, the other player gets one skip for the rest of the draft, then each legend is his for $1. "Sold now" lets the player who's been outbid hand him over without waiting for the clock.</p></main>`;
+      ${showRos && L ? `<div class="ov"><div style="border-top-color:var(--ball)"><h2>ROSTERS</h2><div class="rl">${seats().map((i) => `<div><h4 style="color:${col(i)}">${esc(seat(i).nickname)}</h4><ul>${seat(i).ros.length ? seat(i).ros.map((x) => `<li><span>${esc(L[x.id][0])}</span><b>$${x.price}</b></li>`).join('') : '<li class="mut">No players yet</li>'}</ul></div>`).join('')}</div><p class="foot">Stats are each player's standout season and are approximate. Steals and blocks weren't tracked before 1973-74, so they count as zero for those seasons.</p><button type="button" class="close" data-act="closeros">Back to the draft</button></div></div>` : ''}
+      <p class="foot outside">A legend only goes by when everyone still drafting skips him. Once all but one have skipped, the last one can take him for $1. When every other team has 5, the last player drafting gets one skip for the rest of the draft, then each legend is his for $1. "Sold now" ends the clock early once everyone who's been outbid taps it.</p></main>`;
   }
 
   function doneHtml() {
-    const R = S.room.res; const c = R.champ; const mx = Math.max(...R.sc);
-    return `${topbar(leaveBtn)}<main class="wrap"><section class="champ" style="background:${col(c)}"><h2>${esc(seat(c).nickname)} win it all</h2>
-      <div style="font-weight:800;font-size:18px;margin-top:6px">Finals ${R.w[c]}-${R.w[1 - c]} · ${eraName()}</div>
-      <div class="gms">${R.games.map((g, k) => `<span class="gm">G${k + 1} · ${esc(seat(g.win).nickname)} ${g.hi}-${g.lo}</span>`).join('')}</div></section>
-      <div class="res">${[0, 1].map((i) => `<div class="tc" style="border-top-color:${col(i)}"><h3><span class="who">${esc(seat(i).nickname)}</span></h3>
-        <div class="num">${R.rec[i]}-${82 - R.rec[i]}</div><div class="mut">Regular season</div>
+    const R = S.room.res; const c = R.champ; const mx = Math.max(...R.sc); const F = R.finals;
+    const nm = (i) => esc(seat(i).nickname);
+    const seedOf = (i) => R.seeds.indexOf(i) + 1;
+    const result = (x) => { const w = x.win; const l = w === x.a ? x.b : x.a; return `<span class="who">${nm(w)}</span> beat <span class="who">${nm(l)}</span> ${Math.max(x.wa, x.wb)}-${Math.min(x.wa, x.wb)}`; };
+    const fw = F.win === F.a ? F.wa : F.wb; const fl = F.win === F.a ? F.wb : F.wa;
+    const path = R.semis.length ? `<div class="path">${R.semis.map((x) => `<div><b>Semifinal</b> · ${result(x)}</div>`).join('')}${R.seeds.length === 3 ? `<div><b>Bye</b> · <span class="who">${nm(R.seeds[0])}</span>, the #1 seed</div>` : ''}<div><b>Finals</b> · ${result(F)}</div></div>` : '';
+    const card = (i) => `<div class="tc" style="border-top-color:${col(i)}"><h3><span class="who">${nm(i)}</span></h3>
+        <div class="num">${R.rec[i]}-${82 - R.rec[i]}</div><div class="mut">Regular season · #${seedOf(i)} seed</div>
         <div class="mut" style="margin-top:8px">Team rating ${Number(R.sc[i]).toFixed(0)}</div><div class="rb"><i style="width:${(R.sc[i] / mx * 100).toFixed(0)}%;background:${col(i)}"></i></div>
         <ul>${seat(i).ros.map((x) => `<li><span>${esc(L ? L[x.id][0] : '')}</span><b>$${x.price}</b></li>`).join('')}</ul>
-        <div class="mut" style="margin-top:6px">$${seat(i).money} left over</div></div>`).join('')}</div>
-      <p class="foot">Team rating = points + rebounds ×1.2 + assists ×1.5 + steals and blocks ×3, added up for all five. The better team had a ${(Math.max(R.pA, 1 - R.pA) * 100).toFixed(0)}% chance in each Finals game.</p>
+        <div class="mut" style="margin-top:6px">$${seat(i).money} left over</div></div>`;
+    return `${topbar(leaveBtn)}<main class="wrap"><section class="champ" style="background:${col(c)}"><h2>${nm(c)} win it all</h2>
+      <div style="font-weight:800;font-size:18px;margin-top:6px">Finals ${fw}-${fl} over <span class="who">${nm(F.win === F.a ? F.b : F.a)}</span> · ${eraName()}</div>
+      <div class="gms">${F.games.map((g, k) => `<span class="gm">G${k + 1} · ${nm(g.win)} ${g.hi}-${g.lo}</span>`).join('')}</div>${path}</section>
+      <div class="res">${R.seeds.map(card).join('')}</div>
+      <p class="foot">Team rating = points + rebounds ×1.2 + assists ×1.5 + steals and blocks ×3, added up for all five. Playoff seeds go by record, with team rating breaking ties. In the Finals, the better team had a ${(Math.max(F.pA, 1 - F.pA) * 100).toFixed(0)}% chance in each game.</p>
       ${isHost() ? '<button class="again" type="button" data-act="start">Rematch</button><button class="again ghost" type="button" data-act="lobby">Back to lobby</button>'
         : `<p class="foot center">Waiting for ${esc((S.players.find((p) => p.id === S.room.host_id) || {}).nickname || 'the host')} to start a rematch…</p>`}</main>`;
   }
