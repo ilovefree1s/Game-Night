@@ -97,6 +97,7 @@
   let S = null; let code = store.get('code'); let offset = 0;
   let busy = false; let again = false; let offline = false; let channel = null;
   let openLobby = null; let showRos = false; let showBoard = false; let openPick = null;
+  let pressed = null; let priceAt = 0; let lastPrice = null;
 
   const now = () => Date.now() + offset;
   const me = () => (S && S.players.find((p) => p.id === S.me)) || null;
@@ -445,10 +446,20 @@
     loadLegends().catch(() => {});
     screen(ph);
     paint(ph === 'lobby' ? lobbyHtml() : ph === 'auction' ? auctionHtml() : doneHtml());
+    notePrice();
     drawClock();
   }
 
   // ------------------------------------------------------------------ touch
+  // The bid buttons show dollar amounts that change whenever someone bids. Remember what the button said when it was
+  // pressed, and ignore a press that starts too soon after the price changed for anyone to have seen the new amounts.
+  function notePrice() { const k = S && S.room.phase === 'auction' ? `${S.room.pick}:${S.room.bid}:${S.room.lead}` : null; if (k !== lastPrice) { lastPrice = k; priceAt = Date.now(); } }
+  const onPress = (ev) => {
+    const b = ev.target.closest && ev.target.closest('button[data-bid]'); if (!b) return;
+    pressed = { bid: b.dataset.bid, at: Date.now(), tooSoon: Date.now() - priceAt < 250 };
+  };
+  app.addEventListener('pointerdown', onPress, true);
+  app.addEventListener('touchstart', onPress, { capture: true, passive: true });
   app.addEventListener('click', (ev) => {
     const b = ev.target.closest('button'); if (!b || b.disabled || (b.form && b.type === 'submit')) return;
     const ds = b.dataset;
@@ -457,7 +468,12 @@
     if (ds.fifty) { sfx.tap(); act('auc_set_fifty', { p_on: ds.fifty === '1' }, b); return; }
     if (ds.pick) { sfx.tap(); openPick = null; act('auc_pick', { p_legend: Number(ds.pick) }, b); return; }
     if (ds.open) { sfx.tap(); openPick = openPick === Number(ds.open) ? null : Number(ds.open); regions = {}; render(); return; }
-    if (ds.bid) { sfx.tap(); act('auc_bid', { p_amount: Number(ds.bid) }, b); return; }
+    if (ds.bid) {
+      // Bid what was on the button when the finger went down, even if a new bid redrew the buttons under it.
+      const p = pressed && Date.now() - pressed.at < 1500 ? pressed : null; pressed = null;
+      if (p && p.tooSoon) { toast('Price changed. Tap again.'); return; }
+      sfx.tap(); act('auc_bid', { p_amount: Number(p ? p.bid : ds.bid) }, b); return;
+    }
     switch (ds.act) {
       case 'start': sfx.tap(); act('auc_start_game', {}, b); break;
       case 'lobby': sfx.tap(); act('auc_back_to_lobby', {}, b); break;
