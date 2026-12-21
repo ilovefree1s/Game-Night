@@ -3,8 +3,11 @@
      gn_sfx    how loud each game's sound effects are (0 to 1)
      gn_music  how loud the background music is (0 to 1; 0 turns it off)
    The music is made here with the browser's synth, so there are no audio files to load. It starts on the
-   first tap (browsers don't allow sound before that) and pauses when the page is in the background. */
+   first tap (browsers don't allow sound before that) and pauses when the page is in the background.
+   A game can play its own song instead: <script src="../../shared/audio.js" data-song="song.mp3">. It loops
+   seamlessly, follows the same music volume, and the game can turn it down for a while with GNAudio.duck(0.5). */
 (() => {
+  const SONG = (document.currentScript && document.currentScript.dataset.song) || '';
   const read = (key, fallback) => {
     try { const raw = localStorage.getItem(key); const n = raw === null ? fallback : Number(raw); return Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : fallback; }
     catch { return fallback; }
@@ -14,6 +17,8 @@
   let sfx = read('gn_sfx', 1);
   let music = read('gn_music', 0.3);
   let muted = false;            // a game's own sound button silences the music too
+  let duck = 1;                 // the game can turn its song down (e.g. during a draft)
+  let songSrc = null; let songLoading = false;
   let ctx = null; let master = null; let timer = 0; let nextBar = 0; let bar = 0; let tapped = false;
 
   // A slow four-chord loop: soft pad, a bass note, and a few plucked notes on top.
@@ -43,12 +48,21 @@
     const steps = Math.floor(n / CHORDS.length) % 2 ? [1, 3, 5, 6] : [1, 3, 4, 7];
     steps.forEach((s, i) => voice(hz(c.arp[i % c.arp.length]), at + s * (BEAT / 2), 0.55, 'triangle', 0.07, 0.01, 0.45));
   }
+  // A game's own song: load it once, then loop it.
+  function startSong() {
+    if (songSrc || songLoading || !ctx) return;
+    songLoading = true;
+    fetch(SONG).then((r) => r.arrayBuffer()).then((b) => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no)))
+      .then((buf) => { songSrc = ctx.createBufferSource(); songSrc.buffer = buf; songSrc.loop = true; songSrc.connect(master); songSrc.start(); })
+      .catch(() => { songLoading = false; });
+  }
   function pump() {
     if (!ctx || ctx.state !== 'running') return;
+    if (SONG) { startSong(); return; }
     if (nextBar < ctx.currentTime) nextBar = ctx.currentTime + 0.1;
     while (nextBar < ctx.currentTime + 1.2) { scheduleBar(nextBar, bar); bar += 1; nextBar += BAR; }
   }
-  const level = () => (muted ? 0 : music) * 0.5;
+  const level = () => (muted ? 0 : music) * (SONG ? 0.8 : 0.5) * duck;
   function apply() {
     const on = tapped && level() > 0 && !document.hidden;
     if (on && !ctx) {
@@ -90,6 +104,7 @@
     setSfx(v) { sfx = Math.max(0, Math.min(1, Number(v) || 0)); save('gn_sfx', sfx); },
     setMusic(v) { music = Math.max(0, Math.min(1, Number(v) || 0)); save('gn_music', music); tapped = true; apply(); },
     mute(on) { muted = !!on; apply(); },
+    duck(v) { const d = Math.max(0, Math.min(1, Number(v))); if (d !== duck) { duck = d; apply(); } },
     blip,
   };
 })();

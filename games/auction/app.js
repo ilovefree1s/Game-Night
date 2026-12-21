@@ -446,6 +446,8 @@
 
   function render() {
     document.body.dataset.phase = S ? S.room.phase : 'menu';
+    // The song plays full on the menu, lobby and final screen, and quieter under the bidding.
+    if (window.GNAudio && window.GNAudio.duck) window.GNAudio.duck(S && S.room.phase === 'auction' ? 0.45 : 1);
     if (!S) {
       const first = lastScreen !== 'menu'; screen('menu'); paint(menuHtml() + `<!--${renaming}-->`);
       const f = $('#menu-form');
