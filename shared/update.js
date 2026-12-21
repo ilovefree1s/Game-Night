@@ -4,7 +4,7 @@
    a bar appears at the top with an Update button. Updating re-downloads the page's files and reloads;
    a game in progress picks up right where it was, since games are kept on the server. */
 (function () {
-  const BUILD = '1.66';
+  const BUILD = '1.67';
   const me = document.currentScript && document.currentScript.src;
   const base = me ? new URL('../', me) : new URL('./', location.href);
   let shown = null; let dismissed = null;

@@ -277,6 +277,8 @@
 
   const skips = () => (S.room.skips || []);
   const posOf = (id) => (L && L[id] ? L[id][7] : null);
+  // Height as Basketball-Reference lists it ("6-6"), shown as 6'6".
+  const ht = (p) => (p && p[9] ? p[9].replace('-', "'") + '"' : '');
   const upPos = () => (S.room.up != null ? posOf(S.room.up) : null);
   const hasPos = (i, pos) => !!pos && seat(i).ros.some((x) => posOf(x.id) === pos);
   // Who can take the legend up now: an empty spot, and in Starting Five nobody at his position yet.
@@ -306,7 +308,7 @@
     const r = S.room; const p = L ? L[r.up] : null; const lead = r.lead;
     if (!p) return '<section class="pc"><h2>Loading…</h2></section>';
     const picks = seats().reduce((t, i) => t + seat(i).ros.length, 0) + 1;
-    return `<section class="pc"><div class="hd"><h2>${esc(p[0])}</h2><span class="yr">${p[7] ? `<b class="pos">${esc(p[7])}</b>` : ''}${esc(p[1].replace('-', '–'))}</span></div>
+    return `<section class="pc"><div class="hd"><h2>${esc(p[0])}</h2><span class="yr">${p[7] ? `<b class="pos">${esc(p[7])}</b>` : ''}${ht(p) ? `<b class="ht">${ht(p)}</b>` : ''}${esc(p[1].replace('-', '–'))}</span></div>
       <div class="sts">${stat('SCORE', p[2], MAXS[0], '#ff3b3b')}${stat('BOARDS', p[3], MAXS[1], '#38b6ff')}${stat('PASS', p[4], MAXS[2], '#ffd400')}${stat('STEAL', p[5], MAXS[3], '#3cff72', p[8])}${stat('BLOCK', p[6], MAXS[4], '#ff7ad9', p[8])}</div>${p[8] ? '<p class="estn">~ Steals and blocks weren\'t tracked yet: estimated</p>' : ''}
       <div class="block ${lead >= 0 ? 'l' + lead : ''}">
         <svg class="ring" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34" stroke="#ffffff33"/><circle id="clk" cx="40" cy="40" r="34" stroke="#fff" stroke-dasharray="213.6" stroke-dashoffset="${lead >= 0 ? 0 : 213.6}" transform="rotate(-90 40 40)"/></svg>
@@ -354,7 +356,7 @@
     if (!mine) return `<section class="pc picking"><h2>BOARD</h2><p class="pk-note">Everyone else is full. <span class="who">${esc(seat(who).nickname)}</span> is picking from the board for $1 each.</p></section>`;
     return `<section class="pc picking"><h2>PICK FROM THE BOARD</h2><p class="pk-note">Everyone else is full. Take anyone left for $1 each · ${seat(who).open} to go · tap a name for his stats</p>
       <ul class="pk">${left.map((id) => { const no = S.room.five && hasPos(who, posOf(id)); const p = L[id]; const open = openPick === id; return `<li class="${no ? 'no' : ''}${open ? ' open' : ''}">
-        <button type="button" class="pkrow" data-open="${id}" aria-expanded="${open}"><b class="pos">${esc(posOf(id) || '')}</b><span><strong>${esc(p[0])}</strong><small>${esc(p[1].replace('-', '–'))} · ${statLine(id)}</small></span><i class="chev">${open ? '▾' : '▸'}</i></button>
+        <button type="button" class="pkrow" data-open="${id}" aria-expanded="${open}"><b class="pos">${esc(posOf(id) || '')}</b><span><strong>${esc(p[0])}</strong><small>${esc(p[1].replace('-', '–'))}${ht(p) ? ' · ' + ht(p) : ''} · ${statLine(id)}</small></span><i class="chev">${open ? '▾' : '▸'}</i></button>
         <button type="button" data-pick="${id}" ${no || S.room.sold ? 'disabled' : ''}>${no ? 'Have a ' + esc(posOf(id)) : '$1'}</button>
         ${open ? `<div class="pkx"><div class="sts">${stat('SCORE', p[2], MAXS[0], '#ff3b3b')}${stat('BOARDS', p[3], MAXS[1], '#38b6ff')}${stat('PASS', p[4], MAXS[2], '#ffd400')}${stat('STEAL', p[5], MAXS[3], '#3cff72', p[8])}${stat('BLOCK', p[6], MAXS[4], '#ff7ad9', p[8])}</div>${p[8] ? '<p class="estn">~ Steals and blocks weren\'t tracked yet: estimated</p>' : ''}</div>` : ''}</li>`; }).join('')}</ul></section>`;
   }
@@ -363,7 +365,7 @@
     const ids = [...S.room.board].sort((a, b) => (tk[a] ? 1 : 0) - (tk[b] ? 1 : 0) || POSS.indexOf(posOf(a)) - POSS.indexOf(posOf(b)) || L[b][2] - L[a][2]);
     const left = ids.filter((id) => !tk[id]).length;
     return `<div class="ov"><div style="border-top-color:var(--ball)"><h2>BOARD</h2><p class="mut">${left} of ${S.room.board.length} still on the board</p>
-      <ul class="bd">${ids.map((id) => `<li class="${tk[id] ? 'gone' : ''}"><b class="pos">${esc(posOf(id) || '')}</b><span>${esc(L[id][0])}<small>${esc(L[id][1].replace('-', '–'))} · ${statLine(id)}</small></span>${tk[id] ? `<em style="background:${col(tk[id].seat)}"><span class="who">${esc(seat(tk[id].seat).nickname)}</span> $${tk[id].price}</em>` : ''}</li>`).join('')}</ul>
+      <ul class="bd">${ids.map((id) => `<li class="${tk[id] ? 'gone' : ''}"><b class="pos">${esc(posOf(id) || '')}</b><span>${esc(L[id][0])}<small>${esc(L[id][1].replace('-', '–'))}${ht(L[id]) ? ' · ' + ht(L[id]) : ''} · ${statLine(id)}</small></span>${tk[id] ? `<em style="background:${col(tk[id].seat)}"><span class="who">${esc(seat(tk[id].seat).nickname)}</span> $${tk[id].price}</em>` : ''}</li>`).join('')}</ul>
       <button type="button" class="close" data-act="closeboard">Back to the draft</button></div></div>`;
   }
 

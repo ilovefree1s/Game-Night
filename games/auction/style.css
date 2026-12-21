@@ -86,6 +86,7 @@ input{font:inherit;font-size:16px;padding:12px 14px;border-radius:12px;border:2p
 .pc h2{font-family:var(--px);font-size:clamp(13px,4.3vw,18px);line-height:1.35;letter-spacing:0;color:var(--gold);text-shadow:3px 3px 0 #c40000;text-transform:uppercase}
 .yr{flex:none;font-family:var(--px);font-size:9px;color:#7fd3ff;padding-top:3px;display:flex;flex-direction:column;align-items:flex-end;gap:5px}
 .yr .pos{font-weight:400;font-size:11px;color:#06060a;background:var(--gold);padding:4px 5px 3px;box-shadow:2px 2px 0 #c40000}
+.yr .ht{font-weight:400;font-size:11px;color:#fff;text-shadow:2px 2px 0 #2b0a3d}
 .sts{display:grid;gap:6px;margin-top:10px}
 .sr{display:grid;grid-template-columns:5.6em minmax(0,1fr) 3.6em;align-items:center;gap:6px;font-family:var(--px);font-size:9px}
 .blk{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:2px;height:14px}
