@@ -204,8 +204,10 @@
   const eraCount = (id) => (L ? L.filter((l) => id === 'all' || l[1] >= '2000').length : 0);
   const eraName = () => (ERAS.find((e) => e[0] === (S && S.room.era)) || ERAS[0])[1];
   const POSS = ['PG', 'SG', 'SF', 'PF', 'C'];
-  const modeName = () => eraName() + (S && S.room.five ? ' · Starting Five' : '') + (S && S.room.fifty ? ' · Board of 50' : '');
-  const fiftyPick = () => `<h3 class="sub">Pool</h3><div class="eras">${[[false, 'Every legend', 'Anyone in the mode can come up'], [true, 'Board of 50', '50 random legends · last one drafting picks for $1']].map(([on, t, sub]) => `<button type="button" data-fifty="${on ? 1 : 0}" class="${!!S.room.fifty === on ? 'on' : ''}" ${isHost() ? '' : 'disabled'}>${t}<small>${sub}</small></button>`).join('')}</div>`;
+  const modeName = () => eraName() + (S && S.room.five ? ' · Starting Five' : '') + (S && S.room.fifty ? ' · Board of ' + boardSize() : '');
+  // The Board holds 15 legends per player: 30 with 2, 45 with 3, 60 with 4.
+  const boardSize = () => (S && S.room.board ? S.room.board.length : 15 * Math.max(2, Math.min(4, S ? (S.room.phase === 'lobby' ? S.players.filter((p) => !p.has_left).length : nSeats()) : 2)));
+  const fiftyPick = () => `<h3 class="sub">Pool</h3><div class="eras">${[[false, 'Every legend', 'Anyone in the mode can come up'], [true, 'Board of ' + boardSize(), '15 random legends per player · last one drafting picks for $1']].map(([on, t, sub]) => `<button type="button" data-fifty="${on ? 1 : 0}" class="${!!S.room.fifty === on ? 'on' : ''}" ${isHost() ? '' : 'disabled'}>${t}<small>${sub}</small></button>`).join('')}</div>`;
   const fivePick = () => `<h3 class="sub">Variant</h3><div class="eras">${[[false, 'Any five', 'Draft anyone'], [true, 'Starting Five', 'One PG, SG, SF, PF and C']].map(([on, t, sub]) => `<button type="button" data-five="${on ? 1 : 0}" class="${!!S.room.five === on ? 'on' : ''}" ${isHost() ? '' : 'disabled'}>${t}<small>${sub}</small></button>`).join('')}</div>`;
   const eraPick = () => `<h3 class="sub">Mode</h3><div class="eras">${ERAS.map(([id, t, sub]) => `<button type="button" data-era="${id}" class="${(S.room.era || 'all') === id ? 'on' : ''}" ${isHost() ? '' : 'disabled'}>${t}<small>${sub}${eraCount(id) ? ' · ' + eraCount(id) + ' legends' : ''}</small></button>`).join('')}</div>`;
 
@@ -342,7 +344,7 @@
       <div class="cap">${mine ? 'You · ' : ''}${cap}</div>${pad}</div>`;
   }
 
-  // Board of 50: once every other team is full, the last one drafting picks from what's left for $1.
+  // Board: once every other team is full, the last one drafting picks from what's left for $1.
   const picking = () => !!S.room.fifty && !!S.room.board && stillDrafting().length === 1;
   const takenBy = () => { const m = {}; S.players.forEach((p) => p.seat != null && p.ros.forEach((x) => { m[x.id] = { seat: p.seat, price: x.price }; })); return m; };
   const statLine = (id) => { const p = L[id]; return `${p[2].toFixed(1)} pts · ${p[3].toFixed(1)} reb · ${p[4].toFixed(1)} ast`; };
@@ -360,7 +362,7 @@
     const tk = takenBy();
     const ids = [...S.room.board].sort((a, b) => (tk[a] ? 1 : 0) - (tk[b] ? 1 : 0) || POSS.indexOf(posOf(a)) - POSS.indexOf(posOf(b)) || L[b][2] - L[a][2]);
     const left = ids.filter((id) => !tk[id]).length;
-    return `<div class="ov"><div style="border-top-color:var(--ball)"><h2>BOARD</h2><p class="mut">${left} of 50 still on the board</p>
+    return `<div class="ov"><div style="border-top-color:var(--ball)"><h2>BOARD</h2><p class="mut">${left} of ${S.room.board.length} still on the board</p>
       <ul class="bd">${ids.map((id) => `<li class="${tk[id] ? 'gone' : ''}"><b class="pos">${esc(posOf(id) || '')}</b><span>${esc(L[id][0])}<small>${esc(L[id][1].replace('-', '–'))} · ${statLine(id)}</small></span>${tk[id] ? `<em style="background:${col(tk[id].seat)}"><span class="who">${esc(seat(tk[id].seat).nickname)}</span> $${tk[id].price}</em>` : ''}</li>`).join('')}</ul>
       <button type="button" class="close" data-act="closeboard">Back to the draft</button></div></div>`;
   }
@@ -375,7 +377,7 @@
       const dots = S.room.five ? POSS.map((p) => `<i class="${hasPos(i, p) ? 'on' : ''}"></i>`).join('') : Array.from({ length: SLOTS }, (_, k) => `<i class="${k < t.ros.length ? 'on' : ''}"></i>`).join('');
       return `<div class="tm${i === mySeat() ? ' me' : ''}${r.lead === i && !r.sold ? ' lead' : ''}" style="--c:${col(i)}"><b>${esc(t.nickname)}</b><span class="m">$${t.money}</span><span class="dots">${dots}</span><span class="st">${st}</span></div>`;
     };
-    return `<section class="sb"><div class="row" style="--n:${nSeats()}">${seats().map(tile).join('')}</div><div class="led">PICK ${Math.min(picks + 1, 5 * nSeats())} OF ${5 * nSeats()}${r.five ? ' · STARTING FIVE' : ''}${r.fifty ? ' · BOARD OF 50' : ''}</div></section>`;
+    return `<section class="sb"><div class="row" style="--n:${nSeats()}">${seats().map(tile).join('')}</div><div class="led">PICK ${Math.min(picks + 1, 5 * nSeats())} OF ${5 * nSeats()}${r.five ? ' · STARTING FIVE' : ''}${r.fifty ? ' · BOARD OF ' + boardSize() : ''}</div></section>`;
   }
 
   function auctionHtml() {

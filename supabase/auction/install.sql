@@ -28,7 +28,7 @@ create table auc.rooms (
   phase      text not null default 'lobby',     -- lobby | auction | done | closed
   era        text not null default 'all',
   five       boolean not null default false,   -- Starting Five: one PG, SG, SF, PF and C per team
-  fifty      boolean not null default false,   -- Board of 50: the draft only uses 50 random legends
+  fifty      boolean not null default false,   -- Board: the draft only uses 15 random legends per player
   board      int[],                            -- those 50 (null when the option is off)       -- all: every decade | new: the 2000-01 season and later
   pool       int[] not null default '{}',       -- the order legends come up in
   pos        int not null default 0,            -- which one is up now
@@ -149,7 +149,7 @@ create function auc.drafting(rid uuid) returns int[] language sql stable as $$
   select coalesce(array_agg(seat order by seat), '{}') from auc.players where room_id = rid and seat is not null and jsonb_array_length(ros) < 5
 $$;
 
--- Board of 50: 50 random legends from the mode. With Starting Five, at least one of each position for every team.
+-- Board: 15 random legends per player from the mode. With Starting Five, at least one of each position for every team.
 create function auc.make_board(p_era text, p_five boolean, p_n int) returns int[] language plpgsql as $$
 declare b int[] := '{}'; ps text;
 begin
@@ -158,7 +158,7 @@ begin
       b := b || array(select id from auc.legends where pos = ps and auc.in_era(season, p_era) order by random() limit p_n);
     end loop;
   end if;
-  b := b || array(select id from auc.legends where auc.in_era(season, p_era) and not (id = any (b)) order by random() limit 50 - cardinality(b));
+  b := b || array(select id from auc.legends where auc.in_era(season, p_era) and not (id = any (b)) order by random() limit 15 * p_n - cardinality(b));
   return array(select x from unnest(b) x order by random());
 end $$;
 
@@ -226,7 +226,7 @@ begin
     update auc.rooms set pos = pos + 1 where id = rid returning * into rm;
     guard := guard + 1;
   end loop;
-  -- Drafting alone and your one skip is used: he's yours for $1. (Board of 50: you pick from the board instead.)
+  -- Drafting alone and your one skip is used: he's yours for $1. (Board on: you pick from the board instead.)
   if rm.board is null and rm.solo_skips >= 1 and cardinality(d) = 1 then
     update auc.rooms set bid = 1, lead = d[1] where id = rid;
     perform auc.sell(rid);
@@ -406,7 +406,7 @@ begin
   return auc.state(a.rid, a.pid);
 end $$;
 
--- Host turns Board of 50 on or off.
+-- Host turns the Board (15 legends per player) on or off.
 create or replace function public.auc_set_fifty(p_code text, p_token uuid, p_on boolean) returns jsonb
 language plpgsql security definer set search_path = auc, public, pg_temp as $$
 declare a record; rm auc.rooms;
@@ -420,7 +420,7 @@ begin
   return auc.state(a.rid, a.pid);
 end $$;
 
--- Board of 50, once every other team is full: pick anyone left on the board for $1.
+-- Board, once every other team is full: pick anyone left on the board for $1.
 create or replace function public.auc_pick(p_code text, p_token uuid, p_legend int) returns jsonb
 language plpgsql security definer set search_path = auc, public, pg_temp as $$
 declare a record; rm auc.rooms; me auc.players;
