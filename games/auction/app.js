@@ -215,7 +215,7 @@
 
   // ------------------------------------------------------------------ menu (one shared lobby, no codes)
   function menuHtml() {
-    return `${topbar('<a class="hub" href="../../">← All games</a>')}<main class="wrap"><section class="hero">${title('▶ PRESS START ◀')}<div class="hin"><h2>Auction draft for 2–4</h2>
+    return `${topbar('<a class="hub" href="../../">← All games</a>')}<main class="wrap"><section class="hero">${title('LIVE DRAFT TONIGHT')}<div class="hin"><h2>Auction draft for 2–4</h2>
       <form id="menu-form" autocomplete="off">${nameField()}<button class="go" id="main-btn" type="submit">Create lobby</button></form>
       <p class="mut lobby-info" id="lobby-info">&nbsp;</p>
       <button class="link" id="fresh-btn" data-act="fresh" type="button" hidden>Start a new lobby instead</button>
@@ -260,7 +260,7 @@
       ${p ? `<span class="face"></span><span class="who">${esc(p.nickname)}</span>` : '<span class="face open">?</span><span class="waiting">OPEN</span>'}
       <label>${TEAM[i]}${p && p.id === S.me ? ' · YOU' : ''}${p && !p.connected ? ' · AWAY' : ''}</label></div>`; };
     const ready = ps.length >= 2 && ps.every((p) => p.connected);
-    return `${topbar(leaveBtn)}<main class="wrap"><section class="hero">${title('PLAYER SELECT')}<div class="hin"><h2>${ps.length >= 2 ? `Ready to draft · ${n} teams` : 'Waiting for players'}</h2>
+    return `${topbar(leaveBtn)}<main class="wrap"><section class="hero">${title('STARTING LINEUPS')}<div class="hin"><h2>${ps.length >= 2 ? `Ready to draft · ${n} teams` : 'Waiting for players'}</h2>
       <div class="names">${[0, 1, 2, 3].map(slot).join('')}</div>
       <p class="mut center money">${ps.length >= 2 ? `${n} players · $${10 * n} each` : '$10 a team for every player · up to 4'}</p>
       ${eraPick()}
@@ -375,7 +375,7 @@
       const st = t.connected === false ? 'AWAY' : t.open <= 0 ? 'FULL' : picking() ? 'PICKING' : r.lead === i && !r.sold ? 'LEADS' : !r.sold && r.bid === 0 && skips().includes(i) ? 'SKIPPED'
         : (r.sellnow || []).includes(i) ? 'SOLD NOW ✓' : !canTake(i) ? 'HAS A ' + upPos() : '';
       const dots = S.room.five ? POSS.map((p) => `<i class="${hasPos(i, p) ? 'on' : ''}"></i>`).join('') : Array.from({ length: SLOTS }, (_, k) => `<i class="${k < t.ros.length ? 'on' : ''}"></i>`).join('');
-      return `<div class="tm${i === mySeat() ? ' me' : ''}${r.lead === i && !r.sold ? ' lead' : ''}" style="--c:${col(i)}"><b>${esc(t.nickname)}</b><span class="m">$${t.money}</span><span class="dots">${dots}</span><span class="st">${st}</span></div>`;
+      return `<div class="tm${i === mySeat() ? ' me' : ''}${r.lead === i && !r.sold ? ' lead' : ''}" style="--c:${col(i)}"><span class="face"></span><b class="who">${esc(t.nickname)}</b><span class="m">$${t.money}</span><span class="dots">${dots}</span><span class="st">${st}</span></div>`;
     };
     return `<section class="sb"><div class="row" style="--n:${nSeats()}">${seats().map(tile).join('')}</div><div class="led">PICK ${Math.min(picks + 1, 5 * nSeats())} OF ${5 * nSeats()}${r.five ? ' · STARTING FIVE' : ''}${r.fifty ? ' · BOARD OF ' + boardSize() : ''}</div></section>`;
   }
