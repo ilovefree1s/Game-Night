@@ -278,23 +278,27 @@
   // Super Blind: each legend shows one clue (picked at random for the game, the same on every phone) until he's sold.
   const CLUES = [['SCORE', 2, '#ff3b3b'], ['BOARDS', 3, '#38b6ff'], ['PASS', 4, '#ffd400'], ['STEAL', 5, '#3cff72'], ['BLOCK', 6, '#ff7ad9'], ['HEIGHT', 9, '#ffffff']];
   const blind = () => !!(S && S.room.blind && S.room.clues);
+  // Height always shows in Super Blind (small, next to the hidden name), so the one clue is always a stat.
+  // Games started before this change could have height (5) as the clue: those use a stat picked from the player's id.
+  const clueOf = (id) => { const k = S.room.clues[id] ?? 0; return k === 5 ? id % 5 : k; };
+  const tinyHt = (id) => (ht(L[id]) ? `<small class="sht" aria-label="Height ${ht(L[id])}">${ht(L[id])}</small>` : '');
   const secret = (id) => blind() && !(takenBy()[id]);
   const inches = (h) => { const m = /^(\d+)-(\d+)$/.exec(h || ''); return m ? +m[1] * 12 + +m[2] : null; };
   const bars = (w) => `<span class="bar" style="width:${w}%"></span>`;
   const redact = (w) => `<span class="redact" aria-label="classified">${bars(w)}</span>`;
   function clueRow(id) {
-    const p = L[id]; const k = S.room.clues[id] ?? 0; const [lab, ix, c] = CLUES[k];
+    const p = L[id]; const k = clueOf(id); const [lab, ix, c] = CLUES[k];
     if (k === 5) { const i = inches(p[9]); const f = i == null ? 0 : Math.max(0, Math.min(10, (i - 66) / (91 - 66) * 10));
       return `<div class="sr" style="--c:${c}"><span>${lab}</span><div class="blk">${Array.from({ length: 10 }, (_, j) => { const x = Math.max(0, Math.min(1, f - j)); return x >= 1 ? '<i class="on"></i>' : x > 0 ? `<i class="pt" style="--f:${(x * 100).toFixed(0)}%"></i>` : '<i></i>'; }).join('')}</div><span class="v">${ht(p) || 'N/A'}</span></div>`; }
     return stat(lab, p[ix], MAXS[ix - 2], c, (k === 3 || k === 4) && p[8]);
   }
   // Super Blind lists can't be sorted by stats (that would give players away): by position (Starting Five only), then clue, then a shuffle.
-  const secretOrder = (a, b) => (S.room.five ? POSS.indexOf(posOf(a)) - POSS.indexOf(posOf(b)) : 0) || (S.room.clues[a] - S.room.clues[b]) || ((a * 37) % 151) - ((b * 37) % 151);
-  const clueText = (id) => { const p = L[id]; const k = S.room.clues[id] ?? 0; return k === 5 ? 'Height ' + (ht(p) || 'N/A') : `${(k >= 3 && p[8]) ? '~' : ''}${Number(p[CLUES[k][1]]).toFixed(1)} ${['pts', 'reb', 'ast', 'stl', 'blk'][k]}`; };
+  const secretOrder = (a, b) => (S.room.five ? POSS.indexOf(posOf(a)) - POSS.indexOf(posOf(b)) : 0) || (clueOf(a) - clueOf(b)) || ((a * 37) % 151) - ((b * 37) % 151);
+  const clueText = (id) => { const p = L[id]; const k = clueOf(id); return k === 5 ? 'Height ' + (ht(p) || 'N/A') : `${(k >= 3 && p[8]) ? '~' : ''}${Number(p[CLUES[k][1]]).toFixed(1)} ${['pts', 'reb', 'ast', 'stl', 'blk'][k]}`; };
   // A classified card: every row blacked out except the clue.
   function secretSts(id) {
-    const k = S.room.clues[id] ?? 0;
-    return [0, 1, 2, 3, 4, 5].map((j) => (j === k ? clueRow(id) : `<div class="sr x">${redact(100)}</div>`)).join('');
+    const k = clueOf(id);
+    return [0, 1, 2, 3, 4].map((j) => (j === k ? clueRow(id) : `<div class="sr x">${redact(100)}</div>`)).join('');
   }
   const stat = (k, v, m, c, est) => { const f = v == null ? 0 : Math.min(10, v / m * 10); return `<div class="sr${v == null ? ' na' : ''}" style="--c:${c}"><span>${k}</span><div class="blk">${Array.from({ length: 10 }, (_, j) => { const x = Math.max(0, Math.min(1, f - j)); return x >= 1 ? '<i class="on"></i>' : x > 0 ? `<i class="pt" style="--f:${(x * 100).toFixed(0)}%"></i>` : '<i></i>'; }).join('')}</div><span class="v">${v == null ? 'N/A' : (est ? '~' : '') + Number(v).toFixed(1)}</span></div>`; };
 
@@ -332,7 +336,7 @@
     if (!p) return '<section class="pc"><h2>Loading…</h2></section>';
     const picks = seats().reduce((t, i) => t + seat(i).ros.length, 0) + 1;
     const sec = blind();
-    return `<section class="pc${sec ? ' secret' : ''}">${sec ? '<div class="stamp" aria-hidden="true">TOP SECRET</div>' : ''}<div class="hd">${sec ? `<h2 class="x" aria-label="Classified legend">${redact(78)}</h2><span class="yr">${S.room.five && p[7] ? `<b class="pos">${esc(p[7])}</b>` : ''}${redact(100)}</span>` : `<h2>${esc(p[0])}</h2><span class="yr">${p[7] ? `<b class="pos">${esc(p[7])}</b>` : ''}${ht(p) ? `<b class="ht">${ht(p)}</b>` : ''}${esc(p[1].replace('-', '–'))}</span>`}</div>
+    return `<section class="pc${sec ? ' secret' : ''}">${sec ? '<div class="stamp" aria-hidden="true">TOP SECRET</div>' : ''}<div class="hd">${sec ? `<h2 class="x" aria-label="Classified legend">${redact(78)}${tinyHt(r.up)}</h2><span class="yr">${S.room.five && p[7] ? `<b class="pos">${esc(p[7])}</b>` : ''}${redact(100)}</span>` : `<h2>${esc(p[0])}</h2><span class="yr">${p[7] ? `<b class="pos">${esc(p[7])}</b>` : ''}${ht(p) ? `<b class="ht">${ht(p)}</b>` : ''}${esc(p[1].replace('-', '–'))}</span>`}</div>
       ${sec ? `<div class="sts">${secretSts(r.up)}</div><p class="estn">One clue. The rest is classified until he's sold.</p>` : `<div class="sts">${stat('SCORE', p[2], MAXS[0], '#ff3b3b')}${stat('BOARDS', p[3], MAXS[1], '#38b6ff')}${stat('PASS', p[4], MAXS[2], '#ffd400')}${stat('STEAL', p[5], MAXS[3], '#3cff72', p[8])}${stat('BLOCK', p[6], MAXS[4], '#ff7ad9', p[8])}</div>${p[8] ? '<p class="estn">~ Steals and blocks weren\'t tracked yet: estimated</p>' : ''}`}
       <div class="block ${lead >= 0 ? 'l' + lead : ''}">
         <svg class="ring" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34" stroke="#ffffff33"/><circle id="clk" cx="40" cy="40" r="34" stroke="#fff" stroke-dasharray="213.6" stroke-dashoffset="${lead >= 0 ? 0 : 213.6}" transform="rotate(-90 40 40)"/></svg>
@@ -380,7 +384,7 @@
     if (!mine) return `<section class="pc picking"><h2>BOARD</h2><p class="pk-note">Everyone else is full. <span class="who">${esc(seat(who).nickname)}</span> is picking from the board for $1 each.</p></section>`;
     return `<section class="pc picking"><h2>PICK FROM THE BOARD</h2><p class="pk-note">Everyone else is full. Take anyone left for $1 each · ${seat(who).open} to go · tap a name for his stats</p>
       <ul class="pk">${left.map((id) => { const no = S.room.five && hasPos(who, posOf(id)); const p = L[id]; const open = openPick === id; return `<li class="${no ? 'no' : ''}${open ? ' open' : ''}">
-        <button type="button" class="pkrow" data-open="${id}" aria-expanded="${open}">${secret(id) ? (S.room.five ? `<b class="pos">${esc(posOf(id) || '')}</b>` : `<b class="pos x">?</b>`) + `<span><strong>${redact(60 + (id * 13) % 35)}</strong><small>${clueText(id)}</small></span>` : `<b class="pos">${esc(posOf(id) || '')}</b><span><strong>${esc(p[0])}</strong><small>${esc(p[1].replace('-', '–'))}${ht(p) ? ' · ' + ht(p) : ''} · ${statLine(id)}</small></span>`}<i class="chev">${open ? '▾' : '▸'}</i></button>
+        <button type="button" class="pkrow" data-open="${id}" aria-expanded="${open}">${secret(id) ? (S.room.five ? `<b class="pos">${esc(posOf(id) || '')}</b>` : `<b class="pos x">?</b>`) + `<span><strong class="xn">${redact(60 + (id * 13) % 35)}${tinyHt(id)}</strong><small>${clueText(id)}</small></span>` : `<b class="pos">${esc(posOf(id) || '')}</b><span><strong>${esc(p[0])}</strong><small>${esc(p[1].replace('-', '–'))}${ht(p) ? ' · ' + ht(p) : ''} · ${statLine(id)}</small></span>`}<i class="chev">${open ? '▾' : '▸'}</i></button>
         <button type="button" data-pick="${id}" ${no || S.room.sold ? 'disabled' : ''}>${no ? 'Have a ' + esc(posOf(id)) : '$1'}</button>
         ${open && secret(id) ? `<div class="pkx"><div class="sts">${secretSts(id)}</div></div>` : ''}${open && !secret(id) ? `<div class="pkx"><div class="sts">${stat('SCORE', p[2], MAXS[0], '#ff3b3b')}${stat('BOARDS', p[3], MAXS[1], '#38b6ff')}${stat('PASS', p[4], MAXS[2], '#ffd400')}${stat('STEAL', p[5], MAXS[3], '#3cff72', p[8])}${stat('BLOCK', p[6], MAXS[4], '#ff7ad9', p[8])}</div>${p[8] ? '<p class="estn">~ Steals and blocks weren\'t tracked yet: estimated</p>' : ''}</div>` : ''}</li>`; }).join('')}</ul></section>`;
   }
@@ -389,7 +393,7 @@
     const ids = [...S.room.board].sort((a, b) => (tk[a] ? 1 : 0) - (tk[b] ? 1 : 0) || (blind() && !tk[a] ? secretOrder(a, b) : POSS.indexOf(posOf(a)) - POSS.indexOf(posOf(b)) || L[b][2] - L[a][2]));
     const left = ids.filter((id) => !tk[id]).length;
     return `<div class="ov"><div style="border-top-color:var(--ball)"><h2>BOARD</h2><p class="mut">${left} of ${S.room.board.length} still on the board</p>
-      <ul class="bd">${ids.map((id) => secret(id) ? `<li>${S.room.five ? `<b class="pos">${esc(posOf(id) || '')}</b>` : '<b class="pos x">?</b>'}<span>${redact(55 + (id * 13) % 40)}<small>${clueText(id)}</small></span></li>` : `<li class="${tk[id] ? 'gone' : ''}"><b class="pos">${esc(posOf(id) || '')}</b><span>${esc(L[id][0])}<small>${esc(L[id][1].replace('-', '–'))}${ht(L[id]) ? ' · ' + ht(L[id]) : ''} · ${statLine(id)}</small></span>${tk[id] ? `<em style="background:${col(tk[id].seat)}"><span class="who">${esc(seat(tk[id].seat).nickname)}</span> $${tk[id].price}</em>` : ''}</li>`).join('')}</ul>
+      <ul class="bd">${ids.map((id) => secret(id) ? `<li>${S.room.five ? `<b class="pos">${esc(posOf(id) || '')}</b>` : '<b class="pos x">?</b>'}<span><span class="xn">${redact(55 + (id * 13) % 40)}${tinyHt(id)}</span><small>${clueText(id)}</small></span></li>` : `<li class="${tk[id] ? 'gone' : ''}"><b class="pos">${esc(posOf(id) || '')}</b><span>${esc(L[id][0])}<small>${esc(L[id][1].replace('-', '–'))}${ht(L[id]) ? ' · ' + ht(L[id]) : ''} · ${statLine(id)}</small></span>${tk[id] ? `<em style="background:${col(tk[id].seat)}"><span class="who">${esc(seat(tk[id].seat).nickname)}</span> $${tk[id].price}</em>` : ''}</li>`).join('')}</ul>
       <button type="button" class="close" data-act="closeboard">Back to the draft</button></div></div>`;
   }
 
