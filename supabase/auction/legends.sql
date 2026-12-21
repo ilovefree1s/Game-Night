@@ -1,10 +1,10 @@
 -- 82-0 Auction: the 145 legends (100 of them from 2000-01 on), each at his standout season (approximate). Steals and blocks weren't
--- tracked before 1973-74, so those are null and count as zero.
+-- officially tracked before 1973-74; for the nine legends from before then they are estimates (est = true), see the note at the end.
 insert into auc.legends (id, name, season, pts, reb, ast, stl, blk) values
-  (0, 'Wilt Chamberlain', '1961-62', 50.4, 25.7, 2.4, null, null),
+  (0, 'Wilt Chamberlain', '1961-62', 50.4, 25.7, 2.4, 1.1, 5.4),
   (1, 'Michael Jordan', '1987-88', 35.0, 5.5, 5.9, 3.2, 1.6),
   (2, 'LeBron James', '2009-10', 29.7, 7.3, 8.6, 1.6, 1.0),
-  (3, 'Kareem Abdul-Jabbar', '1971-72', 34.8, 16.6, 4.6, null, null),
+  (3, 'Kareem Abdul-Jabbar', '1971-72', 34.8, 16.6, 4.6, 1.4, 3.5),
   (4, 'Magic Johnson', '1986-87', 23.9, 6.3, 12.2, 1.7, 0.5),
   (5, 'Larry Bird', '1987-88', 29.9, 9.3, 6.1, 1.6, 0.8),
   (6, 'Shaquille O''Neal', '1999-00', 29.7, 13.6, 3.8, 0.5, 3.0),
@@ -13,8 +13,8 @@ insert into auc.legends (id, name, season, pts, reb, ast, stl, blk) values
   (9, 'Kevin Durant', '2013-14', 32.0, 7.4, 5.5, 1.3, 0.7),
   (10, 'Tim Duncan', '2001-02', 25.5, 12.7, 3.7, 0.7, 2.5),
   (11, 'Hakeem Olajuwon', '1993-94', 27.3, 11.9, 3.6, 1.6, 3.7),
-  (12, 'Oscar Robertson', '1961-62', 30.8, 12.5, 11.4, null, null),
-  (13, 'Bill Russell', '1963-64', 15.0, 24.7, 4.7, null, null),
+  (12, 'Oscar Robertson', '1961-62', 30.8, 12.5, 11.4, 1.1, 0.1),
+  (13, 'Bill Russell', '1963-64', 15.0, 24.7, 4.7, 1.2, 5.5),
   (14, 'Nikola Jokic', '2023-24', 26.4, 12.4, 9.0, 1.4, 0.9),
   (15, 'Giannis Antetokounmpo', '2019-20', 29.5, 13.6, 5.6, 1.0, 1.0),
   (16, 'Russell Westbrook', '2016-17', 31.6, 10.7, 10.4, 1.6, 0.4),
@@ -27,8 +27,8 @@ insert into auc.legends (id, name, season, pts, reb, ast, stl, blk) values
   (23, 'Charles Barkley', '1992-93', 25.6, 12.2, 5.1, 1.6, 1.0),
   (24, 'David Robinson', '1993-94', 29.8, 10.7, 4.8, 1.7, 3.3),
   (25, 'Moses Malone', '1981-82', 31.1, 14.7, 1.8, 0.9, 1.5),
-  (26, 'Elgin Baylor', '1961-62', 38.3, 18.6, 4.6, null, null),
-  (27, 'Jerry West', '1965-66', 31.3, 7.1, 6.1, null, null),
+  (26, 'Elgin Baylor', '1961-62', 38.3, 18.6, 4.6, 1.6, 0.8),
+  (27, 'Jerry West', '1965-66', 31.3, 7.1, 6.1, 2.6, 0.7),
   (28, 'John Stockton', '1989-90', 17.2, 2.6, 14.5, 2.7, 0.2),
   (29, 'Steve Nash', '2005-06', 18.8, 4.2, 10.5, 0.8, 0.2),
   (30, 'Chris Paul', '2008-09', 22.8, 5.5, 11.0, 2.8, 0.1),
@@ -41,7 +41,7 @@ insert into auc.legends (id, name, season, pts, reb, ast, stl, blk) values
   (37, 'Patrick Ewing', '1989-90', 28.6, 10.9, 2.2, 1.0, 4.0),
   (38, 'Isiah Thomas', '1984-85', 21.2, 4.5, 13.9, 2.3, 0.3),
   (39, 'Dwight Howard', '2010-11', 22.9, 14.1, 1.4, 1.4, 2.4),
-  (40, 'Bob Pettit', '1961-62', 31.1, 18.7, 3.7, null, null),
+  (40, 'Bob Pettit', '1961-62', 31.1, 18.7, 3.7, 1.0, 1.0),
   (41, 'Shai Gilgeous-Alexander', '2024-25', 32.7, 5.0, 6.4, 1.7, 1.0),
   (42, 'Jayson Tatum', '2022-23', 30.1, 8.8, 4.6, 1.1, 0.7),
   (43, 'Ben Wallace', '2002-03', 6.9, 15.4, 1.6, 1.4, 3.2),
@@ -99,8 +99,8 @@ insert into auc.legends (id, name, season, pts, reb, ast, stl, blk) values
   (95, 'Adrian Dantley', '1983-84', 30.6, 5.7, 3.9, 0.8, 0.1),
   (96, 'Dave Cowens', '1975-76', 19.0, 16.0, 4.2, 1.2, 0.9),
   (97, 'Robert Parish', '1981-82', 19.9, 10.8, 1.8, 0.9, 2.4),
-  (98, 'Walt Frazier', '1971-72', 23.2, 6.7, 5.8, null, null),
-  (99, 'Tiny Archibald', '1972-73', 34.0, 2.8, 11.4, null, null),
+  (98, 'Walt Frazier', '1971-72', 23.2, 6.7, 5.8, 2.0, 0.2),
+  (99, 'Tiny Archibald', '1972-73', 34.0, 2.8, 11.4, 1.6, 0.2),
   (100, 'Gilbert Arenas', '2006-07', 28.4, 4.6, 6.0, 1.9, 0.2),
   (101, 'Steve Francis', '2000-01', 19.9, 6.9, 6.5, 1.8, 0.4),
   (102, 'Baron Davis', '2003-04', 22.9, 4.3, 7.5, 2.4, 0.4),
@@ -297,3 +297,11 @@ update auc.legends l set pos = v.pos from (values
   (143, 'SG'),
   (144, 'C')
 ) v(id, pos) where l.id = v.id;
+
+-- Estimated steals and blocks for the nine legends from before 1973-74, when they started being tracked:
+--   Wilt: 5.4 blocks, his full 1972-73 count (Basketball-Reference); Russell: 5.5 blocks, his average in the 13 games
+--   where his and Wilt's blocks were both reported (Basketball-Reference's newspaper research).
+--   Kareem, Oscar, West, Frazier, Tiny Archibald: their 1973-74 official numbers.
+--   Anything still missing comes from the closest tracked legend at the same position by points, rebounds and assists:
+--   Wilt's steals from McAdoo, Russell's from Cowens, Baylor's from Bird, Pettit's from Giannis.
+update auc.legends set est = true where id in (0, 3, 12, 13, 26, 27, 40, 98, 99);

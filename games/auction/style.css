@@ -156,3 +156,4 @@ body.offline::before{content:'Reconnecting…';position:fixed;top:0;left:0;right
 .bd li{background:var(--soft);border-color:transparent;color:var(--ink)}
 .bd li.gone{opacity:.6}
 .bd em{font-style:normal;font-size:12px;font-weight:800;color:#fff;border-radius:8px;padding:3px 7px;white-space:nowrap}
+.estn{margin:6px 0 0;font-size:11px;color:#bbb;text-align:right}
