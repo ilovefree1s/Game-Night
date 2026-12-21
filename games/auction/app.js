@@ -96,7 +96,7 @@
   // ------------------------------------------------------------------ state + sync
   let S = null; let code = store.get('code'); let offset = 0;
   let busy = false; let again = false; let offline = false; let channel = null;
-  let openLobby = null; let showRos = false; let showBoard = false;
+  let openLobby = null; let showRos = false; let showBoard = false; let openPick = null;
 
   const now = () => Date.now() + offset;
   const me = () => (S && S.players.find((p) => p.id === S.me)) || null;
@@ -161,10 +161,26 @@
     finally { if (btn && btn.isConnected) btn.disabled = false; }
   }
 
+  // "BIDDING WAR!": once per legend, when at least two people have traded 3 or more bids on him.
+  // A phone can miss a bid in between, so it goes by what it can see: the lead has changed hands at least twice,
+  // between at least two people, and the bid is $3 or more (each bid adds at least $1, so that's 3+ bids).
+  let war = { pick: null, changes: 0, who: new Set(), shown: false };
+  function warWatch(a, b) {
+    if (war.pick !== b.pick) war = { pick: b.pick, changes: 0, who: new Set(), shown: false };
+    if (a.pick === b.pick && a.lead >= 0) war.who.add(a.lead);
+    if (b.lead >= 0) war.who.add(b.lead);
+    if (b.lead !== a.lead) war.changes++;
+    if (!war.shown && war.changes >= 2 && war.who.size >= 2 && b.bid >= 3) { war.shown = true; flash('BIDDING WAR!'); }
+  }
+  function flash(text) {
+    const el = document.createElement('div'); el.className = 'callout'; el.textContent = text; el.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(el); setTimeout(() => el.remove(), 1700);
+  }
+
   function react(prev, next) {
     if (!prev) return;
     const a = prev.room; const b = next.room;
-    if (b.phase === 'auction' && b.bid !== a.bid && b.lead >= 0) sfx.bid();
+    if (b.phase === 'auction' && b.bid !== a.bid && b.lead >= 0) { sfx.bid(); warWatch(a, b); }
     if (b.sold && !a.sold) { if (b.sold.who < 0) sfx.tap(); else if (b.sold.who === mySeat()) sfx.mine(); else sfx.theirs(); }
     if (a.phase !== b.phase) {
       if (b.phase === 'auction') sfx.deal();
@@ -173,13 +189,8 @@
   }
 
   // ------------------------------------------------------------------ pictures
-  const court = `<svg viewBox="0 0 400 190" role="img" aria-label="Basketball and court"><defs><linearGradient id="fl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e0a865"/><stop offset="1" stop-color="#b9763c"/></linearGradient><radialGradient id="bl" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#ff9a4d"/><stop offset="1" stop-color="#d9480f"/></radialGradient></defs>
-<rect width="400" height="190" fill="url(#fl)"/>${Array.from({ length: 20 }, (_, k) => `<line x1="${k * 20}" y1="0" x2="${k * 20}" y2="190" stroke="#0000001a"/>`).join('')}
-<g fill="none" stroke="#fff" stroke-width="3" opacity=".9"><line x1="200" y1="0" x2="200" y2="190"/><circle cx="200" cy="95" r="38"/><rect x="0" y="55" width="70" height="80"/><path d="M0 12 H40 A95 95 0 0 1 40 178 H0"/><rect x="330" y="55" width="70" height="80"/><path d="M400 12 H360 A95 95 0 0 0 360 178 H400"/></g>
-<rect x="0" y="55" width="70" height="80" fill="#e5383b" opacity=".55"/><rect x="330" y="55" width="70" height="80" fill="#1f6fe0" opacity=".55"/>
-<ellipse cx="206" cy="160" rx="40" ry="8" fill="#0000004d"/><circle cx="200" cy="100" r="46" fill="url(#bl)"/>
-<g fill="none" stroke="#3b1a06" stroke-width="3"><line x1="200" y1="54" x2="200" y2="146"/><line x1="154" y1="100" x2="246" y2="100"/><path d="M168 66 Q190 100 168 134"/><path d="M232 66 Q210 100 232 134"/></g>
-<text x="200" y="40" text-anchor="middle" font-family="Oswald,Impact,sans-serif" font-weight="700" font-size="22" fill="#fff">2–4 TEAMS · 5 EACH · ONE CHAMP</text></svg>`;
+  // Arcade title screen header.
+  const title = (sub) => `<div class="title"><div class="t1">82-0</div><div class="t2">AUCTION</div><div class="press">${sub}</div></div>`;
 
   const howHtml = () => `<ol class="how">
       <li><b>1</b><span>A legend comes up for auction. Anyone can open the bidding, from their own phone. Every team gets $10 for each player in the draft: $20 each with 2 players, $30 with 3, $40 with 4.</span></li>
@@ -201,7 +212,7 @@
 
   // ------------------------------------------------------------------ menu (one shared lobby, no codes)
   function menuHtml() {
-    return `${topbar('<a class="hub" href="../../">← All games</a>')}<main class="wrap"><section class="hero">${court}<div class="hin"><h2>Auction draft for 2–4</h2>
+    return `${topbar('<a class="hub" href="../../">← All games</a>')}<main class="wrap"><section class="hero">${title('▶ PRESS START ◀')}<div class="hin"><h2>Auction draft for 2–4</h2>
       <form id="menu-form" autocomplete="off">${nameField()}<button class="go" id="main-btn" type="submit">Create lobby</button></form>
       <p class="mut lobby-info" id="lobby-info">&nbsp;</p>
       <button class="link" id="fresh-btn" data-act="fresh" type="button" hidden>Start a new lobby instead</button>
@@ -242,10 +253,11 @@
   function lobbyHtml() {
     const ps = S.players.filter((p) => !p.has_left);
     const n = Math.min(ps.length, 4);
-    const slot = (i) => { const p = ps[i]; return `<div class="nm" style="background:${col(i)}"><label>${TEAM[i]} team</label>
-      <div class="seatname">${p ? `<span class="who">${esc(p.nickname)}</span>${p.id === S.me ? ' <em>(you)</em>' : ''}${p.connected ? '' : ' <em>(away)</em>'}` : '<span class="waiting">Open</span>'}</div></div>`; };
+    const slot = (i) => { const p = ps[i]; return `<div class="nm${p ? '' : ' empty'}" style="--c:${col(i)}">${p && p.id === S.room.host_id ? '<span class="tag">HOST</span>' : ''}
+      ${p ? `<span class="face"></span><span class="who">${esc(p.nickname)}</span>` : '<span class="face open">?</span><span class="waiting">OPEN</span>'}
+      <label>${TEAM[i]}${p && p.id === S.me ? ' · YOU' : ''}${p && !p.connected ? ' · AWAY' : ''}</label></div>`; };
     const ready = ps.length >= 2 && ps.every((p) => p.connected);
-    return `${topbar(leaveBtn)}<main class="wrap"><section class="hero">${court}<div class="hin"><h2>${ps.length >= 2 ? `Ready to draft · ${n} teams` : 'Waiting for players'}</h2>
+    return `${topbar(leaveBtn)}<main class="wrap"><section class="hero">${title('PLAYER SELECT')}<div class="hin"><h2>${ps.length >= 2 ? `Ready to draft · ${n} teams` : 'Waiting for players'}</h2>
       <div class="names">${[0, 1, 2, 3].map(slot).join('')}</div>
       <p class="mut center money">${ps.length >= 2 ? `${n} players · $${10 * n} each` : '$10 a team for every player · up to 4'}</p>
       ${eraPick()}
@@ -324,7 +336,7 @@
       const what = t.connected === false ? 'Not connected' : blocked ? '' : !r.sold && r.bid === 0 && skips().includes(i) ? 'Skipped this one' : (r.sellnow || []).includes(i) ? 'Tapped Sold now' : small ? '' : 'Bidding on their phone';
       pad = small ? (what ? `<div class="cap st">${what}</div>` : '') : `<div class="rival">${what}</div>`;
     }
-    return `<div class="tp ${mine ? 'mine' : ''}${small ? ' small' : ''}" style="border-top-color:${col(i)}"><div class="th"><h3><span class="who">${esc(t.nickname)}</span></h3><span class="num">$${t.money}</span></div>
+    return `<div class="tp ${mine ? 'mine' : ''}${small ? ' small' : ''}" style="border-top-color:${col(i)}"><div class="th"><span class="face"></span><h3 class="who">${esc(t.nickname)}</h3><span class="num">$${t.money}</span></div>
       <div class="pips lab">${pipsHtml(i)}</div>
       <div class="cap">${mine ? 'You · ' : ''}${cap}</div>${pad}</div>`;
   }
@@ -337,9 +349,11 @@
     const who = stillDrafting()[0]; const mine = who === mySeat(); const tk = takenBy();
     const left = S.room.board.filter((id) => !tk[id]).sort((a, b) => POSS.indexOf(posOf(a)) - POSS.indexOf(posOf(b)) || L[b][2] - L[a][2]);
     if (!mine) return `<section class="pc picking"><h2>BOARD</h2><p class="pk-note">Everyone else is full. <span class="who">${esc(seat(who).nickname)}</span> is picking from the board for $1 each.</p></section>`;
-    return `<section class="pc picking"><h2>PICK FROM THE BOARD</h2><p class="pk-note">Everyone else is full. Take anyone left for $1 each · ${seat(who).open} to go</p>
-      <ul class="pk">${left.map((id) => { const no = S.room.five && hasPos(who, posOf(id)); return `<li class="${no ? 'no' : ''}"><b class="pos">${esc(posOf(id) || '')}</b><span><strong>${esc(L[id][0])}</strong><small>${esc(L[id][1].replace('-', '–'))} · ${statLine(id)}</small></span>
-        <button type="button" data-pick="${id}" ${no || S.room.sold ? 'disabled' : ''}>${no ? 'Have a ' + esc(posOf(id)) : '$1'}</button></li>`; }).join('')}</ul></section>`;
+    return `<section class="pc picking"><h2>PICK FROM THE BOARD</h2><p class="pk-note">Everyone else is full. Take anyone left for $1 each · ${seat(who).open} to go · tap a name for his stats</p>
+      <ul class="pk">${left.map((id) => { const no = S.room.five && hasPos(who, posOf(id)); const p = L[id]; const open = openPick === id; return `<li class="${no ? 'no' : ''}${open ? ' open' : ''}">
+        <button type="button" class="pkrow" data-open="${id}" aria-expanded="${open}"><b class="pos">${esc(posOf(id) || '')}</b><span><strong>${esc(p[0])}</strong><small>${esc(p[1].replace('-', '–'))} · ${statLine(id)}</small></span><i class="chev">${open ? '▾' : '▸'}</i></button>
+        <button type="button" data-pick="${id}" ${no || S.room.sold ? 'disabled' : ''}>${no ? 'Have a ' + esc(posOf(id)) : '$1'}</button>
+        ${open ? `<div class="pkx"><div class="sts">${stat('SCORE', p[2], MAXS[0], '#ff3b3b')}${stat('BOARDS', p[3], MAXS[1], '#38b6ff')}${stat('PASS', p[4], MAXS[2], '#ffd400')}${stat('STEAL', p[5], MAXS[3], '#3cff72', p[8])}${stat('BLOCK', p[6], MAXS[4], '#ff7ad9', p[8])}</div>${p[8] ? '<p class="estn">~ Steals and blocks weren\'t tracked yet: estimated</p>' : ''}</div>` : ''}</li>`; }).join('')}</ul></section>`;
   }
   function boardHtml() {
     const tk = takenBy();
@@ -350,16 +364,27 @@
       <button type="button" class="close" data-act="closeboard">Back to the draft</button></div></div>`;
   }
 
+  // The scoreboard: every team's money, roster spots and what they're up to.
+  function scoreboardHtml() {
+    const r = S.room; const picks = seats().reduce((t, i) => t + seat(i).ros.length, 0);
+    const tile = (i) => {
+      const t = seat(i);
+      const st = t.connected === false ? 'AWAY' : t.open <= 0 ? 'FULL' : picking() ? 'PICKING' : r.lead === i && !r.sold ? 'LEADS' : !r.sold && r.bid === 0 && skips().includes(i) ? 'SKIPPED'
+        : (r.sellnow || []).includes(i) ? 'SOLD NOW ✓' : !canTake(i) ? 'HAS A ' + upPos() : '';
+      const dots = S.room.five ? POSS.map((p) => `<i class="${hasPos(i, p) ? 'on' : ''}"></i>`).join('') : Array.from({ length: SLOTS }, (_, k) => `<i class="${k < t.ros.length ? 'on' : ''}"></i>`).join('');
+      return `<div class="tm${i === mySeat() ? ' me' : ''}${r.lead === i && !r.sold ? ' lead' : ''}" style="--c:${col(i)}"><b>${esc(t.nickname)}</b><span class="m">$${t.money}</span><span class="dots">${dots}</span><span class="st">${st}</span></div>`;
+    };
+    return `<section class="sb"><div class="row" style="--n:${nSeats()}">${seats().map(tile).join('')}</div><div class="led">PICK ${Math.min(picks + 1, 5 * nSeats())} OF ${5 * nSeats()}${r.five ? ' · STARTING FIVE' : ''}${r.fifty ? ' · BOARD OF 50' : ''}</div></section>`;
+  }
+
   function auctionHtml() {
     const r = S.room; const ms = mySeat(); const L0 = r.lead;
     const n = nSeats();
-    const rest = seats().filter((i) => i !== ms);
     const tapped = (r.sellnow || []).includes(ms);
     const sellOk = L0 >= 0 && !r.sold && ms >= 0 && ms !== L0 && !tapped;
-    const teams = n === 2 ? `<div class="teams">${(ms === 1 ? [1, 0] : [0, 1]).map((i) => teamHtml(i)).join('')}</div>`
-      : `<div class="teams many">${ms >= 0 ? teamHtml(ms) : ''}<div class="rivals" style="--n:${rest.length}">${rest.map((i) => teamHtml(i, true)).join('')}</div></div>`;
+    const teams = ms >= 0 ? `<div class="teams">${teamHtml(ms)}</div>` : '';
     const pk = picking() && L;
-    return `${topbar(leaveBtn)}<main class="wrap">${pk ? pickHtml() : cardHtml()}
+    return `${topbar(leaveBtn)}<main class="wrap">${scoreboardHtml()}${pk ? pickHtml() : cardHtml()}
       ${teams}
       <div class="acts${r.fifty ? ' four' : ''}"><button type="button" data-act="skip" ${pk || r.bid > 0 || r.sold || ms < 0 || iSkipped() || soloLeft() === 0 || (ms >= 0 && !canTake(ms)) ? 'disabled' : ''}>${soloLeft() >= 0 ? `Skip (${soloLeft()} left)` : iSkipped() ? 'Skipped' : othersSkipped() ? 'Skip too' : 'Skip'}</button><button type="button" data-act="ros">Rosters</button>${r.fifty ? '<button type="button" data-act="board">Board</button>' : ''}<button type="button" data-act="sellnow" ${sellOk ? '' : 'disabled'}>${tapped ? 'Sold now ✓' : 'Sold now'}</button></div>
       ${r.sold && L ? `<div class="ov"><div style="border-top-color:${col(r.sold.who)}"><h2>${r.sold.who < 0 ? 'SKIP' : 'SOLD!'}</h2><p>${esc(L[r.sold.id][0])}${r.sold.who < 0 ? '' : ' to ' + esc(seat(r.sold.who).nickname) + ' for $' + r.sold.price}</p></div></div>` : ''}
@@ -367,6 +392,9 @@
       ${showRos && L ? `<div class="ov"><div style="border-top-color:var(--ball)"><h2>ROSTERS</h2><div class="rl">${seats().map((i) => `<div><h4 style="color:${col(i)}">${esc(seat(i).nickname)}</h4><ul>${seat(i).ros.length ? seat(i).ros.map((x) => `<li><span>${esc(L[x.id][0])} <small class="pp">${esc(posOf(x.id) || '')}</small></span><b>$${x.price}</b></li>`).join('') : '<li class="mut">No players yet</li>'}</ul></div>`).join('')}</div><p class="foot">Stats are each player's standout season and are approximate. Steals and blocks weren't tracked before 1973-74. For those nine legends they're estimates (marked ~): real counts where researchers found them, otherwise the closest tracked legend at the same position.</p><button type="button" class="close" data-act="closeros">Back to the draft</button></div></div>` : ''}
       <p class="foot outside">A legend only goes by when everyone still drafting skips him. Once all but one have skipped, the last one can take him for $1. ${r.fifty ? 'When every other team has 5, the last player drafting picks anyone left on the board for $1 each.' : 'When every other team has 5, the last player drafting gets one skip for the rest of the draft, then each legend is his for $1.'} "Sold now" ends the clock early once everyone who's been outbid taps it.${r.five ? ' Starting Five: you can\'t bid on a position you already have, positions nobody needs don\'t come up, and when only one team still needs a position, that team can take him for $1 or skip.' : ''}</p></main>`;
   }
+
+  // Final rosters read like a lineup: PG, SG, SF, PF, C (draft order among the same position).
+  const byPos = (ros) => ros.map((x, k) => [x, k]).sort((a, b) => (POSS.indexOf(posOf(a[0].id)) - POSS.indexOf(posOf(b[0].id))) || a[1] - b[1]).map((e) => e[0]);
 
   function doneHtml() {
     const R = S.room.res; const c = R.champ; const mx = Math.max(...R.sc);
@@ -376,10 +404,14 @@
     const card = (i) => `<div class="tc" style="border-top-color:${col(i)}"><h3><span class="who">${nm(i)}</span></h3>
         <div class="num">${R.rec[i]}-${82 - R.rec[i]}</div><div class="mut">${['1st', '2nd', '3rd', '4th'][place(i) - 1]} place</div>
         <div class="mut" style="margin-top:8px">Team rating ${Number(R.sc[i]).toFixed(0)}</div><div class="rb"><i style="width:${(R.sc[i] / mx * 100).toFixed(0)}%;background:${col(i)}"></i></div>
-        <ul>${seat(i).ros.map((x) => `<li><span>${esc(L ? L[x.id][0] : '')} <small class="pp">${esc(posOf(x.id) || '')}</small></span><b>$${x.price}</b></li>`).join('')}</ul>
+        <ul>${byPos(seat(i).ros).map((x) => `<li><span><small class="pp">${esc(posOf(x.id) || '')}</small> ${esc(L ? L[x.id][0] : '')}</span><b>$${x.price}</b></li>`).join('')}</ul>
         <div class="mut" style="margin-top:6px">$${seat(i).money} left over</div></div>`;
-    return `${topbar(leaveBtn)}<main class="wrap"><section class="champ" style="background:${col(c)}"><h2>${nm(c)} win it all</h2>
-      <div style="font-weight:800;font-size:18px;margin-top:6px">Best record · ${R.rec[c]}-${82 - R.rec[c]}${tie ? ' · won the tiebreak on team rating' : ''} · ${modeName()}</div></section>
+    const trophy = `<svg class="troph" viewBox="0 0 24 24" aria-hidden="true" shape-rendering="crispEdges"><path fill="#ffd400" d="M6 2h12v2h3v5h-1v1h-1v1h-2v1h-1v1h-2v3h2v2h2v2H6v-2h2v-2h2v-3H8v-1H7v-1H5v-1H4V9H3V4h3zm-1 2v4h1V4zm13 0v4h1V4z"/><path fill="#c99a00" d="M15 3h2v8h-1v1h-2v1h-1v3h-1v-3h1v-1h2v-1h1V3zm1 14h2v2H8v-1h8z"/><rect x="5" y="20" width="14" height="3" fill="#7a4a1a"/><rect x="5" y="22" width="14" height="1" fill="#4a2a0a"/></svg>`;
+    return `${topbar(leaveBtn)}<main class="wrap"><section class="champ" style="--c:${col(c)}"><h2>CHAMPS!</h2>${trophy}
+      <div class="win"><span class="face"></span><span class="who">${nm(c)}</span></div>
+      <div class="rec">BEST RECORD · ${R.rec[c]}-${82 - R.rec[c]}</div><div class="sub2">${tie ? 'Won the tiebreak on team rating · ' : ''}${modeName()}</div></section>
+      <section class="hs"><h3>FINAL STANDINGS</h3><div class="ln hd"><span></span><span></span><span>RECORD</span><span>RATING</span></div>
+        ${R.seeds.map((i, k) => `<div class="ln" style="--c:${col(i)}"><span>${['1ST', '2ND', '3RD', '4TH'][k]}</span><span class="nmx">${nm(i)}</span><span>${R.rec[i]}-${82 - R.rec[i]}</span><span>${Number(R.sc[i]).toFixed(0)}</span></div>`).join('')}</section>
       <div class="res">${R.seeds.map(card).join('')}</div>
       <p class="foot">Team rating = points + rebounds ×1.2 + assists ×1.5 + steals and blocks ×3, added up for all five. The higher the rating, the more games a team wins. If records tie, the higher team rating wins.</p>
       ${S.room.closes_at ? `<p class="closing">${esc((S.players.find((p) => p.id === S.room.host_id) || {}).nickname || 'The host')} left · this game closes in <b data-closes>${Math.max(0, Math.ceil((S.room.closes_at - now()) / 1000))}</b>s unless someone taps Rematch</p>` : ''}
@@ -423,7 +455,8 @@
     if (ds.era) { sfx.tap(); act('auc_set_era', { p_era: ds.era }, b); return; }
     if (ds.five) { sfx.tap(); act('auc_set_five', { p_on: ds.five === '1' }, b); return; }
     if (ds.fifty) { sfx.tap(); act('auc_set_fifty', { p_on: ds.fifty === '1' }, b); return; }
-    if (ds.pick) { sfx.tap(); act('auc_pick', { p_legend: Number(ds.pick) }, b); return; }
+    if (ds.pick) { sfx.tap(); openPick = null; act('auc_pick', { p_legend: Number(ds.pick) }, b); return; }
+    if (ds.open) { sfx.tap(); openPick = openPick === Number(ds.open) ? null : Number(ds.open); regions = {}; render(); return; }
     if (ds.bid) { sfx.tap(); act('auc_bid', { p_amount: Number(ds.bid) }, b); return; }
     switch (ds.act) {
       case 'start': sfx.tap(); act('auc_start_game', {}, b); break;
