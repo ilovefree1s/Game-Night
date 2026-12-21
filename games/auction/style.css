@@ -140,3 +140,19 @@ body.offline::before{content:'Reconnecting…';position:fixed;top:0;left:0;right
 .pips.lab i{width:100%;flex:none}
 .tp.small .pips.lab b{font-size:8px;height:8px}
 .pp{font-size:11px;font-weight:700;color:var(--mut)}
+/* Board of 50 */
+.acts.four button{font-size:14px;padding:4px}
+.picking h2{margin-bottom:6px}
+.pk-note{margin:0 0 8px;font-size:14px;font-weight:600;color:#fff}
+.pk,.bd{list-style:none;margin:0;padding:0;display:grid;gap:6px;text-align:left}
+.pk{max-height:52vh;overflow:auto}
+.pk li,.bd li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 8px;border:2px solid #ffffff33;background:#1c1c24}
+.pk li span,.bd li span{display:flex;flex-direction:column;min-width:0;font-size:14px;font-weight:700}
+.pk li small,.bd li small{font-size:11px;font-weight:500;opacity:.8}
+.pk .pos,.bd .pos{font-family:'Press Start 2P',monospace;font-weight:400;font-size:10px;color:#06060a;background:#ffd400;padding:4px 5px 3px;min-width:34px;text-align:center}
+.pk button{background:var(--ball);color:#fff;min-height:40px;padding:4px 12px}
+.pk li.no{opacity:.45}
+.bd{max-height:60vh;overflow:auto}
+.bd li{background:var(--soft);border-color:transparent;color:var(--ink)}
+.bd li.gone{opacity:.6}
+.bd em{font-style:normal;font-size:12px;font-weight:800;color:#fff;border-radius:8px;padding:3px 7px;white-space:nowrap}

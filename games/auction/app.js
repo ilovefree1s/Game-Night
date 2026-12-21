@@ -96,7 +96,7 @@
   // ------------------------------------------------------------------ state + sync
   let S = null; let code = store.get('code'); let offset = 0;
   let busy = false; let again = false; let offline = false; let channel = null;
-  let openLobby = null; let showRos = false;
+  let openLobby = null; let showRos = false; let showBoard = false;
 
   const now = () => Date.now() + offset;
   const me = () => (S && S.players.find((p) => p.id === S.me)) || null;
@@ -117,7 +117,7 @@
     S = state; offset = state.now - Date.now();
     code = state.room.code; store.set('code', code);
     subscribe(state.room.id);
-    if (S.room.phase !== 'auction') showRos = false;
+    if (S.room.phase !== 'auction') { showRos = false; showBoard = false; }
     render(); react(prev, state);
     // check in with the server the moment the clock runs out, and when the "Sold!" moment is over
     clearTimeout(wake);
@@ -192,7 +192,8 @@
   const eraCount = (id) => (L ? L.filter((l) => id === 'all' || l[1] >= '2000').length : 0);
   const eraName = () => (ERAS.find((e) => e[0] === (S && S.room.era)) || ERAS[0])[1];
   const POSS = ['PG', 'SG', 'SF', 'PF', 'C'];
-  const modeName = () => eraName() + (S && S.room.five ? ' · Starting Five' : '');
+  const modeName = () => eraName() + (S && S.room.five ? ' · Starting Five' : '') + (S && S.room.fifty ? ' · Board of 50' : '');
+  const fiftyPick = () => `<h3 class="sub">Pool</h3><div class="eras">${[[false, 'Every legend', 'Anyone in the mode can come up'], [true, 'Board of 50', '50 random legends · last one drafting picks for $1']].map(([on, t, sub]) => `<button type="button" data-fifty="${on ? 1 : 0}" class="${!!S.room.fifty === on ? 'on' : ''}" ${isHost() ? '' : 'disabled'}>${t}<small>${sub}</small></button>`).join('')}</div>`;
   const fivePick = () => `<h3 class="sub">Variant</h3><div class="eras">${[[false, 'Any five', 'Draft anyone'], [true, 'Starting Five', 'One PG, SG, SF, PF and C']].map(([on, t, sub]) => `<button type="button" data-five="${on ? 1 : 0}" class="${!!S.room.five === on ? 'on' : ''}" ${isHost() ? '' : 'disabled'}>${t}<small>${sub}</small></button>`).join('')}</div>`;
   const eraPick = () => `<h3 class="sub">Mode</h3><div class="eras">${ERAS.map(([id, t, sub]) => `<button type="button" data-era="${id}" class="${(S.room.era || 'all') === id ? 'on' : ''}" ${isHost() ? '' : 'disabled'}>${t}<small>${sub}${eraCount(id) ? ' · ' + eraCount(id) + ' legends' : ''}</small></button>`).join('')}</div>`;
 
@@ -249,6 +250,7 @@
       <p class="mut center money">${ps.length >= 2 ? `${n} players · $${10 * n} each` : '$10 a team for every player · up to 4'}</p>
       ${eraPick()}
       ${fivePick()}
+      ${fiftyPick()}
       ${isHost() ? `<button class="go" type="button" data-act="start" ${ready ? '' : 'disabled'}>Start the draft</button>
         ${ps.length < 4 ? '<p class="mut center">Everyone else opens Game Night, picks 82-0 Auction and taps Join.</p>' : ''}`
         : `<p class="mut center">Waiting for ${esc((S.players.find((p) => p.id === S.room.host_id) || {}).nickname || 'the host')} to start the draft…</p>`}
@@ -270,11 +272,12 @@
   const onlyMe = () => { const ms = mySeat(); return !!S.room.five && ms >= 0 && canTake(ms) && othersDrafting().length === 0 && stillDrafting().length > 1; };
   const othersSkipped = () => { const o = othersDrafting(); return (mySeat() >= 0 && o.length > 0 && o.every((i) => skips().includes(i))) || onlyMe(); };
   const iSkipped = () => { const ms = mySeat(); return ms >= 0 && skips().includes(ms); };
-  const soloLeft = () => { const ms = mySeat(); return ms >= 0 && seat(ms).open > 0 && stillDrafting().length === 1 ? Math.max(0, 1 - (S.room.solo_skips || 0)) : -1; };
+  const soloLeft = () => { const ms = mySeat(); return !S.room.fifty && ms >= 0 && seat(ms).open > 0 && stillDrafting().length === 1 ? Math.max(0, 1 - (S.room.solo_skips || 0)) : -1; };
   function skipLine() {
     const ms = mySeat(); const solo = soloLeft();
     const others = seats().filter((i) => i !== ms);
     if (solo >= 0) return `${others.length === 1 ? esc(seat(others[0]).nickname) + '\'s team is' : 'Every other team is'} full · ${solo ? '1 skip left' : 'no skips left'}`;
+    if (picking()) return '';
     if (ms >= 0 && seat(ms).open > 0 && !canTake(ms)) return `You already have a ${upPos()}`;
     if (onlyMe()) return `Nobody else needs a ${upPos()} · take him for $1 or skip`;
     if (ms < 0 || !skips().length) return '';
@@ -306,11 +309,11 @@
 
   function teamHtml(i, small) {
     const r = S.room; const t = seat(i); const mine = i === mySeat();
-    const o = t.open; const m = t.max; const lead = r.lead === i; const blocked = o > 0 && !canTake(i); const canTop = o > 0 && m > r.bid && !blocked;
-    const cap = o <= 0 ? 'Roster full' : blocked ? `Has a ${upPos()}` : lead ? 'Leading' : !canTop ? 'Can\'t go higher' : `Max bid $${m}`;
+    const o = t.open; const m = t.max; const lead = r.lead === i; const blocked = o > 0 && !canTake(i) && !picking(); const canTop = o > 0 && m > r.bid && !blocked;
+    const cap = o <= 0 ? 'Roster full' : picking() ? 'Picking from the board' : blocked ? `Has a ${upPos()}` : lead ? 'Leading' : !canTop ? 'Can\'t go higher' : `Max bid $${m}`;
     let pad = '';
     if (mine) {
-      const ok = !r.sold && !lead && canTop; const nb = (n) => Math.min(r.bid + n, m);
+      const ok = !r.sold && !lead && canTop && !picking(); const nb = (n) => Math.min(r.bid + n, m);
       let prev = r.bid;
       if (ok && othersSkipped()) pad = `<div class="pad"><button type="button" class="one" data-bid="1" style="background:${col(i)}">Take him · $1</button></div>`;
       else pad = `<div class="pad">${[[1, ''], [2, ''], [5, ''], [0, 'All in ']].map(([n, lab]) => {
@@ -326,6 +329,27 @@
       <div class="cap">${mine ? 'You · ' : ''}${cap}</div>${pad}</div>`;
   }
 
+  // Board of 50: once every other team is full, the last one drafting picks from what's left for $1.
+  const picking = () => !!S.room.fifty && !!S.room.board && stillDrafting().length === 1;
+  const takenBy = () => { const m = {}; S.players.forEach((p) => p.seat != null && p.ros.forEach((x) => { m[x.id] = { seat: p.seat, price: x.price }; })); return m; };
+  const statLine = (id) => { const p = L[id]; return `${p[2].toFixed(1)} pts · ${p[3].toFixed(1)} reb · ${p[4].toFixed(1)} ast`; };
+  function pickHtml() {
+    const who = stillDrafting()[0]; const mine = who === mySeat(); const tk = takenBy();
+    const left = S.room.board.filter((id) => !tk[id]).sort((a, b) => POSS.indexOf(posOf(a)) - POSS.indexOf(posOf(b)) || L[b][2] - L[a][2]);
+    if (!mine) return `<section class="pc picking"><h2>BOARD</h2><p class="pk-note">Everyone else is full. <span class="who">${esc(seat(who).nickname)}</span> is picking from the board for $1 each.</p></section>`;
+    return `<section class="pc picking"><h2>PICK FROM THE BOARD</h2><p class="pk-note">Everyone else is full. Take anyone left for $1 each · ${seat(who).open} to go</p>
+      <ul class="pk">${left.map((id) => { const no = S.room.five && hasPos(who, posOf(id)); return `<li class="${no ? 'no' : ''}"><b class="pos">${esc(posOf(id) || '')}</b><span><strong>${esc(L[id][0])}</strong><small>${esc(L[id][1].replace('-', '–'))} · ${statLine(id)}</small></span>
+        <button type="button" data-pick="${id}" ${no || S.room.sold ? 'disabled' : ''}>${no ? 'Have a ' + esc(posOf(id)) : '$1'}</button></li>`; }).join('')}</ul></section>`;
+  }
+  function boardHtml() {
+    const tk = takenBy();
+    const ids = [...S.room.board].sort((a, b) => (tk[a] ? 1 : 0) - (tk[b] ? 1 : 0) || POSS.indexOf(posOf(a)) - POSS.indexOf(posOf(b)) || L[b][2] - L[a][2]);
+    const left = ids.filter((id) => !tk[id]).length;
+    return `<div class="ov"><div style="border-top-color:var(--ball)"><h2>BOARD</h2><p class="mut">${left} of 50 still on the board</p>
+      <ul class="bd">${ids.map((id) => `<li class="${tk[id] ? 'gone' : ''}"><b class="pos">${esc(posOf(id) || '')}</b><span>${esc(L[id][0])}<small>${esc(L[id][1].replace('-', '–'))} · ${statLine(id)}</small></span>${tk[id] ? `<em style="background:${col(tk[id].seat)}"><span class="who">${esc(seat(tk[id].seat).nickname)}</span> $${tk[id].price}</em>` : ''}</li>`).join('')}</ul>
+      <button type="button" class="close" data-act="closeboard">Back to the draft</button></div></div>`;
+  }
+
   function auctionHtml() {
     const r = S.room; const ms = mySeat(); const L0 = r.lead;
     const n = nSeats();
@@ -334,12 +358,14 @@
     const sellOk = L0 >= 0 && !r.sold && ms >= 0 && ms !== L0 && !tapped;
     const teams = n === 2 ? `<div class="teams">${(ms === 1 ? [1, 0] : [0, 1]).map((i) => teamHtml(i)).join('')}</div>`
       : `<div class="teams many">${ms >= 0 ? teamHtml(ms) : ''}<div class="rivals" style="--n:${rest.length}">${rest.map((i) => teamHtml(i, true)).join('')}</div></div>`;
-    return `${topbar(leaveBtn)}<main class="wrap">${cardHtml()}
+    const pk = picking() && L;
+    return `${topbar(leaveBtn)}<main class="wrap">${pk ? pickHtml() : cardHtml()}
       ${teams}
-      <div class="acts"><button type="button" data-act="skip" ${r.bid > 0 || r.sold || ms < 0 || iSkipped() || soloLeft() === 0 || (ms >= 0 && !canTake(ms)) ? 'disabled' : ''}>${soloLeft() >= 0 ? `Skip (${soloLeft()} left)` : iSkipped() ? 'Skipped' : othersSkipped() ? 'Skip too' : 'Skip'}</button><button type="button" data-act="ros">Rosters</button><button type="button" data-act="sellnow" ${sellOk ? '' : 'disabled'}>${tapped ? 'Sold now ✓' : 'Sold now'}</button></div>
+      <div class="acts${r.fifty ? ' four' : ''}"><button type="button" data-act="skip" ${pk || r.bid > 0 || r.sold || ms < 0 || iSkipped() || soloLeft() === 0 || (ms >= 0 && !canTake(ms)) ? 'disabled' : ''}>${soloLeft() >= 0 ? `Skip (${soloLeft()} left)` : iSkipped() ? 'Skipped' : othersSkipped() ? 'Skip too' : 'Skip'}</button><button type="button" data-act="ros">Rosters</button>${r.fifty ? '<button type="button" data-act="board">Board</button>' : ''}<button type="button" data-act="sellnow" ${sellOk ? '' : 'disabled'}>${tapped ? 'Sold now ✓' : 'Sold now'}</button></div>
       ${r.sold && L ? `<div class="ov"><div style="border-top-color:${col(r.sold.who)}"><h2>${r.sold.who < 0 ? 'SKIP' : 'SOLD!'}</h2><p>${esc(L[r.sold.id][0])}${r.sold.who < 0 ? '' : ' to ' + esc(seat(r.sold.who).nickname) + ' for $' + r.sold.price}</p></div></div>` : ''}
+      ${showBoard && L && r.board ? boardHtml() : ''}
       ${showRos && L ? `<div class="ov"><div style="border-top-color:var(--ball)"><h2>ROSTERS</h2><div class="rl">${seats().map((i) => `<div><h4 style="color:${col(i)}">${esc(seat(i).nickname)}</h4><ul>${seat(i).ros.length ? seat(i).ros.map((x) => `<li><span>${esc(L[x.id][0])} <small class="pp">${esc(posOf(x.id) || '')}</small></span><b>$${x.price}</b></li>`).join('') : '<li class="mut">No players yet</li>'}</ul></div>`).join('')}</div><p class="foot">Stats are each player's standout season and are approximate. Steals and blocks weren't tracked before 1973-74, so they count as zero for those seasons.</p><button type="button" class="close" data-act="closeros">Back to the draft</button></div></div>` : ''}
-      <p class="foot outside">A legend only goes by when everyone still drafting skips him. Once all but one have skipped, the last one can take him for $1. When every other team has 5, the last player drafting gets one skip for the rest of the draft, then each legend is his for $1. "Sold now" ends the clock early once everyone who's been outbid taps it.${r.five ? ' Starting Five: you can\'t bid on a position you already have, positions nobody needs don\'t come up, and when only one team still needs a position, that team can take him for $1 or skip.' : ''}</p></main>`;
+      <p class="foot outside">A legend only goes by when everyone still drafting skips him. Once all but one have skipped, the last one can take him for $1. ${r.fifty ? 'When every other team has 5, the last player drafting picks anyone left on the board for $1 each.' : 'When every other team has 5, the last player drafting gets one skip for the rest of the draft, then each legend is his for $1.'} "Sold now" ends the clock early once everyone who's been outbid taps it.${r.five ? ' Starting Five: you can\'t bid on a position you already have, positions nobody needs don\'t come up, and when only one team still needs a position, that team can take him for $1 or skip.' : ''}</p></main>`;
   }
 
   function doneHtml() {
@@ -396,6 +422,8 @@
     const ds = b.dataset;
     if (ds.era) { sfx.tap(); act('auc_set_era', { p_era: ds.era }, b); return; }
     if (ds.five) { sfx.tap(); act('auc_set_five', { p_on: ds.five === '1' }, b); return; }
+    if (ds.fifty) { sfx.tap(); act('auc_set_fifty', { p_on: ds.fifty === '1' }, b); return; }
+    if (ds.pick) { sfx.tap(); act('auc_pick', { p_legend: Number(ds.pick) }, b); return; }
     if (ds.bid) { sfx.tap(); act('auc_bid', { p_amount: Number(ds.bid) }, b); return; }
     switch (ds.act) {
       case 'start': sfx.tap(); act('auc_start_game', {}, b); break;
@@ -404,6 +432,8 @@
       case 'sellnow': sfx.tap(); act('auc_sell_now', {}, b); break;
       case 'ros': showRos = true; regions = {}; render(); break;
       case 'closeros': showRos = false; regions = {}; render(); break;
+      case 'board': showBoard = true; regions = {}; render(); break;
+      case 'closeboard': showBoard = false; regions = {}; render(); break;
       case 'rename': renaming = true; regions = {}; render(); { const el = $('#nick-in'); if (el) { el.focus(); el.select(); } } break;
       case 'fresh': enter(true); break;
       case 'leave':
