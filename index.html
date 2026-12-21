@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#120f18">
-  <title>Hamilton Game Night</title>
+  <meta name="theme-color" content="#0b0b14">
+  <title>Game Night</title>
   <meta name="description" content="Party, board and card games to play together on your phones.">
   <!-- App icon: lets phones "Add to Home Screen" and open Game Night full screen -->
   <link rel="manifest" href="manifest.webmanifest">
@@ -17,109 +17,61 @@
   <meta name="apple-mobile-web-app-title" content="Game Night">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Permanent+Marker&family=Tilt+Neon&family=Outfit:wght@500;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Tilt+Neon&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
   <style>
     * { box-sizing: border-box; margin: 0; }
     body {
-      min-height: 100dvh; color: #fff; font-family: 'Outfit', system-ui, sans-serif;
-      padding: calc(34px + env(safe-area-inset-top)) 18px calc(34px + env(safe-area-inset-bottom));
-      /* a dim brick wall */
-      background-color: #120f18;
-      background-image:
-        linear-gradient(rgba(10, 8, 14, 0.55), rgba(10, 8, 14, 0.82)),
-        linear-gradient(335deg, #3a2a2e 23px, transparent 23px), linear-gradient(155deg, #33252a 23px, transparent 23px),
-        linear-gradient(335deg, #3a2a2e 23px, transparent 23px), linear-gradient(155deg, #33252a 23px, transparent 23px);
-      background-size: auto, 58px 58px, 58px 58px, 58px 58px, 58px 58px;
-      background-position: 0 0, 0 2px, 4px 35px, 29px 31px, 34px 6px;
+      min-height: 100dvh; color: #fff; font-family: 'Outfit', system-ui, sans-serif; background: #0b0b14;
+      background-image: radial-gradient(circle at 12% 0, #3b1d6e 0, transparent 46%), radial-gradient(circle at 100% 18%, #0e4a5e 0, transparent 40%);
+      background-repeat: no-repeat; padding: calc(14px + env(safe-area-inset-top)) 0 calc(28px + env(safe-area-inset-bottom));
     }
-    main { max-width: 760px; margin: 0 auto; }
+    main { max-width: 900px; margin: 0 auto; }
+    a { color: inherit; text-decoration: none; }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 16px; min-height: 44px; }
 
-    /* the sign: Hamilton Game Night in neon tubes, ringed with game pieces. It is one drawing (an SVG) so it scales to any phone. */
-    .sign { text-align: center; margin: 0 0 26px; }
-    .sign h1 { font-weight: 400; margin: 0; }
-    .gn-sign { display: block; width: min(100%, 440px); height: auto; margin: -6px auto -4px; overflow: visible; }
-    .gn-sign .pink { stroke: #ffd0e6; filter: drop-shadow(0 0 2px #ff2d92) drop-shadow(0 0 7px #ff2d92) drop-shadow(0 0 18px #ff2d92); }
-    .gn-sign .pink-t { fill: #ffd0e6; filter: drop-shadow(0 0 2px #ff2d92) drop-shadow(0 0 8px #ff2d92) drop-shadow(0 0 22px #ff2d92); }
-    .gn-sign .cyan { stroke: #d4fbff; filter: drop-shadow(0 0 2px #12d6f0) drop-shadow(0 0 7px #12d6f0) drop-shadow(0 0 18px #12d6f0); }
-    .gn-sign .cyan-t { fill: #d4fbff; filter: drop-shadow(0 0 2px #12d6f0) drop-shadow(0 0 8px #12d6f0) drop-shadow(0 0 22px #12d6f0); }
-    .gn-sign .purple { stroke: #e6ccff; filter: drop-shadow(0 0 2px #a23dff) drop-shadow(0 0 7px #a23dff) drop-shadow(0 0 18px #a23dff); }
-    .gn-sign .purple-t { fill: #e6ccff; filter: drop-shadow(0 0 2px #a23dff) drop-shadow(0 0 8px #a23dff) drop-shadow(0 0 22px #a23dff); }
-    .gn-sign .orange { stroke: #ffe0bf; filter: drop-shadow(0 0 2px #ff7a1a) drop-shadow(0 0 7px #ff7a1a) drop-shadow(0 0 18px #ff7a1a); }
-    .gn-sign .orange-t { fill: #ffe0bf; filter: drop-shadow(0 0 2px #ff7a1a) drop-shadow(0 0 8px #ff7a1a) drop-shadow(0 0 22px #ff7a1a); }
-    .gn-sign .yellow { stroke: #fff0b8; filter: drop-shadow(0 0 2px #ffb300) drop-shadow(0 0 7px #ffb300) drop-shadow(0 0 18px #ffb300); }
-    .gn-sign .yellow-t { fill: #fff0b8; filter: drop-shadow(0 0 2px #ffb300) drop-shadow(0 0 8px #ffb300) drop-shadow(0 0 22px #ffb300); }
-    .gn-sign .cream { stroke: #fff6e0; filter: drop-shadow(0 0 2px #ffcf70) drop-shadow(0 0 7px #ffcf70) drop-shadow(0 0 18px #ffcf70); }
-    .gn-sign .cream-t { fill: #fff6e0; filter: drop-shadow(0 0 2px #ffcf70) drop-shadow(0 0 8px #ffcf70) drop-shadow(0 0 22px #ffcf70); }
-    .gn-sign .red { stroke: #ffd0d0; filter: drop-shadow(0 0 2px #ff3b3b) drop-shadow(0 0 7px #ff3b3b) drop-shadow(0 0 18px #ff3b3b); }
-    .gn-sign .red-t { fill: #ffd0d0; filter: drop-shadow(0 0 2px #ff3b3b) drop-shadow(0 0 8px #ff3b3b) drop-shadow(0 0 22px #ff3b3b); }
-    .gn-sign .green { stroke: #d6ffe6; filter: drop-shadow(0 0 2px #19e68c) drop-shadow(0 0 7px #19e68c) drop-shadow(0 0 18px #19e68c); }
-    .gn-sign .green-t { fill: #d6ffe6; filter: drop-shadow(0 0 2px #19e68c) drop-shadow(0 0 8px #19e68c) drop-shadow(0 0 22px #19e68c); }
-    .gn-sign .tube { fill: none; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
-    .gn-sign .pip { stroke-width: 0; fill: #fff; }
-    .gn-sign .orange .pip { fill: #ffe0bf; }
-    .gn-sign .purple .pip { fill: #e6ccff; }
-    .gn-sign text { text-anchor: middle; }
-    .gn-sign .flick { animation: flicker 7s infinite; }
-    /* version number: a small yellow tube under the sign */
-    .version {
-      display: block; font: 400 clamp(17px, 5vw, 22px)/1 'Tilt Neon', sans-serif; letter-spacing: 0.06em; color: #fff7d6;
-      text-shadow: 0 0 6px #ffc400, 0 0 16px #ffc400;
-    }
-    @keyframes flicker { 0%, 41%, 43%, 45%, 100% { opacity: 1; } 42%, 44% { opacity: 0.55; } }
+    /* the title: Game Night in a sunset gradient */
+    .title { width: fit-content; margin: 22px 16px 4px; font: 700 clamp(58px, 17vw, 84px)/0.92 'Fredoka', 'Outfit', sans-serif; letter-spacing: -0.01em;
+      background: linear-gradient(90deg, #ff5fa2, #ffb347 48%, #4fe3ff); -webkit-background-clip: text; background-clip: text; color: transparent; padding-bottom: 4px; }
+    .tag { margin: 0 16px 20px; color: #a9a3c4; font-size: 15px; font-weight: 500; }
 
-    /* the games, two side by side: each a neon sign with its name on top, its picture, and how many can play underneath */
-    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; list-style: none; padding: 0; }
-    @media (min-width: 680px) { .grid { grid-template-columns: repeat(3, 1fr); } }
-    .grid li:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: calc(50% - 7px); }
-    @media (min-width: 680px) { .grid li:last-child:nth-child(odd) { grid-column: auto; justify-self: stretch; width: auto; } }
-    .tile {
-      display: flex; flex-direction: column; align-items: center; height: 100%; padding: 14px 8px 13px; border-radius: 20px; text-decoration: none; color: #fff;
-      background: radial-gradient(circle at 50% 56%, color-mix(in srgb, var(--c) 18%, transparent), rgba(8, 6, 12, 0.62) 70%); border: 3px solid var(--c);
-      box-shadow: 0 0 14px var(--c), inset 0 0 14px color-mix(in srgb, var(--c) 45%, transparent);
-      transition: transform 0.12s, box-shadow 0.12s;
-    }
-    .tile .words { display: contents; }
-    .tile .name { order: 1; }
-    .tile .art { order: 2; display: block; width: 100%; max-width: 168px; margin: 8px 0 9px; }
-    .tile .count { order: 3; margin-top: auto; }
-    .tile .art svg { display: block; width: 100%; height: auto; overflow: visible; }
-    .tile .g { filter: drop-shadow(0 0 2.5px var(--g)) drop-shadow(0 0 7px var(--g)); }
-    .tile .num { font: italic 800 30px 'Outfit', sans-serif; fill: #fff; stroke: #0d0a12; stroke-width: 5px; paint-order: stroke; }
-    .tile .q { font: 400 34px 'Tilt Neon', sans-serif; fill: #fff; filter: drop-shadow(0 0 3px var(--g)) drop-shadow(0 0 8px var(--g)); }
-    .tile .name {
-      position: relative; display: flex; flex-direction: column; justify-content: center; min-height: 2.25em; text-align: center; text-transform: uppercase; transform: rotate(-3deg);
-      font: 400 clamp(20px, 6vw, 27px)/0.98 'Permanent Marker', 'Tilt Neon', sans-serif; letter-spacing: 0.03em; color: #fff;
-      /* white lettering; its black edge, the glow, and the light that runs along the edge are layers behind it (.nm below) */
-    }
-    /* Behind the white letters: a thick black edge with the game's color glowing round it (::before), and on top of
-       that a streak of white light that travels along the outside of the edge every few seconds (::after).
-       The letters stay white and keep a thin black line round them the whole time. */
-    .tile .nm { position: relative; display: block; isolation: isolate; text-shadow: 1.7px 0.0px 0 #000, 1.5px 0.8px 0 #000, 0.9px 1.5px 0 #000, 0.0px 1.7px 0 #000, -0.8px 1.5px 0 #000, -1.5px 0.8px 0 #000, -1.7px 0.0px 0 #000, -1.5px -0.9px 0 #000, -0.9px -1.5px 0 #000, -0.0px -1.7px 0 #000, 0.9px -1.5px 0 #000, 1.5px -0.9px 0 #000; }   /* a thin black line that always stays between the white and the light */
-    .tile .nm::before, .tile .nm::after { content: attr(data-text); white-space: pre-line; position: absolute; inset: 0; z-index: -1; pointer-events: none; text-shadow: none; -webkit-text-stroke: 7.5px #000; }
-    .tile .nm::before { color: #000; text-shadow: 0 0 10px var(--c), 0 0 22px var(--c), 0 0 36px var(--c) !important; }
-    .tile .nm::after {
-      color: transparent; -webkit-text-stroke-color: transparent;
-      background: linear-gradient(100deg, transparent 0 41%, #fff 47%, #fff 53%, transparent 59% 100%) no-repeat;
-      background-size: 300% 100%; background-position: 100% 0; -webkit-background-clip: text; background-clip: text;
-      animation: flare 4.8s ease-in-out infinite; animation-delay: var(--d, 0s);
-    }
-    @keyframes flare { 0%, 45% { background-position: 100% 0; } 80%, 100% { background-position: 0% 0; } }
-    .tile .name.long { font-size: clamp(18px, 5.3vw, 24px); }
-    .tile .name::after { content: ''; display: block; height: 3px; margin: 5px auto 0; width: 76%; border-radius: 4px; background: #fff; border: 2px solid #000; box-sizing: content-box; box-shadow: 0 0 8px var(--c), 0 0 18px var(--c); transform: rotate(-1.5deg); }
-    .tile .count { display: inline-flex; align-items: center; gap: 6px; padding: 2px 13px 2px 10px; border-radius: 999px; border: 1.5px solid rgba(255, 255, 255, 0.75);
-      font: 700 15px/1.4 'Outfit', sans-serif; letter-spacing: 0.04em; box-shadow: 0 0 8px color-mix(in srgb, var(--c) 70%, transparent); background: rgba(0, 0, 0, 0.3); }
-    .tile .count svg { width: 19px; height: 13px; fill: #fff; }
-    .tile:hover, .tile:focus-visible, .tile:active {
-      transform: scale(1.025); outline: none;
-      box-shadow: 0 0 28px var(--c), 0 0 56px color-mix(in srgb, var(--c) 55%, transparent), inset 0 0 20px color-mix(in srgb, var(--c) 65%, transparent);
-    }
+    /* Last played: the game you opened last on this phone, one tap to go back */
+    .feat { margin: 0 16px 24px; padding: 16px; border-radius: 22px; display: flex; gap: 14px; align-items: center;
+      background: linear-gradient(135deg, color-mix(in srgb, var(--c) 26%, transparent), #1b1430 70%); border: 1px solid rgba(255, 255, 255, 0.12); }
+    .feat[hidden] { display: none; }
+    .feat .art { flex: 0 0 min(104px, 28vw); }
+    .feat small { font-weight: 800; font-size: 11px; letter-spacing: 0.14em; color: var(--c); }
+    .feat b { display: block; font: 700 26px/1.05 'Fredoka', 'Outfit', sans-serif; margin: 3px 0; }
+    .feat span.sub { color: #c7c1de; font-size: 14px; }
+    .feat em { display: inline-block; margin-top: 10px; font-weight: 700; font-size: 14px; font-style: normal; background: #fff; color: #111; padding: 7px 16px; border-radius: 999px; }
+
+    /* each group of games is a row you swipe sideways */
+    .sect h2 { margin: 0 16px 10px; font: 700 23px 'Fredoka', 'Outfit', sans-serif; display: flex; align-items: baseline; gap: 10px; }
+    .sect h2 span { font: 500 13px 'Outfit', sans-serif; color: #8e88a8; }
+    .rail { display: flex; gap: 12px; overflow-x: auto; padding: 0 16px 24px; scroll-snap-type: x mandatory; scroll-padding: 0 16px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    .rail::-webkit-scrollbar { display: none; }
+    .cd { flex: 0 0 140px; scroll-snap-align: start; display: flex; flex-direction: column; border-radius: 20px; padding: 12px;
+      background: linear-gradient(180deg, color-mix(in srgb, var(--c) 30%, #15121f), #15121f 75%); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
+      transition: transform 0.12s; }
+    .cd:active, .cd:focus-visible { transform: scale(0.96); outline: none; border-color: var(--c); }
+    .cd b { display: block; margin-top: auto; font: 700 17px/1.05 'Fredoka', 'Outfit', sans-serif; }
+    .cd small, .feat .pl { display: flex; align-items: center; gap: 5px; margin-top: 5px; color: #b5aecd; font-weight: 600; font-size: 12.5px; }
+    .cd small svg, .feat .pl svg { width: 17px; height: 12px; fill: currentColor; }
+    .art { display: block; padding: 4px 6px 10px; }
+    .art svg { display: block; width: 100%; height: auto; overflow: visible; }
+    .art .g { filter: drop-shadow(0 0 2px var(--g)) drop-shadow(0 0 6px var(--g)); }
+    .art .num { font: italic 800 30px 'Outfit', sans-serif; fill: #fff; stroke: #0d0a12; stroke-width: 5px; paint-order: stroke; }
+    .art .q { font: 400 34px 'Tilt Neon', sans-serif; fill: #fff; filter: drop-shadow(0 0 3px var(--g)) drop-shadow(0 0 8px var(--g)); }
+    @media (min-width: 700px) { .cd { flex-basis: 170px; } }
+    .ver { text-align: center; }
+    .version { color: #6f6a88; font-weight: 600; font-size: 12px; letter-spacing: 0.12em; }
 
     /* settings: a gear in the corner, and a name prompt the first time anyone visits */
-    .gear { position: fixed; top: calc(12px + env(safe-area-inset-top)); right: 12px; z-index: 5; width: 46px; height: 46px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.35);
-      background: rgba(8, 6, 12, 0.6); color: #fff; font-size: 22px; cursor: pointer; }
+    .gear { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.09); color: #fff; font-size: 21px; cursor: pointer; }
     .gear:active, .gear:focus-visible { outline: none; border-color: #fff; box-shadow: 0 0 14px #fff; }
-    .hello { margin-top: 14px; font-size: 16px; color: #b9b3c7; background: none; border: 0; font-family: inherit; cursor: pointer; }
-    .hello b { color: #fff; font: 400 20px 'Tilt Neon', sans-serif; text-shadow: 0 0 6px #ffc400, 0 0 16px #ffc400; margin-left: 4px; }
+    .hello { display: flex; align-items: center; gap: 2px; min-width: 0; padding: 4px 14px 4px 4px; border-radius: 999px; border: 0; background: rgba(255, 255, 255, 0.07); color: #fff; font: 700 16px 'Outfit', sans-serif; cursor: pointer; }
+    .hello b { display: flex; align-items: center; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hello b:not(:has(img))::before { content: ''; width: 30px; height: 30px; margin-right: 8px; border-radius: 50%; background: linear-gradient(135deg, #ffb35c, #b84cff); flex: none; }
+    .hello .gn-face { width: 30px; height: 30px; margin: 0 8px 0 0; border-width: 2px; }
     .hello[hidden], .modal[hidden], .ghost-btn[hidden] { display: none; }
     .modal { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; padding: 22px; background: rgba(6, 4, 10, 0.86);
       overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
@@ -165,81 +117,38 @@
     .panel input#music-vol { --c: #ff4fa3; }
     .ghost-btn { background: none; border: 0; color: #b9b3c7; font: inherit; font-size: 15px; text-decoration: underline; cursor: pointer; padding: 4px; }
 
-    @media (min-width: 700px) {
-      .grid { grid-template-columns: repeat(3, 1fr); }
-      .grid li:last-child:nth-child(odd) { grid-column: auto; }
-      .grid li:last-child:nth-child(odd) .tile { flex-direction: column; align-items: stretch; gap: 0; text-align: center; }
-      .grid li:last-child:nth-child(odd) .tile h2 { margin-top: 8px; }
-    }
-    @media (prefers-reduced-motion: reduce) { .gn-sign .flick, .tile .nm::after { animation: none; } .tile { transition: none; } }
+    @media (prefers-reduced-motion: reduce) { .cd { transition: none; } }
   </style>
 </head>
 <body>
   <main>
-    <div class="sign">
-      <!-- Version: bump this number by 0.01 every time the site changes, so everyone can tell they have the latest. -->
-      <h1 aria-label="Hamilton Game Night">
-        <svg class="gn-sign" viewBox="0 0 700 700" aria-hidden="true">
-<ellipse cx="350" cy="372" rx="318" ry="232" class="tube purple" stroke-width="7"/>
-<g class="tube cream" stroke-width="5"><path d="M224.0 106.5L209.1 85.2"/><path d="M230.8 104.1L228.5 78.2"/></g><g class="tube cream" stroke-width="5"><path d="M469.2 104.1L471.5 78.2"/><path d="M476.0 106.5L490.9 85.2"/></g><g class="tube cream" stroke-width="5"><path d="M70.2 373.6L33.5 383.4"/><path d="M70.0 372.0L32.0 372.0"/><path d="M70.2 370.4L33.5 360.6"/></g><g class="tube cream" stroke-width="5"><path d="M629.8 370.4L666.5 360.6"/><path d="M630.0 372.0L668.0 372.0"/><path d="M629.8 373.6L666.5 383.4"/></g>
-<g transform="translate(140 176) rotate(0) scale(1.25)"><g fill="#130e18" stroke="#130e18" stroke-width="16" stroke-linejoin="round"><path d="M0-40c11 0 19 8 19 19c0 4-1 7-3 10c15 4 32 12 32 23c0 9-11 11-25 6l14 36h-24l-13-22l-13 22h-24l14-36c-14 5-25 3-25-6c0-11 17-19 32-23c-2-3-3-6-3-10c0-11 8-19 19-19z"/></g><g class="tube cyan"><path d="M0-40c11 0 19 8 19 19c0 4-1 7-3 10c15 4 32 12 32 23c0 9-11 11-25 6l14 36h-24l-13-22l-13 22h-24l14-36c-14 5-25 3-25-6c0-11 17-19 32-23c-2-3-3-6-3-10c0-11 8-19 19-19z"/></g></g>
-<g transform="translate(408 148) rotate(14) scale(1)"><g fill="#130e18" stroke="#130e18" stroke-width="16" stroke-linejoin="round"><rect x="-40" y="-40" width="80" height="80" rx="11"/><circle cx="-20.0" cy="-20.0" r="4.4" class="pip"/><circle cx="0.0" cy="0.0" r="4.4" class="pip"/><circle cx="20.0" cy="20.0" r="4.4" class="pip"/></g><g class="tube purple"><rect x="-40" y="-40" width="80" height="80" rx="11"/><circle cx="-20.0" cy="-20.0" r="4.4" class="pip"/><circle cx="0.0" cy="0.0" r="4.4" class="pip"/><circle cx="20.0" cy="20.0" r="4.4" class="pip"/></g></g>
-<g transform="translate(318 132) rotate(-10) scale(1)"><g fill="#130e18" stroke="#130e18" stroke-width="16" stroke-linejoin="round"><rect x="-54" y="-54" width="108" height="108" rx="15"/><circle cx="-27.0" cy="-27.0" r="5.9" class="pip"/><circle cx="27.0" cy="-27.0" r="5.9" class="pip"/><circle cx="0.0" cy="0.0" r="5.9" class="pip"/><circle cx="-27.0" cy="27.0" r="5.9" class="pip"/><circle cx="27.0" cy="27.0" r="5.9" class="pip"/></g><g class="tube orange"><rect x="-54" y="-54" width="108" height="108" rx="15"/><circle cx="-27.0" cy="-27.0" r="5.9" class="pip"/><circle cx="27.0" cy="-27.0" r="5.9" class="pip"/><circle cx="0.0" cy="0.0" r="5.9" class="pip"/><circle cx="-27.0" cy="27.0" r="5.9" class="pip"/><circle cx="27.0" cy="27.0" r="5.9" class="pip"/></g></g>
-<g transform="translate(534 160)"><g fill="#130e18" stroke="#130e18" stroke-width="16" stroke-linejoin="round"><path d="M0-44L28-10H13V38H-13V-10H-28Z"/></g><g class="tube green"><path d="M0-44L28-10H13V38H-13V-10H-28Z"/></g></g><g transform="translate(600 186)"><g fill="#130e18" stroke="#130e18" stroke-width="16" stroke-linejoin="round"><path d="M0 44L28 10H13V-38H-13V10H-28Z"/></g><g class="tube red"><path d="M0 44L28 10H13V-38H-13V10H-28Z"/></g></g>
-<text x="350" y="352" font-family="Pacifico, cursive" font-size="132" class="pink-t flick">Hamilton</text>
-<path d="M196 392Q350 360 504 392" class="tube cream" stroke-width="6"/>
-<text x="350" y="488" font-family="Tilt Neon, sans-serif" font-size="104" class="cyan-t">Game Night</text>
-<g transform="translate(108 566) rotate(-26) scale(1)"><g fill="#130e18" stroke="#130e18" stroke-width="16" stroke-linejoin="round"><rect x="-38" y="-54" width="76" height="108" rx="10"/></g><g class="tube cream"><rect x="-38" y="-54" width="76" height="108" rx="10"/></g></g><g transform="translate(134 572) rotate(-12) scale(1)"><g fill="#130e18" stroke="#130e18" stroke-width="16" stroke-linejoin="round"><rect x="-38" y="-54" width="76" height="108" rx="10"/></g><g class="tube cream"><rect x="-38" y="-54" width="76" height="108" rx="10"/></g></g><g transform="translate(166 582) rotate(4) scale(1)"><g fill="#130e18" stroke="#130e18" stroke-width="16" stroke-linejoin="round"><rect x="-38" y="-54" width="76" height="108" rx="10"/></g><g class="tube cream"><rect x="-38" y="-54" width="76" height="108" rx="10"/></g><g class="tube yellow" stroke-width="5"><path d="M0-24l7 15 16 2-12 11 3 16-14-8-14 8 3-16-12-11 16-2z"/></g></g>
-<g transform="translate(318 596)"><circle r="68" fill="#130e18"/><path d="M0 0L60.0 0.0A60 60 0 0 1 42.4 42.4Z" fill="#ff7a1a" opacity=".5"/><path d="M0 0L42.4 42.4A60 60 0 0 1 0.0 60.0Z" fill="#ffb300" opacity=".5"/><path d="M0 0L0.0 60.0A60 60 0 0 1 -42.4 42.4Z" fill="#19e68c" opacity=".5"/><path d="M0 0L-42.4 42.4A60 60 0 0 1 -60.0 0.0Z" fill="#12d6f0" opacity=".5"/><path d="M0 0L-60.0 0.0A60 60 0 0 1 -42.4 -42.4Z" fill="#3d7bff" opacity=".5"/><path d="M0 0L-42.4 -42.4A60 60 0 0 1 -0.0 -60.0Z" fill="#a23dff" opacity=".5"/><path d="M0 0L-0.0 -60.0A60 60 0 0 1 42.4 -42.4Z" fill="#ff2d92" opacity=".5"/><path d="M0 0L42.4 -42.4A60 60 0 0 1 60.0 -0.0Z" fill="#ff3b3b" opacity=".5"/><g class="tube cream" stroke-width="4"><path d="M0 0L60.0 0.0"/><path d="M0 0L42.4 42.4"/><path d="M0 0L0.0 60.0"/><path d="M0 0L-42.4 42.4"/><path d="M0 0L-60.0 0.0"/><path d="M0 0L-42.4 -42.4"/><path d="M0 0L-0.0 -60.0"/><path d="M0 0L42.4 -42.4"/><circle r="60" stroke-width="6"/></g><g class="tube cream" stroke-width="6"><path d="M-6 8L34-32M34-32l-18 3M34-32l-3 18"/></g><circle r="8" fill="#fff"/></g>
-<g transform="translate(458 596) rotate(0) scale(1.15)"><g fill="#130e18" stroke="#130e18" stroke-width="16" stroke-linejoin="round"><circle cx="-4" cy="10" r="30"/><path d="M14-14l10-10 9 9-10 10"/><path d="M28-20c3-9 8-13 15-17"/></g><g class="tube pink"><circle cx="-4" cy="10" r="30"/><path d="M14-14l10-10 9 9-10 10"/><path d="M28-20c3-9 8-13 15-17"/></g><g class="tube yellow" stroke-width="5" transform="scale(1)"><path d="M46-52v9M56-40h-9M53-49l-6 6M53-31l-6-6M37-48l5 5"/></g></g>
-<g transform="translate(592 566) rotate(9) scale(1)"><g fill="#130e18" stroke="#130e18" stroke-width="16" stroke-linejoin="round"><rect x="-46" y="-46" width="92" height="92" rx="14"/></g><g class="tube orange"><rect x="-46" y="-46" width="92" height="92" rx="14"/></g><text x="0" y="24" font-family="Tilt Neon, sans-serif" font-size="70" class="orange-t" transform="rotate(0)">?</text></g>
-        </svg>
-      </h1>
-      <span class="version" aria-label="Version 1.64">v1.64</span>
-      <div><button class="hello" id="hello" hidden></button></div>
-    </div>
-    <!-- Add a new game: copy an <li>, point it at games/<your-game>/, pick a glow color (--c) and a pale tint of it for the lettering (--t), and draw its picture in the 160 x 110 svg. -->
-    <ul class="grid">
-      <li><a class="tile" href="games/over-or-under/" style="--c:#2d8cff;--t:#cfe6ff" aria-label="Over or Under, 3–20 players">
-        <span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#3d9bff" stroke="#3d9bff" stroke-width="3.2" ><path d="M54 12L84 44H68V92H40V44H24Z" fill="rgba(61,155,255,.16)"/></g><g class="g" style="--g:#ff3b5c" stroke="#ff3b5c" stroke-width="3.2" ><path d="M106 100L136 68H120V20H92V68H76Z" fill="rgba(255,59,92,.18)"/></g><text x="80" y="66" class="num" text-anchor="middle">50</text></svg></span>
-        <span class="words"><span class="name long"><span class="nm" data-text="Over or&#10;Under" style="--d:0.0s">Over or<br>Under</span></span><span class="count"><svg viewBox="0 0 20 14" aria-hidden="true"><circle cx="7" cy="4" r="3"/><path d="M1 13c0-3.5 2.6-5.5 6-5.5s6 2 6 5.5z"/><circle cx="14.5" cy="4.6" r="2.4"/><path d="M14.2 8.2c2.9 0 4.8 1.8 4.8 4.8h-4.4c0-1.900-.7-3.500-2-4.500.5-.2 1-.3 1.600-.3z"/></svg>3–20</span></span></a></li>
-      <li><a class="tile" href="games/in-sync/" style="--c:#2dffd0;--t:#c9fff3" aria-label="One Mind, 2–8 players">
-        <span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#2de2ff" stroke="#2de2ff" stroke-width="3" ><path d="M30 98V82C15 73 10 50 21 33C33 15 60 15 69 33C72 40 72 46 70 51L78 63L70 66V75C70 81 64 83 56 81L54 98"/><path d="M29 45c-1-8 9-11 14-6c5-5 14-2 13 6c6 2 5 11-2 12c-2 6-12 6-15 1c-7 3-13-4-10-13z" stroke-width="2.4"/><path d="M43 40v9m-7 3h6m7-6h6" stroke-width="1.8"/></g><g class="g" style="--g:#ff4fd8" stroke="#ff4fd8" stroke-width="3" ><g transform="translate(160 0) scale(-1 1)"><path d="M30 98V82C15 73 10 50 21 33C33 15 60 15 69 33C72 40 72 46 70 51L78 63L70 66V75C70 81 64 83 56 81L54 98"/><path d="M29 45c-1-8 9-11 14-6c5-5 14-2 13 6c6 2 5 11-2 12c-2 6-12 6-15 1c-7 3-13-4-10-13z" stroke-width="2.4"/><path d="M43 40v9m-7 3h6m7-6h6" stroke-width="1.8"/></g></g><g class="g" style="--g:#ffffff" stroke="#ffffff" stroke-width="3.2" ><path d="M72 78h4l3-9 4 18 3-9h4" stroke-width="2.2"/></g></svg></span>
-        <span class="words"><span class="name"><span class="nm" data-text="One&#10;Mind" style="--d:0.4s">One<br>Mind</span></span><span class="count"><svg viewBox="0 0 20 14" aria-hidden="true"><circle cx="7" cy="4" r="3"/><path d="M1 13c0-3.5 2.6-5.5 6-5.5s6 2 6 5.5z"/><circle cx="14.5" cy="4.6" r="2.4"/><path d="M14.2 8.2c2.9 0 4.8 1.8 4.8 4.8h-4.4c0-1.900-.7-3.500-2-4.500.5-.2 1-.3 1.600-.3z"/></svg>2–8</span></span></a></li>
-      <li><a class="tile" href="games/walled-in/" style="--c:#ffb62d;--t:#fff0cf" aria-label="Walled In, 2–4 players">
-        <span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#ffb62d" stroke="#ffb62d" stroke-width="3.2" ><path d="M12 14H66V42M92 14H148V54H122M12 36V98H50M148 74V98H98V80M30 58H50V78M108 30V54" stroke-width="5.5"/></g><g class="g" style="--g:#fff3c4" stroke="#fff3c4" stroke-width="3" ><circle cx="80" cy="46" r="10" fill="rgba(255,214,102,.25)"/><path d="M73 58h14M75 58c1 12-6 20-13 27h36c-7-7-14-15-13-27" fill="rgba(255,214,102,.25)"/><rect x="59" y="85" width="42" height="9" rx="4.5" fill="rgba(255,214,102,.25)"/></g></svg></span>
-        <span class="words"><span class="name"><span class="nm" data-text="Walled&#10;In" style="--d:0.8s">Walled<br>In</span></span><span class="count"><svg viewBox="0 0 20 14" aria-hidden="true"><circle cx="7" cy="4" r="3"/><path d="M1 13c0-3.5 2.6-5.5 6-5.5s6 2 6 5.5z"/><circle cx="14.5" cy="4.6" r="2.4"/><path d="M14.2 8.2c2.9 0 4.8 1.8 4.8 4.8h-4.4c0-1.900-.7-3.500-2-4.500.5-.2 1-.3 1.600-.3z"/></svg>2–4</span></span></a></li>
-      <li><a class="tile" href="games/full-moon/" style="--c:#b06bff;--t:#ecd9ff" aria-label="Full Moon, 5–16 players">
-        <span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#d9c2ff" stroke="#d9c2ff" stroke-width="3" ><circle cx="66" cy="48" r="40" fill="rgba(176,107,255,.3)"/><circle cx="50" cy="36" r="7" stroke-width="1.8" opacity=".7"/><circle cx="78" cy="30" r="4" stroke-width="1.8" opacity=".7"/><circle cx="58" cy="62" r="5" stroke-width="1.8" opacity=".7"/></g><g class="g" style="--g:#b06bff" stroke="#b06bff" stroke-width="2.4" fill="#0d0a12"><path d="M8 104L18 78L28 104ZM24 104L33 84L42 104ZM134 104L142 82L150 104Z"/><path d="M66 104L84 94H142L152 104Z"/><path d="M94 95L96 72L93 59L88 47L93 44L84 29L92 32L99 37L103 26L108 39L114 53L125 73L129 87L140 90L131 95Z"/></g></svg></span>
-        <span class="words"><span class="name"><span class="nm" data-text="Full&#10;Moon" style="--d:1.2s">Full<br>Moon</span></span><span class="count"><svg viewBox="0 0 20 14" aria-hidden="true"><circle cx="7" cy="4" r="3"/><path d="M1 13c0-3.5 2.6-5.5 6-5.5s6 2 6 5.5z"/><circle cx="14.5" cy="4.6" r="2.4"/><path d="M14.2 8.2c2.9 0 4.8 1.8 4.8 4.8h-4.4c0-1.900-.7-3.500-2-4.500.5-.2 1-.3 1.600-.3z"/></svg>5–16</span></span></a></li>
-      <li><a class="tile" href="games/fake-it/" style="--c:#ff3d7f;--t:#ffd3e2" aria-label="Fake It, 3–12 players">
-        <span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#ff5fae" stroke="#ff5fae" stroke-width="3" fill="rgba(255,61,127,.16)"><g transform="translate(56 64) rotate(-12)"><path d="M-24-26C-8-33 8-33 24-26C27 2 17 24 0 32C-17 24-27 2-24-26Z"/><path d="M-15-10q5-6 10 0M5-10q5-6 10 0M-13 8q13 14 26 0" stroke-width="2.6"/></g></g><g class="g" style="--g:#d05bff" stroke="#d05bff" stroke-width="3" fill="#0d0a12"><g transform="translate(106 66) rotate(12)"><path d="M-24-26C-8-33 8-33 24-26C27 2 17 24 0 32C-17 24-27 2-24-26Z"/><path d="M-15-8q5-6 10 0M5-8q5-6 10 0M-12 16q12-12 24 0" stroke-width="2.6"/></g></g><text x="82" y="30" class="q" text-anchor="middle" style="--g:#ff5fae">?</text></svg></span>
-        <span class="words"><span class="name"><span class="nm" data-text="Fake&#10;It" style="--d:1.6s">Fake<br>It</span></span><span class="count"><svg viewBox="0 0 20 14" aria-hidden="true"><circle cx="7" cy="4" r="3"/><path d="M1 13c0-3.5 2.6-5.5 6-5.5s6 2 6 5.5z"/><circle cx="14.5" cy="4.6" r="2.4"/><path d="M14.2 8.2c2.9 0 4.8 1.8 4.8 4.8h-4.4c0-1.900-.7-3.500-2-4.500.5-.2 1-.3 1.600-.3z"/></svg>3–12</span></span></a></li>
-      <li><a class="tile" href="games/short-fuse/" style="--c:#ff5a36;--t:#ffd9c9" aria-label="Short Fuse, 2–12 players">
-        <span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#ff5a36" stroke="#ff5a36" stroke-width="3.4" ><circle cx="72" cy="64" r="34" fill="#0d0a12"/><path d="M92 36l10-10 10 10-10 10" fill="#0d0a12"/><path d="M108 30c4-10 10-14 18-16"/></g><g class="g" style="--g:#ffffff" stroke="#ffffff" stroke-width="3.2" ><path d="M52 56l16 6-14 6zM92 56l-16 6 14 6z" fill="#fff" stroke-width="1"/><path d="M60 82q12-8 24 0" stroke-width="2.6"/></g><g class="g" style="--g:#ffd447" stroke="#ffd447" stroke-width="3.2" ><path d="M134 4v8M146 14h-8M143 6l-5 5M143 22l-5-5M126 6l4 5M122 16h6M128 24l3-5" stroke-width="2.8"/></g></svg></span>
-        <span class="words"><span class="name long"><span class="nm" data-text="Short&#10;Fuse" style="--d:2.0s">Short<br>Fuse</span></span><span class="count"><svg viewBox="0 0 20 14" aria-hidden="true"><circle cx="7" cy="4" r="3"/><path d="M1 13c0-3.5 2.6-5.5 6-5.5s6 2 6 5.5z"/><circle cx="14.5" cy="4.6" r="2.4"/><path d="M14.2 8.2c2.9 0 4.8 1.8 4.8 4.8h-4.4c0-1.900-.7-3.500-2-4.500.5-.2 1-.3 1.600-.3z"/></svg>2–12</span></span></a></li>
-      <li><a class="tile" href="games/wrong-question/" style="--c:#a6ff4d;--t:#e8ffd0" aria-label="Wrong Question, 3–12 players">
-        <span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#7dff5a" stroke="#7dff5a" stroke-width="3.2" ><path d="M22 14H78Q90 14 90 26V52Q90 64 78 64H50L36 80V64H22Q10 64 10 52V26Q10 14 22 14Z" fill="rgba(125,255,90,.12)"/></g><g class="g" style="--g:#ffd447" stroke="#ffd447" stroke-width="3.2" ><path d="M84 44H138Q150 44 150 56V78Q150 90 138 90H128V104L112 90H84Q72 90 72 78V56Q72 44 84 44Z" fill="#0d0a12"/></g><text x="50" y="52" class="q" text-anchor="middle" style="--g:#7dff5a;font-size:36px">?</text><text x="111" y="80" class="q" text-anchor="middle" style="--g:#ffd447;font-size:34px">≠</text></svg></span>
-        <span class="words"><span class="name long"><span class="nm" data-text="Wrong&#10;Question" style="--d:2.4s">Wrong<br>Question</span></span><span class="count"><svg viewBox="0 0 20 14" aria-hidden="true"><circle cx="7" cy="4" r="3"/><path d="M1 13c0-3.5 2.6-5.5 6-5.5s6 2 6 5.5z"/><circle cx="14.5" cy="4.6" r="2.4"/><path d="M14.2 8.2c2.9 0 4.8 1.8 4.8 4.8h-4.4c0-1.900-.7-3.500-2-4.500.5-.2 1-.3 1.600-.3z"/></svg>3–12</span></span></a></li>
-      <li><a class="tile" href="games/dragons-path/" style="--c:#19e68c;--t:#cdffe8" aria-label="Dragon’s Path, 2–8 players">
-        <span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#19e68c" stroke="#7dffc0" stroke-width="3"><rect x="34" y="9" width="92" height="92" rx="10" fill="rgba(25,230,140,.1)"/></g><g class="g" style="--g:#19e68c" stroke="#eafff5" stroke-width="5"><path d="M64.6 9.0C64.6 40.3 95.4 40.3 95.4 9.0"/><path d="M126.0 39.6C94.7 39.6 64.6 69.7 64.6 101.0"/><path d="M126.0 70.4C94.7 70.4 65.3 70.4 34.0 70.4"/><path d="M95.4 101.0C95.4 69.7 65.3 39.6 34.0 39.6"/></g><g class="g" style="--g:#ff4d6d"><circle cx="34.0" cy="39.6" r="8" fill="#ff4d6d" stroke="#fff" stroke-width="2.4"/></g><g class="g" style="--g:#3d9bff"><circle cx="95.4" cy="101.0" r="8" fill="#3d9bff" stroke="#fff" stroke-width="2.4"/></g></svg></span>
-        <span class="words"><span class="name long"><span class="nm" data-text="Dragon’s&#10;Path" style="--d:2.8s">Dragon’s<br>Path</span></span><span class="count"><svg viewBox="0 0 20 14" aria-hidden="true"><circle cx="7" cy="4" r="3"/><path d="M1 13c0-3.5 2.6-5.5 6-5.5s6 2 6 5.5z"/><circle cx="14.5" cy="4.6" r="2.4"/><path d="M14.2 8.2c2.9 0 4.8 1.8 4.8 4.8h-4.4c0-1.900-.7-3.500-2-4.500.5-.2 1-.3 1.600-.3z"/></svg>2–8</span></span></a></li>
-      <li><a class="tile" href="games/inkception/" style="--c:#f2ff3d;--t:#fbffc9" aria-label="Inkception, 2–6 players">
-        <span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#a56bff" stroke="#a56bff" stroke-width="3" ><path d="M22 84C10 78 14 62 28 64C30 52 48 52 50 64C64 58 74 72 62 82C72 92 58 104 46 96C38 106 20 100 22 84Z" fill="rgba(165,107,255,.35)"/><circle cx="84" cy="92" r="4" fill="#a56bff"/><circle cx="14" cy="50" r="3.4" fill="#a56bff"/></g><g class="g" style="--g:#3d9bff" stroke="#3d9bff" stroke-width="3.2" ><circle cx="70" cy="50" r="3.6" fill="#3d9bff"/><circle cx="96" cy="100" r="2.6" fill="#3d9bff"/><path d="M8 96l6 4" stroke-width="3"/></g><g transform="translate(42 82) rotate(-42)"><g class="g" style="--g:#a56bff" stroke="#d9c2ff" stroke-width="2.6" fill="#a56bff"><path d="M-2 0C6-11 18-12 28-9V9C18 12 6 11-2 0Z"/></g><g class="g" style="--g:#ffffff" stroke="#f1f1ff" stroke-width="2.6" fill="#0d0a12"><path d="M28-9H44V9H28Z"/><path d="M33-9V9M39-9V9" stroke-width="1.6"/></g><g class="g" style="--g:#ffd447" stroke="#ffe27a" stroke-width="3" fill="rgba(255,212,71,.22)"><path d="M44-7.500L104-4Q111 0 104 4L44 7.500Z"/></g></g></svg></span>
-        <span class="words"><span class="name long"><span class="nm" data-text="Inkception" style="--d:3.2s">Inkception</span></span><span class="count"><svg viewBox="0 0 20 14" aria-hidden="true"><circle cx="7" cy="4" r="3"/><path d="M1 13c0-3.5 2.6-5.5 6-5.5s6 2 6 5.5z"/><circle cx="14.5" cy="4.6" r="2.4"/><path d="M14.2 8.2c2.9 0 4.8 1.8 4.8 4.8h-4.4c0-1.900-.7-3.500-2-4.500.5-.2 1-.3 1.600-.3z"/></svg>2–6</span></span></a></li>
-      <li><a class="tile" href="games/station-zero/" style="--c:#3d9bff;--t:#d6e9ff" aria-label="Station Zero, 1–4 players">
-        <span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#3d9bff" stroke="#9fd0ff" stroke-width="3"><circle cx="80" cy="55" r="44" fill="rgba(61,155,255,.1)"/><path d="M80 11V30M80 80V99M36 55H55M105 55H124"/></g><g class="g" style="--g:#3dff8b" stroke="#7dffb0" stroke-width="3"><rect x="20" y="8" width="26" height="18" rx="4" fill="rgba(61,255,139,.2)"/><rect x="114" y="84" width="26" height="18" rx="4" fill="rgba(61,255,139,.2)"/></g><g class="g" style="--g:#ffd447" stroke="#ffe27a" stroke-width="3"><rect x="114" y="8" width="26" height="18" rx="4" fill="rgba(255,212,71,.2)"/><rect x="20" y="84" width="26" height="18" rx="4" fill="rgba(255,212,71,.2)"/></g><g class="g" style="--g:#ff4d6d" stroke="#ff8a9b" stroke-width="3.4"><circle cx="80" cy="55" r="24" fill="rgba(255,77,109,.14)"/><path d="M80 39L94 55L80 71L66 55Z" fill="#ff4d6d" stroke="#fff" stroke-width="2.4"/></g><circle cx="80" cy="55" r="4" fill="#0d0a12"/></svg></span>
-        <span class="words"><span class="name long"><span class="nm" data-text="Station&#10;Zero" style="--d:3.6s">Station<br>Zero</span></span><span class="count"><svg viewBox="0 0 20 14" aria-hidden="true"><circle cx="7" cy="4" r="3"/><path d="M1 13c0-3.5 2.6-5.5 6-5.5s6 2 6 5.5z"/><circle cx="14.5" cy="4.6" r="2.4"/><path d="M14.2 8.2c2.9 0 4.8 1.8 4.8 4.8h-4.4c0-1.900-.7-3.500-2-4.500.5-.2 1-.3 1.600-.3z"/></svg>1–4</span></span></a></li>
-      <li><a class="tile" href="games/auction/" style="--c:#ff6b1a;--t:#ffe0c9" aria-label="82-0 Auction, 2 to 4 players">
-        <span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#ff6b1a" stroke="#ffb27f" stroke-width="3.2"><circle cx="80" cy="56" r="38" fill="rgba(255,107,26,.18)"/><path d="M80 18V94M42 56H118"/><path d="M53 29Q70 56 53 83M107 29Q90 56 107 83"/></g><g class="g" style="--g:#e5383b" stroke="#ff8a8c" stroke-width="3"><rect x="10" y="12" width="26" height="34" rx="4" fill="rgba(229,56,59,.2)"/><path d="M23 21v16M19 25q4-4 8 0t-8 4q4 4 8 0"/></g><g class="g" style="--g:#1f6fe0" stroke="#7fb0ff" stroke-width="3"><rect x="124" y="64" width="26" height="34" rx="4" fill="rgba(31,111,224,.2)"/><path d="M137 73v16M133 77q4-4 8 0t-8 4q4 4 8 0"/></g></svg></span>
-        <span class="words"><span class="name long"><span class="nm" data-text="82-0&#10;Auction" style="--d:4.2s">82-0<br>Auction</span></span><span class="count"><svg viewBox="0 0 20 14" aria-hidden="true"><circle cx="7" cy="4" r="3"/><path d="M1 13c0-3.5 2.6-5.5 6-5.5s6 2 6 5.5z"/><circle cx="14.5" cy="4.6" r="2.4"/><path d="M14.2 8.2c2.9 0 4.8 1.8 4.8 4.8h-4.4c0-1.900-.7-3.500-2-4.500.5-.2 1-.3 1.600-.3z"/></svg>2–4</span></span></a></li>
-      <li><a class="tile" href="games/football/" style="--c:#22c55e;--t:#d4ffe4" aria-label="17-0 Auction, 2 to 4 players">
-        <span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#ffd400" stroke="#ffe27a" stroke-width="3.4"><path d="M118 104V70M98 70H138M98 70V34M138 70V34"/></g><g class="g" style="--g:#c8742c" stroke="#f0b27a" stroke-width="3.2"><g transform="rotate(-30 66 58)"><ellipse cx="66" cy="58" rx="44" ry="26" fill="rgba(200,116,44,.28)"/><path d="M30 46Q24 58 30 70M102 46Q108 58 102 70"/></g></g><g class="g" style="--g:#ffffff" stroke="#ffffff" stroke-width="3"><g transform="rotate(-30 66 58)"><path d="M48 58H84M54 52V64M62 52V64M70 52V64M78 52V64"/></g></g><g class="g" style="--g:#22c55e" stroke="#8cffb4" stroke-width="3"><rect x="8" y="10" width="26" height="34" rx="4" fill="rgba(34,197,94,.2)"/><path d="M21 19v16M17 23q4-4 8 0t-8 4q4 4 8 0"/></g></svg></span>
-        <span class="words"><span class="name long"><span class="nm" data-text="17-0&#10;Auction" style="--d:3.9s">17-0<br>Auction</span></span><span class="count"><svg viewBox="0 0 20 14" aria-hidden="true"><circle cx="7" cy="4" r="3"/><path d="M1 13c0-3.5 2.6-5.5 6-5.5s6 2 6 5.5z"/><circle cx="14.5" cy="4.6" r="2.4"/><path d="M14.2 8.2c2.9 0 4.8 1.8 4.8 4.8h-4.4c0-1.900-.7-3.500-2-4.500.5-.2 1-.3 1.600-.3z"/></svg>2–4</span></span></a></li>
-    </ul>
+    <header class="top">
+      <button class="hello" id="hello" type="button" hidden></button>
+      <button class="gear" id="open-settings" type="button" aria-label="Settings">⚙</button>
+    </header>
+    <h1 class="title">Game<br>Night</h1>
+    <p class="tag">11 games · grab your phones</p>
+    <a class="feat" id="last" hidden></a>
+      <section class="sect"><h2>Party<span>big groups</span></h2><div class="rail">
+          <a class="cd" href="games/over-or-under/" style="--c:#2d8cff" data-game="Over or Under" data-players="3–20" aria-label="Over or Under, 3 to 20 players"><span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#3d9bff" stroke="#3d9bff" stroke-width="3.2" ><path d="M54 12L84 44H68V92H40V44H24Z" fill="rgba(61,155,255,.16)"/></g><g class="g" style="--g:#ff3b5c" stroke="#ff3b5c" stroke-width="3.2" ><path d="M106 100L136 68H120V20H92V68H76Z" fill="rgba(255,59,92,.18)"/></g><text x="80" y="66" class="num" text-anchor="middle">50</text></svg></span><b>Over or Under</b><small><svg viewBox="0 0 20 14" aria-hidden="true"><circle cx="7" cy="4" r="3"/><path d="M1 13c0-3.5 2.6-5.5 6-5.5s6 2 6 5.5z"/><circle cx="14.5" cy="4.6" r="2.4"/><path d="M14.2 8.2c2.9 0 4.8 1.8 4.8 4.8h-4.4c0-1.9-.7-3.5-2-4.5.5-.2 1-.3 1.6-.3z"/></svg>3–20</small></a>
+          <a class="cd" href="games/full-moon/" style="--c:#b06bff" data-game="Full Moon" data-players="5–16" aria-label="Full Moon, 5 to 16 players"><span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#d9c2ff" stroke="#d9c2ff" stroke-width="3" ><circle cx="66" cy="48" r="40" fill="rgba(176,107,255,.3)"/><circle cx="50" cy="36" r="7" stroke-width="1.8" opacity=".7"/><circle cx="78" cy="30" r="4" stroke-width="1.8" opacity=".7"/><circle cx="58" cy="62" r="5" stroke-width="1.8" opacity=".7"/></g><g class="g" style="--g:#b06bff" stroke="#b06bff" stroke-width="2.4" fill="#0d0a12"><path d="M8 104L18 78L28 104ZM24 104L33 84L42 104ZM134 104L142 82L150 104Z"/><path d="M66 104L84 94H142L152 104Z"/><path d="M94 95L96 72L93 59L88 47L93 44L84 29L92 32L99 37L103 26L108 39L114 53L125 73L129 87L140 90L131 95Z"/></g></svg></span><b>Full Moon</b><small><svg viewBox="0 0 20 14" aria-hidden="true"><circle cx="7" cy="4" r="3"/><path d="M1 13c0-3.5 2.6-5.5 6-5.5s6 2 6 5.5z"/><circle cx="14.5" cy="4.6" r="2.4"/><path d="M14.2 8.2c2.9 0 4.8 1.8 4.8 4.8h-4.4c0-1.9-.7-3.5-2-4.5.5-.2 1-.3 1.6-.3z"/></svg>5–16</small></a>
+          <a class="cd" href="games/fake-it/" style="--c:#ff3d7f" data-game="Fake It" data-players="3–12" aria-label="Fake It, 3 to 12 players"><span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#ff5fae" stroke="#ff5fae" stroke-width="3" fill="rgba(255,61,127,.16)"><g transform="translate(56 64) rotate(-12)"><path d="M-24-26C-8-33 8-33 24-26C27 2 17 24 0 32C-17 24-27 2-24-26Z"/><path d="M-15-10q5-6 10 0M5-10q5-6 10 0M-13 8q13 14 26 0" stroke-width="2.6"/></g></g><g class="g" style="--g:#d05bff" stroke="#d05bff" stroke-width="3" fill="#0d0a12"><g transform="translate(106 66) rotate(12)"><path d="M-24-26C-8-33 8-33 24-26C27 2 17 24 0 32C-17 24-27 2-24-26Z"/><path d="M-15-8q5-6 10 0M5-8q5-6 10 0M-12 16q12-12 24 0" stroke-width="2.6"/></g></g><text x="82" y="30" class="q" text-anchor="middle" style="--g:#ff5fae">?</text></svg></span><b>Fake It</b><small><svg viewBox="0 0 20 14" aria-hidden="true"><circle cx="7" cy="4" r="3"/><path d="M1 13c0-3.5 2.6-5.5 6-5.5s6 2 6 5.5z"/><circle cx="14.5" cy="4.6" r="2.4"/><path d="M14.2 8.2c2.9 0 4.8 1.8 4.8 4.8h-4.4c0-1.9-.7-3.5-2-4.5.5-.2 1-.3 1.6-.3z"/></svg>3–12</small></a>
+          <a class="cd" href="games/short-fuse/" style="--c:#ff5a36" data-game="Short Fuse" data-players="2–12" aria-label="Short Fuse, 2 to 12 players"><span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#ff5a36" stroke="#ff5a36" stroke-width="3.4" ><circle cx="72" cy="64" r="34" fill="#0d0a12"/><path d="M92 36l10-10 10 10-10 10" fill="#0d0a12"/><path d="M108 30c4-10 10-14 18-16"/></g><g class="g" style="--g:#ffffff" stroke="#ffffff" stroke-width="3.2" ><path d="M52 56l16 6-14 6zM92 56l-16 6 14 6z" fill="#fff" stroke-width="1"/><path d="M60 82q12-8 24 0" stroke-width="2.6"/></g><g class="g" style="--g:#ffd447" stroke="#ffd447" stroke-width="3.2" ><path d="M134 4v8M146 14h-8M143 6l-5 5M143 22l-5-5M126 6l4 5M122 16h6M128 24l3-5" stroke-width="2.8"/></g></svg></span><b>Short Fuse</b><small><svg viewBox="0 0 20 14" aria-hidden="true"><circle cx="7" cy="4" r="3"/><path d="M1 13c0-3.5 2.6-5.5 6-5.5s6 2 6 5.5z"/><circle cx="14.5" cy="4.6" r="2.4"/><path d="M14.2 8.2c2.9 0 4.8 1.8 4.8 4.8h-4.4c0-1.9-.7-3.5-2-4.5.5-.2 1-.3 1.6-.3z"/></svg>2–12</small></a>
+          <a class="cd" href="games/wrong-question/" style="--c:#a6ff4d" data-game="Wrong Question" data-players="3–12" aria-label="Wrong Question, 3 to 12 players"><span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#7dff5a" stroke="#7dff5a" stroke-width="3.2" ><path d="M22 14H78Q90 14 90 26V52Q90 64 78 64H50L36 80V64H22Q10 64 10 52V26Q10 14 22 14Z" fill="rgba(125,255,90,.12)"/></g><g class="g" style="--g:#ffd447" stroke="#ffd447" stroke-width="3.2" ><path d="M84 44H138Q150 44 150 56V78Q150 90 138 90H128V104L112 90H84Q72 90 72 78V56Q72 44 84 44Z" fill="#0d0a12"/></g><text x="50" y="52" class="q" text-anchor="middle" style="--g:#7dff5a;font-size:36px">?</text><text x="111" y="80" class="q" text-anchor="middle" style="--g:#ffd447;font-size:34px">≠</text></svg></span><b>Wrong Question</b><small><svg viewBox="0 0 20 14" aria-hidden="true"><circle cx="7" cy="4" r="3"/><path d="M1 13c0-3.5 2.6-5.5 6-5.5s6 2 6 5.5z"/><circle cx="14.5" cy="4.6" r="2.4"/><path d="M14.2 8.2c2.9 0 4.8 1.8 4.8 4.8h-4.4c0-1.9-.7-3.5-2-4.5.5-.2 1-.3 1.6-.3z"/></svg>3–12</small></a>
+      </div></section>
+      <section class="sect"><h2>Think<span>strategy &amp; co-op</span></h2><div class="rail">
+          <a class="cd" href="games/in-sync/" style="--c:#2dffd0" data-game="One Mind" data-players="2–8" aria-label="One Mind, 2 to 8 players"><span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#2de2ff" stroke="#2de2ff" stroke-width="3" ><path d="M30 98V82C15 73 10 50 21 33C33 15 60 15 69 33C72 40 72 46 70 51L78 63L70 66V75C70 81 64 83 56 81L54 98"/><path d="M29 45c-1-8 9-11 14-6c5-5 14-2 13 6c6 2 5 11-2 12c-2 6-12 6-15 1c-7 3-13-4-10-13z" stroke-width="2.4"/><path d="M43 40v9m-7 3h6m7-6h6" stroke-width="1.8"/></g><g class="g" style="--g:#ff4fd8" stroke="#ff4fd8" stroke-width="3" ><g transform="translate(160 0) scale(-1 1)"><path d="M30 98V82C15 73 10 50 21 33C33 15 60 15 69 33C72 40 72 46 70 51L78 63L70 66V75C70 81 64 83 56 81L54 98"/><path d="M29 45c-1-8 9-11 14-6c5-5 14-2 13 6c6 2 5 11-2 12c-2 6-12 6-15 1c-7 3-13-4-10-13z" stroke-width="2.4"/><path d="M43 40v9m-7 3h6m7-6h6" stroke-width="1.8"/></g></g><g class="g" style="--g:#ffffff" stroke="#ffffff" stroke-width="3.2" ><path d="M72 78h4l3-9 4 18 3-9h4" stroke-width="2.2"/></g></svg></span><b>One Mind</b><small><svg viewBox="0 0 20 14" aria-hidden="true"><circle cx="7" cy="4" r="3"/><path d="M1 13c0-3.5 2.6-5.5 6-5.5s6 2 6 5.5z"/><circle cx="14.5" cy="4.6" r="2.4"/><path d="M14.2 8.2c2.9 0 4.8 1.8 4.8 4.8h-4.4c0-1.9-.7-3.5-2-4.5.5-.2 1-.3 1.6-.3z"/></svg>2–8</small></a>
+          <a class="cd" href="games/walled-in/" style="--c:#ffb62d" data-game="Walled In" data-players="2–4" aria-label="Walled In, 2 to 4 players"><span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#ffb62d" stroke="#ffb62d" stroke-width="3.2" ><path d="M12 14H66V42M92 14H148V54H122M12 36V98H50M148 74V98H98V80M30 58H50V78M108 30V54" stroke-width="5.5"/></g><g class="g" style="--g:#fff3c4" stroke="#fff3c4" stroke-width="3" ><circle cx="80" cy="46" r="10" fill="rgba(255,214,102,.25)"/><path d="M73 58h14M75 58c1 12-6 20-13 27h36c-7-7-14-15-13-27" fill="rgba(255,214,102,.25)"/><rect x="59" y="85" width="42" height="9" rx="4.5" fill="rgba(255,214,102,.25)"/></g></svg></span><b>Walled In</b><small><svg viewBox="0 0 20 14" aria-hidden="true"><circle cx="7" cy="4" r="3"/><path d="M1 13c0-3.5 2.6-5.5 6-5.5s6 2 6 5.5z"/><circle cx="14.5" cy="4.6" r="2.4"/><path d="M14.2 8.2c2.9 0 4.8 1.8 4.8 4.8h-4.4c0-1.9-.7-3.5-2-4.5.5-.2 1-.3 1.6-.3z"/></svg>2–4</small></a>
+          <a class="cd" href="games/dragons-path/" style="--c:#19e68c" data-game="Dragon’s Path" data-players="2–8" aria-label="Dragon’s Path, 2 to 8 players"><span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#19e68c" stroke="#7dffc0" stroke-width="3"><rect x="34" y="9" width="92" height="92" rx="10" fill="rgba(25,230,140,.1)"/></g><g class="g" style="--g:#19e68c" stroke="#eafff5" stroke-width="5"><path d="M64.6 9.0C64.6 40.3 95.4 40.3 95.4 9.0"/><path d="M126.0 39.6C94.7 39.6 64.6 69.7 64.6 101.0"/><path d="M126.0 70.4C94.7 70.4 65.3 70.4 34.0 70.4"/><path d="M95.4 101.0C95.4 69.7 65.3 39.6 34.0 39.6"/></g><g class="g" style="--g:#ff4d6d"><circle cx="34.0" cy="39.6" r="8" fill="#ff4d6d" stroke="#fff" stroke-width="2.4"/></g><g class="g" style="--g:#3d9bff"><circle cx="95.4" cy="101.0" r="8" fill="#3d9bff" stroke="#fff" stroke-width="2.4"/></g></svg></span><b>Dragon’s Path</b><small><svg viewBox="0 0 20 14" aria-hidden="true"><circle cx="7" cy="4" r="3"/><path d="M1 13c0-3.5 2.6-5.5 6-5.5s6 2 6 5.5z"/><circle cx="14.5" cy="4.6" r="2.4"/><path d="M14.2 8.2c2.9 0 4.8 1.8 4.8 4.8h-4.4c0-1.9-.7-3.5-2-4.5.5-.2 1-.3 1.6-.3z"/></svg>2–8</small></a>
+          <a class="cd" href="games/station-zero/" style="--c:#3d9bff" data-game="Station Zero" data-players="1–4" aria-label="Station Zero, 1 to 4 players"><span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#3d9bff" stroke="#9fd0ff" stroke-width="3"><circle cx="80" cy="55" r="44" fill="rgba(61,155,255,.1)"/><path d="M80 11V30M80 80V99M36 55H55M105 55H124"/></g><g class="g" style="--g:#3dff8b" stroke="#7dffb0" stroke-width="3"><rect x="20" y="8" width="26" height="18" rx="4" fill="rgba(61,255,139,.2)"/><rect x="114" y="84" width="26" height="18" rx="4" fill="rgba(61,255,139,.2)"/></g><g class="g" style="--g:#ffd447" stroke="#ffe27a" stroke-width="3"><rect x="114" y="8" width="26" height="18" rx="4" fill="rgba(255,212,71,.2)"/><rect x="20" y="84" width="26" height="18" rx="4" fill="rgba(255,212,71,.2)"/></g><g class="g" style="--g:#ff4d6d" stroke="#ff8a9b" stroke-width="3.4"><circle cx="80" cy="55" r="24" fill="rgba(255,77,109,.14)"/><path d="M80 39L94 55L80 71L66 55Z" fill="#ff4d6d" stroke="#fff" stroke-width="2.4"/></g><circle cx="80" cy="55" r="4" fill="#0d0a12"/></svg></span><b>Station Zero</b><small><svg viewBox="0 0 20 14" aria-hidden="true"><circle cx="7" cy="4" r="3"/><path d="M1 13c0-3.5 2.6-5.5 6-5.5s6 2 6 5.5z"/><circle cx="14.5" cy="4.6" r="2.4"/><path d="M14.2 8.2c2.9 0 4.8 1.8 4.8 4.8h-4.4c0-1.9-.7-3.5-2-4.5.5-.2 1-.3 1.6-.3z"/></svg>1–4</small></a>
+      </div></section>
+      <section class="sect"><h2>Draft<span>auction drafts</span></h2><div class="rail">
+          <a class="cd" href="games/auction/" style="--c:#ff6b1a" data-game="82-0 Auction" data-players="2–4" aria-label="82-0 Auction, 2 to 4 players"><span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#ff6b1a" stroke="#ffb27f" stroke-width="3.2"><circle cx="80" cy="56" r="38" fill="rgba(255,107,26,.18)"/><path d="M80 18V94M42 56H118"/><path d="M53 29Q70 56 53 83M107 29Q90 56 107 83"/></g><g class="g" style="--g:#e5383b" stroke="#ff8a8c" stroke-width="3"><rect x="10" y="12" width="26" height="34" rx="4" fill="rgba(229,56,59,.2)"/><path d="M23 21v16M19 25q4-4 8 0t-8 4q4 4 8 0"/></g><g class="g" style="--g:#1f6fe0" stroke="#7fb0ff" stroke-width="3"><rect x="124" y="64" width="26" height="34" rx="4" fill="rgba(31,111,224,.2)"/><path d="M137 73v16M133 77q4-4 8 0t-8 4q4 4 8 0"/></g></svg></span><b>82-0 Auction</b><small><svg viewBox="0 0 20 14" aria-hidden="true"><circle cx="7" cy="4" r="3"/><path d="M1 13c0-3.5 2.6-5.5 6-5.5s6 2 6 5.5z"/><circle cx="14.5" cy="4.6" r="2.4"/><path d="M14.2 8.2c2.9 0 4.8 1.8 4.8 4.8h-4.4c0-1.9-.7-3.5-2-4.5.5-.2 1-.3 1.6-.3z"/></svg>2–4</small></a>
+          <a class="cd" href="games/football/" style="--c:#22c55e" data-game="17-0 Auction" data-players="2–4" aria-label="17-0 Auction, 2 to 4 players"><span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#ffd400" stroke="#ffe27a" stroke-width="3.4"><path d="M118 104V70M98 70H138M98 70V34M138 70V34"/></g><g class="g" style="--g:#c8742c" stroke="#f0b27a" stroke-width="3.2"><g transform="rotate(-30 66 58)"><ellipse cx="66" cy="58" rx="44" ry="26" fill="rgba(200,116,44,.28)"/><path d="M30 46Q24 58 30 70M102 46Q108 58 102 70"/></g></g><g class="g" style="--g:#ffffff" stroke="#ffffff" stroke-width="3"><g transform="rotate(-30 66 58)"><path d="M48 58H84M54 52V64M62 52V64M70 52V64M78 52V64"/></g></g><g class="g" style="--g:#22c55e" stroke="#8cffb4" stroke-width="3"><rect x="8" y="10" width="26" height="34" rx="4" fill="rgba(34,197,94,.2)"/><path d="M21 19v16M17 23q4-4 8 0t-8 4q4 4 8 0"/></g></svg></span><b>17-0 Auction</b><small><svg viewBox="0 0 20 14" aria-hidden="true"><circle cx="7" cy="4" r="3"/><path d="M1 13c0-3.5 2.6-5.5 6-5.5s6 2 6 5.5z"/><circle cx="14.5" cy="4.6" r="2.4"/><path d="M14.2 8.2c2.9 0 4.8 1.8 4.8 4.8h-4.4c0-1.9-.7-3.5-2-4.5.5-.2 1-.3 1.6-.3z"/></svg>2–4</small></a>
+      </div></section>
+    <!-- Version: bump this number by 0.01 every time the site changes, so everyone can tell they have the latest. -->
+    <p class="ver"><span class="version" aria-label="Version 1.65">v1.65</span></p>
   </main>
-
-  <button class="gear" id="open-settings" aria-label="Settings">⚙</button>
   <div class="modal" id="settings" hidden>
     <form class="panel" id="settings-form" autocomplete="off">
       <h2 id="settings-title">Settings</h2>
@@ -281,10 +190,10 @@
       const paint = () => {
         const n = get(); const hello = $('hello');
         hello.hidden = !n; hello.innerHTML = '';
-        if (n) { hello.append('Playing as '); const b = document.createElement('b'); b.textContent = n; hello.append(b); }
+        if (n) { const b = document.createElement('b'); b.textContent = n; hello.append(b); hello.setAttribute('aria-label', 'Playing as ' + n + '. Change'); }
       };
       const open = (first) => {
-        $('settings-title').textContent = first ? 'Welcome to Hamilton Game Night' : 'Settings';
+        $('settings-title').textContent = first ? 'Welcome to Game Night' : 'Settings';
         $('settings-sub').textContent = first ? 'Tap your picture. You only do this once.' : 'Tap your picture.';
         $('close-settings').hidden = first;      // first time through, a name is required
         $('name-in').value = get(); $('settings').hidden = false; adding(false); markFace();
@@ -450,6 +359,18 @@
       $('hello').addEventListener('click', () => open(false));
       $('close-settings').addEventListener('click', () => { $('settings').hidden = true; });
       paint();
+      // Last played: remember the game you open, and offer it at the top next time.
+      const cards = [...document.querySelectorAll('.cd')];
+      cards.forEach((c) => c.addEventListener('click', () => { try { localStorage.setItem('gn_last', c.getAttribute('href')); } catch { /* private mode */ } }));
+      try {
+        const last = cards.find((c) => c.getAttribute('href') === localStorage.getItem('gn_last'));
+        if (last) {
+          const f = $('last'); f.href = last.getAttribute('href'); f.style.setProperty('--c', last.style.getPropertyValue('--c'));
+          f.setAttribute('aria-label', 'Last played: ' + last.dataset.game + '. Play again');
+          f.innerHTML = `<span class="art">${last.querySelector('.art').innerHTML}</span><div><small>LAST PLAYED</small><b></b><span class="pl">${last.querySelector('small').innerHTML}</span><em>Play again</em></div>`;
+          f.querySelector('b').textContent = last.dataset.game; f.hidden = false;
+        }
+      } catch { /* private mode */ }
       if (!get()) open(true);
       else if (new URLSearchParams(location.search).has('settings')) open(false);     // sent here by a game's "Change" link
     })();

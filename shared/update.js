@@ -1,10 +1,10 @@
-/* Hamilton Game Night: "new version" banner.
+/* Game Night: "new version" banner.
    BUILD is the version this copy of the site was built as. Every page checks version.json (never cached)
    on load, every minute and whenever the phone comes back to the page. If the site has a newer version,
    a bar appears at the top with an Update button. Updating re-downloads the page's files and reloads;
    a game in progress picks up right where it was, since games are kept on the server. */
 (function () {
-  const BUILD = '1.64';
+  const BUILD = '1.65';
   const me = document.currentScript && document.currentScript.src;
   const base = me ? new URL('../', me) : new URL('./', location.href);
   let shown = null; let dismissed = null;

@@ -1,4 +1,4 @@
-/* Hamilton Game Night: profile pictures.
+/* Game Night: profile pictures.
    You pick your picture in Settings on the home screen. Picking one also sets your name, and every game
    shows the picture next to that name, on everyone's phone.
 
