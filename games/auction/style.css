@@ -129,3 +129,4 @@ body.offline::before{content:'Reconnecting…';position:fixed;top:0;left:0;right
 .money{margin:8px 0 0}
 .path{display:grid;gap:4px;margin-top:12px;font-size:15px;font-weight:600}
 .path b{font-weight:800}
+.closing{margin:14px 0 0;padding:10px 12px;border-radius:12px;background:#000a;color:#fff;font-weight:700;text-align:center}

@@ -112,6 +112,7 @@
   let wake = 0;
   function accept(state) {
     if (S && state.room.id === S.room.id && state.room.version < S.room.version) return;
+    if (state.room.phase === 'closed') { leaveLocal(); toast('The host left, so that game closed.'); return; }
     const prev = S;
     S = state; offset = state.now - Date.now();
     code = state.room.code; store.set('code', code);
@@ -123,6 +124,7 @@
     const r = S.room; let at = 0;
     if (r.phase === 'auction' && r.sold) at = r.sold_at + 1650;
     else if (r.phase === 'auction' && r.lead >= 0 && r.ends_at) at = r.ends_at + 150;
+    else if (r.phase === 'done' && r.closes_at) at = r.closes_at + 150;
     if (at) wake = setTimeout(refresh, Math.max(120, at - now()));
   }
 
@@ -131,7 +133,7 @@
     if (busy) { again = true; return; }
     busy = true;
     try { accept(await rpc('auc_get_state', { p_code: code, p_token: token })); setOffline(false); }
-    catch (e) { if (/not in this lobby|no longer exists/i.test(e.message)) { leaveLocal(); toast(e.message); } else setOffline(true); }
+    catch (e) { if (/not in this lobby|no longer exists|game closed/i.test(e.message)) { leaveLocal(); toast(e.message); } else setOffline(true); }
     finally { busy = false; if (again) { again = false; refresh(); } }
   }
   function setOffline(v) { if (offline !== v) { offline = v; document.body.classList.toggle('offline', v); } }
@@ -148,6 +150,7 @@
     clearTimeout(wake); S = null; code = null; store.set('code', null); regions = {}; lastScreen = ''; render();
   }
   setInterval(refresh, 2500);
+  setInterval(() => { const el = document.querySelector('[data-closes]'); if (el && S && S.room.closes_at) el.textContent = Math.max(0, Math.ceil((S.room.closes_at - now()) / 1000)); }, 250);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
   window.addEventListener('online', refresh);
 
@@ -182,7 +185,7 @@
       <li><b>1</b><span>A legend comes up for auction. Anyone can open the bidding, from their own phone. Every team gets $10 for each player in the draft: $20 each with 2 players, $30 with 3, $40 with 4.</span></li>
       <li><b>2</b><span>Every bid restarts a 6-second clock. If nobody tops it before it runs out, the high bidder gets him.</span></li>
       <li><b>3</b><span>Jump bids are allowed. You must keep $1 for each empty spot, so your max bid shrinks as you spend.</span></li>
-      <li><b>4</b><span>Once every team has 5, each plays an 82-game season. Then best-of-7 playoffs, seeded by record: 2 teams go straight to the Finals, with 3 the top seed gets a bye, with 4 it's 1 v 4 and 2 v 3. Finals winner is champ.</span></li>
+      <li><b>4</b><span>Once every team has 5, each plays an 82-game season. Best record is champ.</span></li>
     </ol>`;
 
   const ERAS = [['all', 'All-Time', 'Every decade'], ['new', 'New School', '2000-01 and later']];
@@ -320,24 +323,22 @@
   }
 
   function doneHtml() {
-    const R = S.room.res; const c = R.champ; const mx = Math.max(...R.sc); const F = R.finals;
+    const R = S.room.res; const c = R.champ; const mx = Math.max(...R.sc);
     const nm = (i) => esc(seat(i).nickname);
-    const seedOf = (i) => R.seeds.indexOf(i) + 1;
-    const result = (x) => { const w = x.win; const l = w === x.a ? x.b : x.a; return `<span class="who">${nm(w)}</span> beat <span class="who">${nm(l)}</span> ${Math.max(x.wa, x.wb)}-${Math.min(x.wa, x.wb)}`; };
-    const fw = F.win === F.a ? F.wa : F.wb; const fl = F.win === F.a ? F.wb : F.wa;
-    const path = R.semis.length ? `<div class="path">${R.semis.map((x) => `<div><b>Semifinal</b> · ${result(x)}</div>`).join('')}${R.seeds.length === 3 ? `<div><b>Bye</b> · <span class="who">${nm(R.seeds[0])}</span>, the #1 seed</div>` : ''}<div><b>Finals</b> · ${result(F)}</div></div>` : '';
+    const place = (i) => R.seeds.indexOf(i) + 1;
+    const tie = R.seeds.length > 1 && R.rec[R.seeds[0]] === R.rec[R.seeds[1]];
     const card = (i) => `<div class="tc" style="border-top-color:${col(i)}"><h3><span class="who">${nm(i)}</span></h3>
-        <div class="num">${R.rec[i]}-${82 - R.rec[i]}</div><div class="mut">Regular season · #${seedOf(i)} seed</div>
+        <div class="num">${R.rec[i]}-${82 - R.rec[i]}</div><div class="mut">${['1st', '2nd', '3rd', '4th'][place(i) - 1]} place</div>
         <div class="mut" style="margin-top:8px">Team rating ${Number(R.sc[i]).toFixed(0)}</div><div class="rb"><i style="width:${(R.sc[i] / mx * 100).toFixed(0)}%;background:${col(i)}"></i></div>
         <ul>${seat(i).ros.map((x) => `<li><span>${esc(L ? L[x.id][0] : '')}</span><b>$${x.price}</b></li>`).join('')}</ul>
         <div class="mut" style="margin-top:6px">$${seat(i).money} left over</div></div>`;
     return `${topbar(leaveBtn)}<main class="wrap"><section class="champ" style="background:${col(c)}"><h2>${nm(c)} win it all</h2>
-      <div style="font-weight:800;font-size:18px;margin-top:6px">Finals ${fw}-${fl} over <span class="who">${nm(F.win === F.a ? F.b : F.a)}</span> · ${eraName()}</div>
-      <div class="gms">${F.games.map((g, k) => `<span class="gm">G${k + 1} · ${nm(g.win)} ${g.hi}-${g.lo}</span>`).join('')}</div>${path}</section>
+      <div style="font-weight:800;font-size:18px;margin-top:6px">Best record · ${R.rec[c]}-${82 - R.rec[c]}${tie ? ' · won the tiebreak on team rating' : ''} · ${eraName()}</div></section>
       <div class="res">${R.seeds.map(card).join('')}</div>
-      <p class="foot">Team rating = points + rebounds ×1.2 + assists ×1.5 + steals and blocks ×3, added up for all five. Playoff seeds go by record, with team rating breaking ties. In the Finals, the better team had a ${(Math.max(F.pA, 1 - F.pA) * 100).toFixed(0)}% chance in each game.</p>
-      ${isHost() ? '<button class="again" type="button" data-act="start">Rematch</button><button class="again ghost" type="button" data-act="lobby">Back to lobby</button>'
-        : `<p class="foot center">Waiting for ${esc((S.players.find((p) => p.id === S.room.host_id) || {}).nickname || 'the host')} to start a rematch…</p>`}</main>`;
+      <p class="foot">Team rating = points + rebounds ×1.2 + assists ×1.5 + steals and blocks ×3, added up for all five. The higher the rating, the more games a team wins. If records tie, the higher team rating wins.</p>
+      ${S.room.closes_at ? `<p class="closing">${esc((S.players.find((p) => p.id === S.room.host_id) || {}).nickname || 'The host')} left · this game closes in <b data-closes>${Math.max(0, Math.ceil((S.room.closes_at - now()) / 1000))}</b>s unless someone taps Rematch</p>` : ''}
+      <button class="again" type="button" data-act="start">Rematch</button>
+      ${isHost() ? '<button class="again ghost" type="button" data-act="lobby">Back to lobby</button>' : ''}</main>`;
   }
 
   // ------------------------------------------------------------------ render
