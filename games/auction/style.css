@@ -132,3 +132,11 @@ body.offline::before{content:'Reconnecting…';position:fixed;top:0;left:0;right
 .closing{margin:14px 0 0;padding:10px 12px;border-radius:12px;background:#000a;color:#fff;font-weight:700;text-align:center}
 .yr{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
 .yr .pos{font-weight:400;font-size:11px;color:#06060a;background:#ffd400;padding:4px 5px 3px;box-shadow:2px 2px 0 #c40000}
+/* roster bars with positions on top */
+.pips.lab{gap:4px}
+.pips.lab span{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
+.pips.lab b{font-size:10px;line-height:1;font-weight:800;color:var(--mut);height:10px}
+.pips.lab span.on b{color:var(--ink)}
+.pips.lab i{width:100%;flex:none}
+.tp.small .pips.lab b{font-size:8px;height:8px}
+.pp{font-size:11px;font-weight:700;color:var(--mut)}
