@@ -275,7 +275,7 @@
     const r = S.room; const p = L ? L[r.up] : null; const lead = r.lead;
     if (!p) return '<section class="pc"><h2>Loading…</h2></section>';
     const picks = seats().reduce((t, i) => t + seat(i).ros.length, 0) + 1;
-    return `<section class="pc"><div class="hd"><h2>${esc(p[0])}</h2><span class="yr">${esc(p[1].replace('-', '–'))}</span></div>
+    return `<section class="pc"><div class="hd"><h2>${esc(p[0])}</h2><span class="yr">${p[7] ? `<b class="pos">${esc(p[7])}</b>` : ''}${esc(p[1].replace('-', '–'))}</span></div>
       <div class="sts">${stat('SCORE', p[2], MAXS[0], '#ff3b3b')}${stat('BOARDS', p[3], MAXS[1], '#38b6ff')}${stat('PASS', p[4], MAXS[2], '#ffd400')}${stat('STEAL', p[5], MAXS[3], '#3cff72')}${stat('BLOCK', p[6], MAXS[4], '#ff7ad9')}</div>
       <div class="block ${lead >= 0 ? 'l' + lead : ''}">
         <svg class="ring" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34" stroke="#ffffff33"/><circle id="clk" cx="40" cy="40" r="34" stroke="#fff" stroke-dasharray="213.6" stroke-dashoffset="${lead >= 0 ? 0 : 213.6}" transform="rotate(-90 40 40)"/></svg>

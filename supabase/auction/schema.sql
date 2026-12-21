@@ -16,7 +16,8 @@ create table auc.legends (
   reb    numeric not null,
   ast    numeric not null,
   stl    numeric,
-  blk    numeric
+  blk    numeric,
+  pos    text                                      -- PG, SG, SF, PF or C, from Basketball-Reference for that season
 );
 
 create table auc.rooms (
@@ -250,7 +251,7 @@ end $$;
 
 create or replace function public.auc_legends() returns jsonb
 language sql stable security definer set search_path = auc, public, pg_temp as $$
-  select jsonb_agg(jsonb_build_array(name, season, pts, reb, ast, stl, blk) order by id) from auc.legends
+  select jsonb_agg(jsonb_build_array(name, season, pts, reb, ast, stl, blk, pos) order by id) from auc.legends
 $$;
 
 create or replace function public.auc_current_lobby() returns jsonb

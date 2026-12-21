@@ -130,3 +130,5 @@ body.offline::before{content:'Reconnecting…';position:fixed;top:0;left:0;right
 .path{display:grid;gap:4px;margin-top:12px;font-size:15px;font-weight:600}
 .path b{font-weight:800}
 .closing{margin:14px 0 0;padding:10px 12px;border-radius:12px;background:#000a;color:#fff;font-weight:700;text-align:center}
+.yr{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+.yr .pos{font-weight:400;font-size:11px;color:#06060a;background:#ffd400;padding:4px 5px 3px;box-shadow:2px 2px 0 #c40000}
