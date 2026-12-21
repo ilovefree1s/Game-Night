@@ -422,8 +422,17 @@
 
   // ------------------------------------------------------------------ render
   let regions = {}; let lastScreen = '';
-  function screen(name) { if (lastScreen !== name) { lastScreen = name; regions = {}; window.scrollTo(0, 0); } }
-  function paint(html) { if (regions.main === html) return; regions.main = html; app.innerHTML = html; }
+  let newScreen = false;
+  function screen(name) { if (lastScreen !== name) { lastScreen = name; regions = {}; newScreen = true; window.scrollTo(0, 0); } }
+  // Redrawing the screen keeps where you were scrolled: the page and the scrolling lists (the $1 pick list, the Board).
+  function paint(html) {
+    if (regions.main === html) return;
+    const keep = newScreen ? [] : [...app.querySelectorAll('.pk, .bd, .ov > div')].map((el) => el.scrollTop);
+    const y = newScreen ? 0 : window.scrollY; newScreen = false;
+    regions.main = html; app.innerHTML = html;
+    app.querySelectorAll('.pk, .bd, .ov > div').forEach((el, k) => { if (keep[k]) el.scrollTop = keep[k]; });
+    if (window.scrollY !== y) window.scrollTo(0, y);
+  }
 
   function drawClock() {
     const c = document.getElementById('clk'); if (!c || !S || S.room.phase !== 'auction' || S.room.lead < 0 || S.room.sold || !S.room.ends_at) return;
