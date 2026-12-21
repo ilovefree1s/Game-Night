@@ -29,6 +29,8 @@ create table auc.rooms (
   phase      text not null default 'lobby',     -- lobby | auction | done | closed
   era        text not null default 'all',
   five       boolean not null default false,   -- Starting Five: one PG, SG, SF, PF and C per team
+  blind      boolean not null default false,   -- Super Blind: each legend shows one clue, everything else is classified
+  clues      int[],                            -- Super Blind: the clue for each legend id (0 pts, 1 reb, 2 ast, 3 stl, 4 blk, 5 height)
   fifty      boolean not null default false,   -- Board: the draft only uses 15 random legends per player
   board      int[],                            -- those 50 (null when the option is off)       -- all: every decade | new: the 2000-01 season and later
   pool       int[] not null default '{}',       -- the order legends come up in
@@ -267,7 +269,7 @@ begin
   select * into rm from auc.rooms where id = rid;
   return jsonb_build_object(
     'now', auc.ms(clock_timestamp()), 'me', pid,
-    'room', jsonb_build_object('id', rm.id, 'code', rm.code, 'phase', rm.phase, 'version', rm.version, 'host_id', rm.host_id, 'era', rm.era, 'five', rm.five, 'fifty', rm.fifty, 'board', to_jsonb(rm.board),
+    'room', jsonb_build_object('id', rm.id, 'code', rm.code, 'phase', rm.phase, 'version', rm.version, 'host_id', rm.host_id, 'era', rm.era, 'five', rm.five, 'blind', rm.blind, 'clues', to_jsonb(rm.clues), 'fifty', rm.fifty, 'board', to_jsonb(rm.board),
       'up', case when rm.phase = 'auction' then rm.pool[rm.pos + 1] end, 'pick', rm.pos,
       'nseats', rm.nseats, 'bid', rm.bid, 'lead', rm.lead, 'skips', to_jsonb(rm.skips), 'sellnow', to_jsonb(rm.sellnow), 'solo_skips', rm.solo_skips, 'ends_at', auc.ms(rm.ends_at), 'sold', rm.sold, 'sold_at', auc.ms(rm.sold_at), 'res', rm.res, 'closes_at', auc.ms(rm.closes_at)),
     'players', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'nickname', p.nickname, 'seat', p.seat, 'money', p.money,
@@ -372,6 +374,8 @@ begin
            where room_id = a.rid and not has_left and auc.connected(last_seen) order by (id = rm.host_id) desc, joined_at, id limit n) q
    where p.id = q.id;
   update auc.rooms set board = case when rm.fifty then auc.make_board(rm.era, rm.five, n) end where id = a.rid returning * into rm;
+  -- Super Blind: one random clue per legend for this game, the same on every phone.
+  update auc.rooms set clues = case when rm.blind then array(select floor(random() * 6)::int from generate_series(0, (select max(id) from auc.legends))) end where id = a.rid;
   update auc.rooms set phase = 'auction', nseats = n, pool = coalesce(rm.board, array(select id from auc.legends where auc.in_era(season, rm.era) order by random())), pos = 0, bid = 0, lead = -1,
     skips = '{}', sellnow = '{}', solo_skips = 0, closes_at = null, ends_at = null, sold = null, sold_at = null, res = null where id = a.rid;
   perform auc.bump(a.rid);
@@ -403,6 +407,20 @@ begin
   if rm.host_id is distinct from a.pid then raise exception 'Only the host can pick the mode.'; end if;
   if rm.phase = 'auction' then raise exception 'Not during a draft.'; end if;
   update auc.rooms set five = coalesce(p_on, false) where id = a.rid;
+  perform auc.bump(a.rid);
+  return auc.state(a.rid, a.pid);
+end $$;
+
+-- Host turns Super Blind on or off.
+create or replace function public.auc_set_blind(p_code text, p_token uuid, p_on boolean) returns jsonb
+language plpgsql security definer set search_path = auc, public, pg_temp as $$
+declare a record; rm auc.rooms;
+begin
+  a := auc.auth(p_code, p_token);
+  select * into rm from auc.rooms where id = a.rid for update;
+  if rm.host_id is distinct from a.pid then raise exception 'Only the host can pick the mode.'; end if;
+  if rm.phase = 'auction' then raise exception 'Not during a draft.'; end if;
+  update auc.rooms set blind = coalesce(p_on, false) where id = a.rid;
   perform auc.bump(a.rid);
   return auc.state(a.rid, a.pid);
 end $$;

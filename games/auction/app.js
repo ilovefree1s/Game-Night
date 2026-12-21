@@ -204,10 +204,11 @@
   const eraCount = (id) => (L ? L.filter((l) => id === 'all' || l[1] >= '2000').length : 0);
   const eraName = () => (ERAS.find((e) => e[0] === (S && S.room.era)) || ERAS[0])[1];
   const POSS = ['PG', 'SG', 'SF', 'PF', 'C'];
-  const modeName = () => eraName() + (S && S.room.five ? ' · Starting Five' : '') + (S && S.room.fifty ? ' · Board of ' + boardSize() : '');
+  const modeName = () => eraName() + (S && S.room.five ? ' · Starting Five' : '') + (S && S.room.blind ? ' · Super Blind' : '') + (S && S.room.fifty ? ' · Board of ' + boardSize() : '');
   // The Board holds 15 legends per player: 30 with 2, 45 with 3, 60 with 4.
   const boardSize = () => (S && S.room.board ? S.room.board.length : 15 * Math.max(2, Math.min(4, S ? (S.room.phase === 'lobby' ? S.players.filter((p) => !p.has_left).length : nSeats()) : 2)));
   const fiftyPick = () => `<h3 class="sub">Pool</h3><div class="eras">${[[false, 'Every legend', 'Anyone in the mode can come up'], [true, 'Board of ' + boardSize(), '15 random legends per player · last one drafting picks for $1']].map(([on, t, sub]) => `<button type="button" data-fifty="${on ? 1 : 0}" class="${!!S.room.fifty === on ? 'on' : ''}" ${isHost() ? '' : 'disabled'}>${t}<small>${sub}</small></button>`).join('')}</div>`;
+  const blindPick = () => `<h3 class="sub">Files</h3><div class="eras">${[[false, 'Open files', 'See every stat'], [true, 'Super Blind', 'One clue per legend · the rest is top secret']].map(([on, t, sub]) => `<button type="button" data-blind="${on ? 1 : 0}" class="${!!S.room.blind === on ? 'on' : ''}" ${isHost() ? '' : 'disabled'}>${t}<small>${sub}</small></button>`).join('')}</div>`;
   const fivePick = () => `<h3 class="sub">Variant</h3><div class="eras">${[[false, 'Any five', 'Draft anyone'], [true, 'Starting Five', 'One PG, SG, SF, PF and C']].map(([on, t, sub]) => `<button type="button" data-five="${on ? 1 : 0}" class="${!!S.room.five === on ? 'on' : ''}" ${isHost() ? '' : 'disabled'}>${t}<small>${sub}</small></button>`).join('')}</div>`;
   const eraPick = () => `<h3 class="sub">Mode</h3><div class="eras">${ERAS.map(([id, t, sub]) => `<button type="button" data-era="${id}" class="${(S.room.era || 'all') === id ? 'on' : ''}" ${isHost() ? '' : 'disabled'}>${t}<small>${sub}${eraCount(id) ? ' · ' + eraCount(id) + ' legends' : ''}</small></button>`).join('')}</div>`;
 
@@ -265,6 +266,7 @@
       <p class="mut center money">${ps.length >= 2 ? `${n} players · $${10 * n} each` : '$10 a team for every player · up to 4'}</p>
       ${eraPick()}
       ${fivePick()}
+      ${blindPick()}
       ${fiftyPick()}
       ${isHost() ? `<button class="go" type="button" data-act="start" ${ready ? '' : 'disabled'}>Start the draft</button>
         ${ps.length < 4 ? '<p class="mut center">Everyone else opens Game Night, picks 82-0 Auction and taps Join.</p>' : ''}`
@@ -273,6 +275,27 @@
   }
 
   // Each block is a tenth of the best ever; the bar fills to the exact number, partial blocks included.
+  // Super Blind: each legend shows one clue (picked at random for the game, the same on every phone) until he's sold.
+  const CLUES = [['SCORE', 2, '#ff3b3b'], ['BOARDS', 3, '#38b6ff'], ['PASS', 4, '#ffd400'], ['STEAL', 5, '#3cff72'], ['BLOCK', 6, '#ff7ad9'], ['HEIGHT', 9, '#ffffff']];
+  const blind = () => !!(S && S.room.blind && S.room.clues);
+  const secret = (id) => blind() && !(takenBy()[id]);
+  const inches = (h) => { const m = /^(\d+)-(\d+)$/.exec(h || ''); return m ? +m[1] * 12 + +m[2] : null; };
+  const bars = (w) => `<span class="bar" style="width:${w}%"></span>`;
+  const redact = (w) => `<span class="redact" aria-label="classified">${bars(w)}</span>`;
+  function clueRow(id) {
+    const p = L[id]; const k = S.room.clues[id] ?? 0; const [lab, ix, c] = CLUES[k];
+    if (k === 5) { const i = inches(p[9]); const f = i == null ? 0 : Math.max(0, Math.min(10, (i - 66) / (91 - 66) * 10));
+      return `<div class="sr" style="--c:${c}"><span>${lab}</span><div class="blk">${Array.from({ length: 10 }, (_, j) => { const x = Math.max(0, Math.min(1, f - j)); return x >= 1 ? '<i class="on"></i>' : x > 0 ? `<i class="pt" style="--f:${(x * 100).toFixed(0)}%"></i>` : '<i></i>'; }).join('')}</div><span class="v">${ht(p) || 'N/A'}</span></div>`; }
+    return stat(lab, p[ix], MAXS[ix - 2], c, (k === 3 || k === 4) && p[8]);
+  }
+  // Super Blind lists can't be sorted by stats (that would give players away): by position (Starting Five only), then clue, then a shuffle.
+  const secretOrder = (a, b) => (S.room.five ? POSS.indexOf(posOf(a)) - POSS.indexOf(posOf(b)) : 0) || (S.room.clues[a] - S.room.clues[b]) || ((a * 37) % 151) - ((b * 37) % 151);
+  const clueText = (id) => { const p = L[id]; const k = S.room.clues[id] ?? 0; return k === 5 ? 'Height ' + (ht(p) || 'N/A') : `${(k >= 3 && p[8]) ? '~' : ''}${Number(p[CLUES[k][1]]).toFixed(1)} ${['pts', 'reb', 'ast', 'stl', 'blk'][k]}`; };
+  // A classified card: every row blacked out except the clue.
+  function secretSts(id) {
+    const k = S.room.clues[id] ?? 0;
+    return [0, 1, 2, 3, 4, 5].map((j) => (j === k ? clueRow(id) : `<div class="sr x">${redact(100)}</div>`)).join('');
+  }
   const stat = (k, v, m, c, est) => { const f = v == null ? 0 : Math.min(10, v / m * 10); return `<div class="sr${v == null ? ' na' : ''}" style="--c:${c}"><span>${k}</span><div class="blk">${Array.from({ length: 10 }, (_, j) => { const x = Math.max(0, Math.min(1, f - j)); return x >= 1 ? '<i class="on"></i>' : x > 0 ? `<i class="pt" style="--f:${(x * 100).toFixed(0)}%"></i>` : '<i></i>'; }).join('')}</div><span class="v">${v == null ? 'N/A' : (est ? '~' : '') + Number(v).toFixed(1)}</span></div>`; };
 
   const skips = () => (S.room.skips || []);
@@ -308,8 +331,9 @@
     const r = S.room; const p = L ? L[r.up] : null; const lead = r.lead;
     if (!p) return '<section class="pc"><h2>Loading…</h2></section>';
     const picks = seats().reduce((t, i) => t + seat(i).ros.length, 0) + 1;
-    return `<section class="pc"><div class="hd"><h2>${esc(p[0])}</h2><span class="yr">${p[7] ? `<b class="pos">${esc(p[7])}</b>` : ''}${ht(p) ? `<b class="ht">${ht(p)}</b>` : ''}${esc(p[1].replace('-', '–'))}</span></div>
-      <div class="sts">${stat('SCORE', p[2], MAXS[0], '#ff3b3b')}${stat('BOARDS', p[3], MAXS[1], '#38b6ff')}${stat('PASS', p[4], MAXS[2], '#ffd400')}${stat('STEAL', p[5], MAXS[3], '#3cff72', p[8])}${stat('BLOCK', p[6], MAXS[4], '#ff7ad9', p[8])}</div>${p[8] ? '<p class="estn">~ Steals and blocks weren\'t tracked yet: estimated</p>' : ''}
+    const sec = blind();
+    return `<section class="pc${sec ? ' secret' : ''}">${sec ? '<div class="stamp" aria-hidden="true">TOP SECRET</div>' : ''}<div class="hd">${sec ? `<h2 class="x" aria-label="Classified legend">${redact(78)}</h2><span class="yr">${S.room.five && p[7] ? `<b class="pos">${esc(p[7])}</b>` : ''}${redact(100)}</span>` : `<h2>${esc(p[0])}</h2><span class="yr">${p[7] ? `<b class="pos">${esc(p[7])}</b>` : ''}${ht(p) ? `<b class="ht">${ht(p)}</b>` : ''}${esc(p[1].replace('-', '–'))}</span>`}</div>
+      ${sec ? `<div class="sts">${secretSts(r.up)}</div><p class="estn">One clue. The rest is classified until he's sold.</p>` : `<div class="sts">${stat('SCORE', p[2], MAXS[0], '#ff3b3b')}${stat('BOARDS', p[3], MAXS[1], '#38b6ff')}${stat('PASS', p[4], MAXS[2], '#ffd400')}${stat('STEAL', p[5], MAXS[3], '#3cff72', p[8])}${stat('BLOCK', p[6], MAXS[4], '#ff7ad9', p[8])}</div>${p[8] ? '<p class="estn">~ Steals and blocks weren\'t tracked yet: estimated</p>' : ''}`}
       <div class="block ${lead >= 0 ? 'l' + lead : ''}">
         <svg class="ring" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34" stroke="#ffffff33"/><circle id="clk" cx="40" cy="40" r="34" stroke="#fff" stroke-dasharray="213.6" stroke-dashoffset="${lead >= 0 ? 0 : 213.6}" transform="rotate(-90 40 40)"/></svg>
         <div class="bi"><div class="px">${lead >= 0 ? '$' + r.bid + ' ' + esc(seat(lead).nickname).toUpperCase() : 'NO BIDS'}</div><small id="clkt">${lead >= 0 ? 'Going…' : skipLine() || modeName() + ' · pick ' + picks + ' of ' + 5 * nSeats()}</small></div>
@@ -352,20 +376,20 @@
   const statLine = (id) => { const p = L[id]; return `${p[2].toFixed(1)} pts · ${p[3].toFixed(1)} reb · ${p[4].toFixed(1)} ast`; };
   function pickHtml() {
     const who = stillDrafting()[0]; const mine = who === mySeat(); const tk = takenBy();
-    const left = S.room.board.filter((id) => !tk[id]).sort((a, b) => POSS.indexOf(posOf(a)) - POSS.indexOf(posOf(b)) || L[b][2] - L[a][2]);
+    const left = S.room.board.filter((id) => !tk[id]).sort(blind() ? secretOrder : (a, b) => POSS.indexOf(posOf(a)) - POSS.indexOf(posOf(b)) || L[b][2] - L[a][2]);
     if (!mine) return `<section class="pc picking"><h2>BOARD</h2><p class="pk-note">Everyone else is full. <span class="who">${esc(seat(who).nickname)}</span> is picking from the board for $1 each.</p></section>`;
     return `<section class="pc picking"><h2>PICK FROM THE BOARD</h2><p class="pk-note">Everyone else is full. Take anyone left for $1 each · ${seat(who).open} to go · tap a name for his stats</p>
       <ul class="pk">${left.map((id) => { const no = S.room.five && hasPos(who, posOf(id)); const p = L[id]; const open = openPick === id; return `<li class="${no ? 'no' : ''}${open ? ' open' : ''}">
-        <button type="button" class="pkrow" data-open="${id}" aria-expanded="${open}"><b class="pos">${esc(posOf(id) || '')}</b><span><strong>${esc(p[0])}</strong><small>${esc(p[1].replace('-', '–'))}${ht(p) ? ' · ' + ht(p) : ''} · ${statLine(id)}</small></span><i class="chev">${open ? '▾' : '▸'}</i></button>
+        <button type="button" class="pkrow" data-open="${id}" aria-expanded="${open}">${secret(id) ? (S.room.five ? `<b class="pos">${esc(posOf(id) || '')}</b>` : `<b class="pos x">?</b>`) + `<span><strong>${redact(60 + (id * 13) % 35)}</strong><small>${clueText(id)}</small></span>` : `<b class="pos">${esc(posOf(id) || '')}</b><span><strong>${esc(p[0])}</strong><small>${esc(p[1].replace('-', '–'))}${ht(p) ? ' · ' + ht(p) : ''} · ${statLine(id)}</small></span>`}<i class="chev">${open ? '▾' : '▸'}</i></button>
         <button type="button" data-pick="${id}" ${no || S.room.sold ? 'disabled' : ''}>${no ? 'Have a ' + esc(posOf(id)) : '$1'}</button>
-        ${open ? `<div class="pkx"><div class="sts">${stat('SCORE', p[2], MAXS[0], '#ff3b3b')}${stat('BOARDS', p[3], MAXS[1], '#38b6ff')}${stat('PASS', p[4], MAXS[2], '#ffd400')}${stat('STEAL', p[5], MAXS[3], '#3cff72', p[8])}${stat('BLOCK', p[6], MAXS[4], '#ff7ad9', p[8])}</div>${p[8] ? '<p class="estn">~ Steals and blocks weren\'t tracked yet: estimated</p>' : ''}</div>` : ''}</li>`; }).join('')}</ul></section>`;
+        ${open && secret(id) ? `<div class="pkx"><div class="sts">${secretSts(id)}</div></div>` : ''}${open && !secret(id) ? `<div class="pkx"><div class="sts">${stat('SCORE', p[2], MAXS[0], '#ff3b3b')}${stat('BOARDS', p[3], MAXS[1], '#38b6ff')}${stat('PASS', p[4], MAXS[2], '#ffd400')}${stat('STEAL', p[5], MAXS[3], '#3cff72', p[8])}${stat('BLOCK', p[6], MAXS[4], '#ff7ad9', p[8])}</div>${p[8] ? '<p class="estn">~ Steals and blocks weren\'t tracked yet: estimated</p>' : ''}</div>` : ''}</li>`; }).join('')}</ul></section>`;
   }
   function boardHtml() {
     const tk = takenBy();
-    const ids = [...S.room.board].sort((a, b) => (tk[a] ? 1 : 0) - (tk[b] ? 1 : 0) || POSS.indexOf(posOf(a)) - POSS.indexOf(posOf(b)) || L[b][2] - L[a][2]);
+    const ids = [...S.room.board].sort((a, b) => (tk[a] ? 1 : 0) - (tk[b] ? 1 : 0) || (blind() && !tk[a] ? secretOrder(a, b) : POSS.indexOf(posOf(a)) - POSS.indexOf(posOf(b)) || L[b][2] - L[a][2]));
     const left = ids.filter((id) => !tk[id]).length;
     return `<div class="ov"><div style="border-top-color:var(--ball)"><h2>BOARD</h2><p class="mut">${left} of ${S.room.board.length} still on the board</p>
-      <ul class="bd">${ids.map((id) => `<li class="${tk[id] ? 'gone' : ''}"><b class="pos">${esc(posOf(id) || '')}</b><span>${esc(L[id][0])}<small>${esc(L[id][1].replace('-', '–'))}${ht(L[id]) ? ' · ' + ht(L[id]) : ''} · ${statLine(id)}</small></span>${tk[id] ? `<em style="background:${col(tk[id].seat)}"><span class="who">${esc(seat(tk[id].seat).nickname)}</span> $${tk[id].price}</em>` : ''}</li>`).join('')}</ul>
+      <ul class="bd">${ids.map((id) => secret(id) ? `<li>${S.room.five ? `<b class="pos">${esc(posOf(id) || '')}</b>` : '<b class="pos x">?</b>'}<span>${redact(55 + (id * 13) % 40)}<small>${clueText(id)}</small></span></li>` : `<li class="${tk[id] ? 'gone' : ''}"><b class="pos">${esc(posOf(id) || '')}</b><span>${esc(L[id][0])}<small>${esc(L[id][1].replace('-', '–'))}${ht(L[id]) ? ' · ' + ht(L[id]) : ''} · ${statLine(id)}</small></span>${tk[id] ? `<em style="background:${col(tk[id].seat)}"><span class="who">${esc(seat(tk[id].seat).nickname)}</span> $${tk[id].price}</em>` : ''}</li>`).join('')}</ul>
       <button type="button" class="close" data-act="closeboard">Back to the draft</button></div></div>`;
   }
 
@@ -392,7 +416,7 @@
     return `${topbar(leaveBtn)}<main class="wrap">${scoreboardHtml()}${pk ? pickHtml() : cardHtml()}
       ${teams}
       <div class="acts${r.fifty ? ' four' : ''}"><button type="button" data-act="skip" ${pk || r.bid > 0 || r.sold || ms < 0 || iSkipped() || soloLeft() === 0 || (ms >= 0 && !canTake(ms)) ? 'disabled' : ''}>${soloLeft() >= 0 ? `Skip (${soloLeft()} left)` : iSkipped() ? 'Skipped' : othersSkipped() ? 'Skip too' : 'Skip'}</button><button type="button" data-act="ros">Rosters</button>${r.fifty ? '<button type="button" data-act="board">Board</button>' : ''}<button type="button" data-act="sellnow" ${sellOk ? '' : 'disabled'}>${tapped ? 'Sold now ✓' : 'Sold now'}</button></div>
-      ${r.sold && L ? `<div class="ov"><div style="border-top-color:${col(r.sold.who)}"><h2>${r.sold.who < 0 ? 'SKIP' : 'SOLD!'}</h2><p>${esc(L[r.sold.id][0])}${r.sold.who < 0 ? '' : ' to ' + esc(seat(r.sold.who).nickname) + ' for $' + r.sold.price}</p></div></div>` : ''}
+      ${r.sold && L ? `<div class="ov"><div style="border-top-color:${col(r.sold.who)}"><h2>${r.sold.who < 0 ? 'SKIP' : 'SOLD!'}</h2><p>${r.sold.who < 0 && blind() ? 'Still classified' : esc(L[r.sold.id][0])}${r.sold.who < 0 ? '' : ' to ' + esc(seat(r.sold.who).nickname) + ' for $' + r.sold.price}</p></div></div>` : ''}
       ${showBoard && L && r.board ? boardHtml() : ''}
       ${showRos && L ? `<div class="ov"><div style="border-top-color:var(--ball)"><h2>ROSTERS</h2><div class="rl">${seats().map((i) => `<div><h4 style="color:${col(i)}">${esc(seat(i).nickname)}</h4><ul>${seat(i).ros.length ? seat(i).ros.map((x) => `<li><span>${esc(L[x.id][0])} <small class="pp">${esc(posOf(x.id) || '')}</small></span><b>$${x.price}</b></li>`).join('') : '<li class="mut">No players yet</li>'}</ul></div>`).join('')}</div><p class="foot">Stats are each player's standout season and are approximate. Steals and blocks weren't tracked before 1973-74. For those nine legends they're estimates (marked ~): real counts where researchers found them, otherwise the closest tracked legend at the same position.</p><button type="button" class="close" data-act="closeros">Back to the draft</button></div></div>` : ''}
       <p class="foot outside">A legend only goes by when everyone still drafting skips him. Once all but one have skipped, the last one can take him for $1. ${r.fifty ? 'When every other team has 5, the last player drafting picks anyone left on the board for $1 each.' : 'When every other team has 5, the last player drafting gets one skip for the rest of the draft, then each legend is his for $1.'} "Sold now" ends the clock early once everyone who's been outbid taps it.${r.five ? ' Starting Five: you can\'t bid on a position you already have, positions nobody needs don\'t come up, and when only one team still needs a position, that team can take him for $1 or skip.' : ''}</p></main>`;
@@ -480,6 +504,7 @@
     const ds = b.dataset;
     if (ds.era) { sfx.tap(); act('auc_set_era', { p_era: ds.era }, b); return; }
     if (ds.five) { sfx.tap(); act('auc_set_five', { p_on: ds.five === '1' }, b); return; }
+    if (ds.blind) { sfx.tap(); act('auc_set_blind', { p_on: ds.blind === '1' }, b); return; }
     if (ds.fifty) { sfx.tap(); act('auc_set_fifty', { p_on: ds.fifty === '1' }, b); return; }
     if (ds.pick) { sfx.tap(); openPick = null; act('auc_pick', { p_legend: Number(ds.pick) }, b); return; }
     if (ds.open) { sfx.tap(); openPick = openPick === Number(ds.open) ? null : Number(ds.open); regions = {}; render(); return; }
