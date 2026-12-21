@@ -289,7 +289,8 @@
   const stat = (k, v, m, c) => { const f = v == null || !m ? 0 : Math.max(0, Math.min(10, v / m * 10)); return `<div class="sr${v == null ? ' na' : ''}" style="--c:${c}"><span>${k}</span><div class="blk">${Array.from({ length: 10 }, (_, j) => { const x = Math.max(0, Math.min(1, f - j)); return x >= 1 ? '<i class="on"></i>' : x > 0 ? `<i class="pt" style="--f:${(x * 100).toFixed(0)}%"></i>` : '<i></i>'; }).join('')}</div><span class="v">${v == null ? 'N/A' : num(v)}</span></div>`; };
   const bars = (p) => (BARS[p[2]] || []).map(([k, key, c]) => stat(k, p[6][key], (MAX[p[2]] || {})[key], c)).join('');
   // The points line under the name: fantasy points over 17 games, and what he actually scored if the season was a different length.
-  const ptsLine = (p) => `<div class="fp"><b>${Number(p[4]).toFixed(1)}</b><span>FANTASY PTS</span></div>${p[3] !== 17 ? `<p class="estn">${Number(p[5]).toFixed(1)} in ${p[3]} games · counted over 17</p>` : ''}`;
+  // Fantasy points stay hidden until the final screen (knowing them turns the draft into a math problem): just the games played.
+  const ptsLine = (p) => `<p class="gms">${p[3]} games${p[3] !== 17 ? ' · counted over 17' : ''}</p>`;
   const extra = (p) => (p[2] === 'DEF' ? `<p class="estn">${p[6].pa} points allowed a game</p>` : p[2] === 'QB' ? `<p class="estn">${p[6].int} interceptions</p>` : '');
 
   const skips = () => (S.room.skips || []);
@@ -383,14 +384,14 @@
   const picking = () => !!S.room.fifty && !!S.room.board && stillDrafting().length === 1;
   const takenBy = () => { const m = {}; S.players.forEach((p) => p.seat != null && p.ros.forEach((x) => { m[x.id] = { seat: p.seat, price: x.price }; })); return m; };
   const statLine = (id) => {
-    const p = L[id]; const s = p[6]; const f = `${Number(p[4]).toFixed(1)} pts`;
-    if (p[2] === 'QB') return `${f} · ${num(s.py)} pass yds · ${s.ptd} TD`;
-    if (p[2] === 'RB') return `${f} · ${num(s.ry)} rush yds · ${s.rec} catches`;
-    if (p[2] === 'K') return `${f} · ${s.fg} FG · ${s.f50} from 50+`;
-    if (p[2] === 'DEF') return `${f} · ${s.sk} sacks · ${s.int + s.fl} takeaways`;
-    return `${f} · ${s.rec} catches · ${num(s.rcy)} yds`;
+    const p = L[id]; const s = p[6];
+    if (p[2] === 'QB') return `${num(s.py)} pass yds · ${s.ptd} TD`;
+    if (p[2] === 'RB') return `${num(s.ry)} rush yds · ${s.rec} catches`;
+    if (p[2] === 'K') return `${s.fg} FG · ${s.f50} from 50+`;
+    if (p[2] === 'DEF') return `${s.sk} sacks · ${s.int + s.fl} takeaways`;
+    return `${s.rec} catches · ${num(s.rcy)} yds`;
   };
-  const byBest = (a, b) => POSS.indexOf(posOf(a)) - POSS.indexOf(posOf(b)) || L[b][4] - L[a][4];
+  const byBest = (a, b) => POSS.indexOf(posOf(a)) - POSS.indexOf(posOf(b)) || L[a][0].localeCompare(L[b][0]);
   function pickHtml() {
     const who = stillDrafting()[0]; const mine = who === mySeat(); const tk = takenBy();
     const left = S.room.board.filter((id) => !tk[id]).sort((a, b) => (canFit(who, posOf(a)) ? 0 : 1) - (canFit(who, posOf(b)) ? 0 : 1) || byBest(a, b));

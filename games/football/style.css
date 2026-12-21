@@ -221,3 +221,4 @@ body.offline::before{content:'Reconnecting…';position:fixed;top:0;left:0;right
 .sr > span:first-child{font-size:8px;white-space:nowrap}
 .res{grid-template-columns:1fr}
 .tc li span{min-width:0}
+.gms{margin:4px 0 6px;font-size:11px;color:#bbb}
