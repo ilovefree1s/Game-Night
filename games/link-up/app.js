@@ -1,0 +1,510 @@
+/* Link Up: game client.
+   Rules live in the database (supabase/link-up/schema.sql). Each new word has to come after the last
+   one and make a real phrase with it. Solo: turns around the room. Team: race your own chain. */
+(() => {
+  'use strict';
+
+  // ------------------------------------------------------------------ setup
+  const params = new URLSearchParams(location.search);
+  const DEV = params.has('dev') && ['localhost', '127.0.0.1'].includes(location.hostname);
+  const NS = params.get('p') ? `link${params.get('p')}_` : 'link_';
+  const store = {
+    get(k) { try { return localStorage.getItem(NS + k); } catch { return null; } },
+    set(k, v) { try { v === null ? localStorage.removeItem(NS + k) : localStorage.setItem(NS + k, v); } catch { /* private mode */ } },
+  };
+  const uuid = () => (crypto.randomUUID ? crypto.randomUUID()
+    : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16)));
+  let token = store.get('token');
+  if (!token) { token = uuid(); store.set('token', token); }
+
+  const cfg = window.GAME_HUB || {};
+  const sb = !DEV && window.supabase && cfg.supabaseUrl
+    ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: false } })
+    : null;
+
+  async function rpc(fn, args) {
+    if (DEV) {
+      const res = await fetch('/rpc/' + fn, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(args) });
+      const body = await res.json();
+      if (body.error) throw new Error(body.error);
+      return body.data;
+    }
+    if (!sb) throw new Error('The game server is not configured yet.');
+    const { data, error } = await sb.rpc(fn, args);
+    if (error) throw new Error(error.message || 'Something went wrong.');
+    return data;
+  }
+
+  const COLORS = ['#ff595e', '#1982c4', '#8ac926', '#ffca3a', '#6a4c93', '#ff924c', '#52a675', '#4267ac', '#c5ca30', '#b5179e', '#36949d', '#f15bb5', '#ff6b6b', '#4ecdc4', '#ffe66d', '#a06cd5'];
+  const TEAMS = [{ name: 'Red', c: '#ff4d6d' }, { name: 'Blue', c: '#3aa8ff' }, { name: 'Green', c: '#46e08a' }, { name: 'Gold', c: '#ffc93c' }];
+  const $ = (sel, el = document) => el.querySelector(sel);
+  const app = $('#app');
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  const NAME_KEY = 'gn_name' + (params.get('p') || '');
+  const savedName = () => { try { return (localStorage.getItem(NAME_KEY) || '').trim(); } catch { return ''; } };
+  const saveName = (v) => { try { localStorage.setItem(NAME_KEY, v); } catch { /* private mode */ } };
+  let renaming = false;
+  const nameField = () => (savedName() && !renaming
+    ? `<p class="playing-as">Playing as <b>${esc(savedName())}</b> <button type="button" class="link" data-act="rename">Change</button></p><input id="nick-in" type="hidden" value="${esc(savedName())}">`
+    : `<input id="nick-in" maxlength="16" placeholder="Your name" aria-label="Your name" value="${esc(savedName())}" required>`);
+
+  // ------------------------------------------------------------------ sound + toast
+  let muted = store.get('muted') === '1';
+  if (window.GNAudio) window.GNAudio.mute(muted);
+  let actx = null;
+  function tone(freq, start, dur, type = 'triangle', vol = 0.1) {
+    if (muted) return;
+    vol *= window.GNAudio ? window.GNAudio.sfx() : 1; if (vol < 0.0002) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+      const t = actx.currentTime + start;
+      const o = actx.createOscillator(); const g = actx.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur + 0.05);
+    } catch { /* audio is optional */ }
+  }
+  const sfx = {
+    tap: () => tone(520, 0, 0.07),
+    link: () => { tone(660, 0, 0.1); tone(880, 0.08, 0.15); },
+    turn: () => { [523, 784].forEach((f, i) => tone(f, i * 0.1, 0.18)); },
+    tick: () => tone(1100, 0, 0.04, 'square', 0.03),
+    bad: () => { tone(300, 0, 0.18, 'sawtooth', 0.05); tone(200, 0.12, 0.3, 'sawtooth', 0.05); },
+    win: () => { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.4)); },
+    buzz: () => tone(140, 0, 0.5, 'sawtooth', 0.07),
+  };
+  let toastTimer = 0;
+  function toast(msg) {
+    const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+  }
+
+  // ------------------------------------------------------------------ state + sync
+  let S = null; let code = store.get('code');
+  let busy = false; let again = false; let offline = false; let channel = null;
+  let openLobby = null; let skew = 0;
+
+  const player = (id) => (S && S.players.find((p) => p.id === id)) || { nickname: 'Someone', slot: 0, team: 0 };
+  const isHost = () => S && S.room.host_id === S.me;
+  const inGame = () => S.players.filter((p) => p.in_game).sort((a, b) => a.ord - b.ord);
+  const me = () => player(S.me);
+  const team = (t) => (S.teams.find((x) => x.t === t)) || { t, wins: 0, total: 0, last: 0, count: 0 };
+  const face = (p, cls = '') => `<span class="face ${cls}" style="--c:${COLORS[p.slot % 16]}">${esc((p.nickname || '?').trim().charAt(0).toUpperCase())}</span>`;
+  const myTurn = () => (S.room.mode === 'solo' ? S.room.turn_pid === S.me : team(me().team).turn_pid === S.me);
+  const left = () => (S.room.deadline ? Math.max(0, S.room.deadline - (Date.now() + skew)) : 0);
+
+  function accept(state) {
+    if (S && state.room.id === S.room.id && state.room.version < S.room.version) return;
+    const prev = S;
+    S = state; skew = state.now - Date.now();
+    code = state.room.code; store.set('code', code);
+    subscribe(state.room.id);
+    react(prev, state);
+    render();
+  }
+
+  async function refresh() {
+    if (!code) return;
+    if (busy) { again = true; return; }
+    busy = true;
+    try {
+      accept(await rpc('link_get_state', { p_code: code, p_token: token }));
+      setOffline(false);
+    } catch (e) {
+      if (/not in this lobby|no longer exists/i.test(e.message)) { leaveLocal(); toast(e.message); } else setOffline(true);
+    } finally {
+      busy = false;
+      if (again) { again = false; refresh(); }
+    }
+  }
+  function setOffline(v) { if (offline !== v) { offline = v; document.body.classList.toggle('offline', v); } }
+
+  function subscribe(roomId) {
+    if (!sb || (channel && channel.roomId === roomId)) return;
+    if (channel) sb.removeChannel(channel);
+    channel = sb.channel('link-' + roomId)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'link_pings', filter: `room_id=eq.${roomId}` }, refresh)
+      .subscribe();
+    channel.roomId = roomId;
+  }
+
+  function leaveLocal() {
+    if (channel && sb) { sb.removeChannel(channel); channel = null; }
+    S = null; code = null; store.set('code', null); regions = {}; lastScreen = ''; render();
+  }
+
+  setInterval(refresh, 2500);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  window.addEventListener('online', refresh);
+
+  // Timers: redraw the countdown and ask the server to move on as soon as time runs out.
+  let lastSec = -1; let pokedAt = 0;
+  function paintTimers() {
+    if (!S || !S.room.deadline) return;
+    const ms = left(); const sec = Math.ceil(ms / 1000);
+    document.querySelectorAll('[data-timer]').forEach((el) => {
+      el.textContent = sec;
+      const bar = el.closest('.timer'); if (bar) { bar.style.setProperty('--p', Math.min(1, ms / Number(el.dataset.timer))); bar.classList.toggle('low', sec <= 5); }
+    });
+    if (sec !== lastSec) { if (sec <= 5 && sec > 0 && (myTurn() || S.room.mode === 'team') && S.room.phase === 'play') sfx.tick(); lastSec = sec; }
+    if (ms <= 0 && Date.now() - pokedAt > 900) { pokedAt = Date.now(); refresh(); }
+  }
+  setInterval(paintTimers, 200);
+
+  async function act(fn, args = {}, btn) {
+    if (btn) btn.disabled = true;
+    try { accept(await rpc(fn, { p_code: code, p_token: token, ...args })); return true; }
+    catch (e) { toast(e.message); refresh(); return false; }
+    finally { if (btn && btn.isConnected) btn.disabled = false; }
+  }
+
+  function react(prev, next) {
+    if (!prev) return;
+    const a = prev.room; const b = next.room;
+    const nl = next.links.length; const pl = prev.links.length;
+    if (b.phase === 'result' && a.phase !== 'result') sfx.win();
+    else if (b.phase === 'done' && a.phase !== 'done') sfx.win();
+    else if (b.phase === 'vote' && a.phase !== 'vote') sfx.buzz();
+    else if (next.links.filter((l) => l.status === 'bad').length > prev.links.filter((l) => l.status === 'bad').length) sfx.bad();
+    else if (nl > pl) sfx.link();
+    const wasMine = a.mode === 'solo' ? a.turn_pid === prev.me : (prev.teams.find((t) => t.t === player(prev.me).team) || {}).turn_pid === prev.me;
+    const isMine = b.mode === 'solo' ? b.turn_pid === next.me : (next.teams.find((t) => t.t === player(next.me).team) || {}).turn_pid === next.me;
+    if (b.phase === 'play' && isMine && (!wasMine || a.phase !== 'play')) { sfx.turn(); if (navigator.vibrate) navigator.vibrate(80); }
+  }
+
+  // ------------------------------------------------------------------ menu
+  function menuHtml() {
+    return `<section class="menu">
+      <a class="hub-link" href="../../">← All games</a>
+      <h1 class="logo">LINK<span>UP</span></h1>
+      <p class="tagline">Merry → Christmas → Break → Out…<br>Keep the chain going.</p>
+      <form id="menu-form" autocomplete="off">
+        ${nameField()}
+        <button class="btn primary" id="main-btn" type="submit">Create lobby</button>
+      </form>
+      <p class="lobby-info" id="lobby-info">&nbsp;</p>
+      <button class="link" id="fresh-btn" data-act="fresh" hidden>Start a new lobby instead</button>
+      <details class="how"><summary>How to play</summary>
+        <ol>
+          <li>Everyone starts from the same word.</li>
+          <li>Each new word has to come <b>after</b> the last one and make a real phrase or compound: <b>Merry → Christmas</b> (merry Christmas) <b>→ Break</b> (Christmas break) <b>→ Out</b> (breakout).</li>
+          <li>No repeating a word already in the chain.</li>
+          <li><b>Solo:</b> turns go around the room, 15 seconds each, 3 lives. Every link pops up for 5 seconds so anyone can <b>challenge</b> it, then everyone votes. A good link is +1. A fake link or running out of time costs a life. Last one standing gets +3, and the link with the most ⭐ gets +2.</li>
+          <li><b>Teams:</b> each team gets 60 seconds to pass its own chain around its players (Pass if you're stuck). At the reveal, other teams challenge links and everyone votes. Only the busted link is lost. Most good links wins the round.</li>
+        </ol>
+      </details>
+      <button class="link" data-act="mute">${muted ? 'Sound is off' : 'Sound is on'}</button>
+    </section>`;
+  }
+  function paintMenu() {
+    const btn = $('#main-btn'); if (!btn) return;
+    const info = $('#lobby-info'); const fresh = $('#fresh-btn');
+    if (openLobby) {
+      const n = openLobby.players.length;
+      btn.textContent = openLobby.phase === 'lobby' ? 'Join lobby' : 'Join (game in progress)';
+      info.textContent = `${openLobby.host || 'Someone'}'s lobby is open · ${n} player${n === 1 ? '' : 's'}: ${openLobby.players.join(', ')}`;
+      fresh.hidden = false;
+    } else {
+      btn.textContent = 'Create lobby';
+      info.textContent = 'No lobby open yet. Create one and everyone else can join.';
+      fresh.hidden = true;
+    }
+  }
+  async function checkLobby() {
+    if (S) return openLobby;
+    try { openLobby = await rpc('link_current_lobby', {}); paintMenu(); } catch { /* keep the last answer */ }
+    return openLobby;
+  }
+  setInterval(() => { if (!S && !document.hidden) checkLobby(); }, 3000);
+
+  async function enter(forceNew) {
+    const input = $('#nick-in'); const nickname = input.value.trim();
+    if (!nickname) { toast('Type your name first.'); input.focus(); return; }
+    saveName(nickname); renaming = false;
+    const btn = $('#main-btn'); btn.disabled = true;
+    try {
+      const lobby = forceNew ? null : await checkLobby();
+      const state = lobby
+        ? await rpc('link_join_room', { p_code: lobby.code, p_nickname: nickname, p_token: token })
+        : await rpc('link_create_room', { p_nickname: nickname, p_token: token });
+      sfx.tap(); S = null; accept(state);
+    } catch (e) { toast(e.message); if (btn.isConnected) btn.disabled = false; }
+  }
+
+  // ------------------------------------------------------------------ pieces
+  const TITLES = { lobby: 'Lobby', play: 'Play', check: 'New link', vote: 'Vote', review: 'Reveal', result: 'Round over', done: 'Final' };
+  const topbar = () => `<header class="topbar">
+    <button class="chip" data-act="leave" aria-label="Leave game">✕</button>
+    <div class="title">${TITLES[S.room.phase]}${['lobby', 'done'].includes(S.room.phase) ? '' : ` · Round ${S.room.round} of ${S.room.rounds}`}</div>
+    <button class="chip" data-act="mute" aria-label="Toggle sound">${muted ? '🔇' : '🔊'}</button>
+  </header>`;
+  const timer = (total) => `<div class="timer"><i></i><b data-timer="${total}"></b></div>`;
+  const teamChip = (t) => `<span class="tchip" style="--t:${TEAMS[t].c}">${TEAMS[t].name}</span>`;
+  const hearts = (p) => `<span class="hearts">${'♥'.repeat(Math.max(0, p.lives))}<s>${'♥'.repeat(Math.max(0, 3 - p.lives))}</s></span>`;
+
+  function roster(list, opts = {}) {
+    return `<ul class="roster">${list.map((p) => `<li class="row ${opts.cls ? opts.cls(p) : ''}" ${opts.attr ? opts.attr(p) : ''}>${face(p)}<span class="who">${esc(p.nickname)}${p.id === S.me ? ' <em>(you)</em>' : ''}</span>${opts.mark ? opts.mark(p) : ''}${p.connected ? '' : '<span class="tag">away</span>'}</li>`).join('')}</ul>`;
+  }
+
+  // The chain for one team (0 in solo), with the word each link followed.
+  function chainOf(t) {
+    const out = []; let prev = S.room.start;
+    for (const l of S.links.filter((x) => x.team === t)) { out.push({ ...l, prev }); if (l.status !== 'bad') prev = l.txt; }
+    return out;
+  }
+  function chainHtml(t, opts = {}) {
+    const ch = chainOf(t);
+    const pills = [`<span class="pill start">${esc(S.room.start)}</span>`].concat(ch.map((l) => {
+      const star = opts.star && l.status !== 'bad' && l.player_id !== S.me && l.id !== S.room.pending_id;
+      return `<span class="arrow">→</span><span class="pill ${l.status === 'bad' ? 'bad' : ''} ${l.id === S.room.pending_id ? 'pending' : ''}">${esc(l.txt)}${star ? `<button class="star ${l.my_star ? 'on' : ''}" data-star="${l.id}" aria-label="Star ${esc(l.txt)}">★${l.stars || ''}</button>` : (l.stars ? `<small class="stars">★${l.stars}</small>` : '')}</span>`;
+    }));
+    return `<div class="chain">${pills.join('')}</div>`;
+  }
+  const tail = (t) => { const ch = chainOf(t).filter((l) => l.status !== 'bad'); return ch.length ? ch[ch.length - 1].txt : S.room.start; };
+
+  // ------------------------------------------------------------------ screens
+  function lobbyHtml() {
+    const r = S.room; const host = isHost(); const team = r.mode === 'team';
+    const n = S.players.filter((p) => p.connected).length;
+    const empty = team && [...Array(r.teams).keys()].some((t) => !S.players.some((p) => p.team === t));
+    const need = n < 2 ? 'Need 1 more player' : empty ? 'Every team needs a player' : '';
+    return `<p class="eyebrow">Lobby open</p>
+      <h1>${host ? 'Get everyone in' : "You're in"}</h1>
+      <p class="dim">Everyone else opens this page, types a name and taps <b>Join lobby</b>.</p>
+      <button class="link" data-act="share">Share the link</button>
+      ${settingsHtml(host)}
+      ${team ? teamsHtml(host) : `<h3>Players <span>${S.players.length}</span></h3>${roster(S.players, { mark: (p) => (p.id === r.host_id ? '<span class="tag host">Host</span>' : '') })}`}
+      ${host ? `<button class="btn primary" data-act="start" ${need ? 'disabled' : ''}>${need || 'Start the game'}</button>`
+        : `<p class="dim center">Waiting for <b>${esc(player(r.host_id).nickname)}</b> to start…</p>`}`;
+  }
+  function settingsHtml(host) {
+    const r = S.room; const dis = host ? '' : 'disabled';
+    return `<div class="seg"><span>Mode</span>${[['solo', 'Solo'], ['team', 'Teams']].map(([m, l]) => `<button class="${r.mode === m ? 'on' : ''}" data-mode="${m}" ${dis}>${l}</button>`).join('')}</div>
+      ${r.mode === 'team' ? `<div class="seg"><span>Teams</span>${[2, 3, 4].map((k) => `<button class="${r.teams === k ? 'on' : ''}" data-teams="${k}" ${dis}>${k}</button>`).join('')}</div>` : ''}
+      <div class="seg"><span>Rounds</span><button data-rounds="${r.rounds - 1}" ${host && r.rounds > 1 ? '' : 'disabled'} aria-label="Fewer rounds">−</button><b class="num">${r.rounds}</b><button data-rounds="${r.rounds + 1}" ${host && r.rounds < 9 ? '' : 'disabled'} aria-label="More rounds">+</button></div>`;
+  }
+  function teamsHtml(host) {
+    const r = S.room;
+    return `${host ? '<p class="dim">Tap a player to move them to the next team.</p>' : ''}
+      ${[...Array(r.teams).keys()].map((t) => {
+        const ps = S.players.filter((p) => p.team === t);
+        return `<h3 class="th" style="--t:${TEAMS[t].c}">${TEAMS[t].name} team <span>${ps.length}</span></h3>
+          ${ps.length ? roster(ps, { cls: () => (host ? 'tap' : ''), attr: (p) => (host ? `data-move="${p.id}" role="button"` : ''), mark: (p) => (p.id === r.host_id ? '<span class="tag host">Host</span>' : '') }) : '<p class="dim">Nobody yet</p>'}`;
+      }).join('')}
+      ${host ? '<button class="link" data-act="shuffle">Shuffle teams</button>' : ''}`;
+  }
+
+  // ----- solo
+  function soloPlayHtml() {
+    const r = S.room; const t = player(r.turn_pid); const mine = myTurn();
+    const list = inGame();
+    return `${timer(15000)}
+      <p class="eyebrow">${mine ? 'Your turn' : `${esc(t.nickname)}'s turn`}</p>
+      <div class="next"><b>${esc(tail(0))}</b><span>${mine ? '…what comes next?' : '…'}</span></div>
+      ${mine && me().lives > 0 ? `<form id="word-form" class="clueform" autocomplete="off">
+          <input id="word-in" maxlength="20" placeholder="${esc(tail(0))} ____" aria-label="Next word" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send">
+          <button class="btn primary" type="submit">Link it</button></form>` : ''}
+      <h3>The chain</h3>${chainHtml(0, { star: true })}
+      <h3>Players</h3>${roster(list, { cls: (p) => `${p.id === r.turn_pid ? 'turn' : ''} ${p.lives <= 0 ? 'out' : ''}`, mark: (p) => `${hearts(p)}<span class="count">${p.score}</span>` })}`;
+  }
+  function soloCheckHtml() {
+    const l = S.links.find((x) => x.id === S.room.pending_id); if (!l) return soloPlayHtml();
+    const prev = chainOf(0).find((x) => x.id === l.id).prev; const mine = l.player_id === S.me;
+    return `${timer(5000)}
+      <p class="eyebrow">${esc(player(l.player_id).nickname)} says</p>
+      <div class="phrase"><span>${esc(prev)}</span> <b>${esc(l.txt)}</b></div>
+      ${mine || !me().in_game ? '<p class="dim center">Anyone can challenge it for a few seconds…</p>'
+        : `<button class="btn danger big" data-challenge="${l.id}">Challenge!</button><p class="dim center">Not a real thing? Call it out. Otherwise it counts.</p>`}
+      <h3>The chain</h3>${chainHtml(0)}`;
+  }
+  function soloVoteHtml() {
+    const l = S.links.find((x) => x.id === S.room.pending_id); if (!l) return soloPlayHtml();
+    const prev = chainOf(0).find((x) => x.id === l.id).prev; const mine = l.player_id === S.me;
+    const voters = inGame().filter((p) => p.id !== l.player_id && p.connected).length;
+    return `${timer(12000)}
+      <p class="eyebrow">${esc(player(l.challenger).nickname)} challenged</p>
+      <div class="phrase"><span>${esc(prev)}</span> <b>${esc(l.txt)}</b></div>
+      <p class="center">Is that a real thing?</p>
+      ${mine ? '<p class="dim center">The room is voting on your link…</p>' : voteBtns(l)}
+      <p class="dim center">${l.real + l.fake} of ${voters} voted · ties go to the link</p>`;
+  }
+  const voteBtns = (l) => `<div class="votes"><button class="btn ${l.my_vote === true ? 'primary' : ''}" data-vote="${l.id}" data-real="1">✓ Real<small>${l.real}</small></button><button class="btn ${l.my_vote === false ? 'danger' : ''}" data-vote="${l.id}" data-real="0">✗ Fake<small>${l.fake}</small></button></div>`;
+
+  // ----- team
+  function teamPlayHtml() {
+    const r = S.room; const t = me().team; const tm = team(t); const mine = myTurn();
+    if (!me().in_game) return `${timer(60000)}<h1>Teams are racing</h1><p class="dim">You joined mid-game, so you're watching this one.</p>${scoreboard(true)}`;
+    return `${timer(60000)}
+      <p class="eyebrow">${teamChip(t)} ${mine ? 'Your turn!' : `${esc(player(tm.turn_pid).nickname)}'s turn`}</p>
+      <div class="next"><b>${esc(tail(t))}</b><span>${mine ? '…what comes next?' : '…'}</span></div>
+      ${mine ? `<form id="word-form" class="clueform" autocomplete="off">
+          <input id="word-in" maxlength="20" placeholder="${esc(tail(t))} ____" aria-label="Next word" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send">
+          <button class="btn primary" type="submit">Link it</button></form>
+          <button class="link" data-act="pass">Stuck? Pass to a teammate</button>` : ''}
+      <h3>Your chain <span>${chainOf(t).length}</span></h3>${chainHtml(t)}
+      ${scoreboard(true)}`;
+  }
+  function scoreboard(live) {
+    return `<ul class="tboard">${S.teams.map((tm) => `<li style="--t:${TEAMS[tm.t].c}" class="${tm.t === me().team && me().in_game ? 'mine' : ''}"><b>${TEAMS[tm.t].name}</b><span>${live ? `${tm.count} link${tm.count === 1 ? '' : 's'}` : `${tm.wins} win${tm.wins === 1 ? '' : 's'}`}</span></li>`).join('')}</ul>`;
+  }
+  function reviewHtml() {
+    const myT = me().team; const ig = me().in_game;
+    const waiting = inGame().filter((p) => !p.ready && p.connected).length;
+    return `<p class="eyebrow">Time's up</p><h1>Check the chains</h1>
+      <p class="dim">Tap <b>Challenge</b> on any link from another team that isn't a real thing. Everyone votes on challenged links. Ties go to the link.</p>
+      ${S.teams.map((tm) => `<h3 class="th" style="--t:${TEAMS[tm.t].c}">${TEAMS[tm.t].name} <span>${chainOf(tm.t).length}</span></h3>
+        <ul class="pairs">${chainOf(tm.t).map((l) => `<li class="${l.challenged ? 'hot' : ''}">
+          <div class="pr"><span>${esc(l.prev)}</span> <b>${esc(l.txt)}</b><small>${esc(player(l.player_id).nickname)}</small></div>
+          ${l.challenged ? (ig ? voteBtns(l) : `<p class="dim">✓ ${l.real} · ✗ ${l.fake}</p>`) : (ig && tm.t !== myT ? `<button class="chal" data-challenge="${l.id}">Challenge</button>` : '')}
+        </li>`).join('') || '<li class="dim">No links</li>'}</ul>`).join('')}
+      ${ig ? `<button class="btn primary" data-act="ready" ${me().ready ? 'disabled' : ''}>${me().ready ? `Waiting for ${waiting} more…` : 'Done checking'}</button>` : ''}
+      ${isHost() ? '<button class="link" data-act="score">Score it now</button>' : ''}`;
+  }
+
+  // ----- results
+  function resultHtml() {
+    const r = S.room; const last = r.round >= r.rounds;
+    if (r.mode === 'team') {
+      const top = Math.max(...S.teams.map((t) => t.last));
+      const winners = S.teams.filter((t) => t.last === top && top > 0);
+      return `<div class="verdict caught"><p class="eyebrow">Round ${r.round}</p>
+          <h1>${winners.length ? winners.map((t) => TEAMS[t.t].name).join(' & ') + (winners.length === 1 ? ' wins it!' : ' tie!') : 'No links!'}</h1>
+          <p>${S.teams.map((t) => `${TEAMS[t.t].name} ${t.last}`).join(' · ')}</p></div>
+        ${S.teams.map((tm) => `<h3 class="th" style="--t:${TEAMS[tm.t].c}">${TEAMS[tm.t].name} <span>${tm.last} good</span></h3>${chainHtml(tm.t)}`).join('')}
+        <h3>Round wins</h3>${scoreboard(false)}
+        ${me().in_game ? `<button class="btn primary" data-act="next">${last ? 'See the final results' : 'Next round'}</button>` : ''}`;
+    }
+    const list = [...inGame()].sort((a, b) => b.score - a.score);
+    const stand = inGame().find((p) => p.lives > 0);
+    return `<div class="verdict caught"><p class="eyebrow">Round ${r.round}</p>
+        <h1>${stand ? `${esc(stand.nickname)} lasted longest!` : 'Round over'}</h1>
+        <p>${((n) => `${n} link${n === 1 ? '' : 's'}`)(chainOf(0).filter((l) => l.status !== 'bad').length)} from <b>${esc(r.start)}</b></p></div>
+      <h3>The chain</h3>${chainHtml(0)}
+      <h3>Scores</h3>${roster(list, { mark: (p) => `<span class="count">${p.score}</span>` })}
+      ${me().in_game ? `<button class="btn primary" data-act="next">${last ? 'See the final scores' : 'Next round'}</button>` : ''}`;
+  }
+  function doneHtml() {
+    const r = S.room; let head; let body;
+    if (r.mode === 'team' && S.teams.length) {
+      const ts = [...S.teams].sort((a, b) => b.wins - a.wins || b.total - a.total);
+      const w = ts.filter((t) => t.wins === ts[0].wins && t.total === ts[0].total);
+      head = `${w.map((t) => TEAMS[t.t].name).join(' & ')} win${w.length === 1 ? 's' : ''}!`;
+      body = `<ul class="tboard">${ts.map((tm) => `<li style="--t:${TEAMS[tm.t].c}"><b>${TEAMS[tm.t].name}</b><span>${tm.wins} wins · ${tm.total} links</span></li>`).join('')}</ul>
+        <h3>Top linkers</h3>${roster([...inGame()].sort((a, b) => b.score - a.score), { mark: (p) => `${teamChip(p.team)}<span class="count">${p.score}</span>` })}`;
+    } else {
+      const list = [...inGame()].sort((a, b) => b.score - a.score); const top = list.length ? list[0].score : 0;
+      const w = list.filter((p) => p.score === top);
+      head = `${w.map((p) => esc(p.nickname)).join(' & ')} win${w.length === 1 ? 's' : ''}!`;
+      body = roster(list, { cls: (p) => (p.score === top ? 'winner' : ''), mark: (p) => `<span class="count">${p.score}</span>` });
+    }
+    return `<div class="verdict caught"><p class="eyebrow">Game over</p><h1>${head}</h1></div>
+      <h3>Final</h3>${body}
+      ${isHost() ? `${settingsHtml(true)}<button class="btn primary" data-act="start">Play again</button><button class="link" data-act="lobby">Back to the lobby</button>`
+        : `<p class="dim center">Waiting for <b>${esc(player(S.room.host_id).nickname)}</b> to start another game…</p>`}`;
+  }
+
+  // ------------------------------------------------------------------ render
+  let regions = {}; let lastScreen = '';
+  function patch(id, html) {
+    if (regions[id] === html) return;
+    const typing = document.activeElement && document.activeElement.matches('#word-in');
+    const el = document.getElementById(id);
+    if (typing && el && el.contains(document.activeElement)) {
+      // keep the input (and what's typed) but refresh everything around it
+      const val = document.activeElement.value; regions[id] = html; el.innerHTML = html;
+      const inp = $('#word-in', el); if (inp) { inp.value = val; inp.focus(); }
+      return;
+    }
+    regions[id] = html; if (el) el.innerHTML = html;
+  }
+  function screen(name, skeleton) {
+    if (lastScreen === name) return;
+    lastScreen = name; regions = {};
+    app.innerHTML = skeleton; window.scrollTo(0, 0);
+  }
+
+  function render() {
+    document.body.dataset.phase = S ? S.room.phase : 'menu';
+    if (!S) {
+      const first = lastScreen !== 'menu';
+      screen('menu', '<div id="r-menu"></div>');
+      patch('r-menu', menuHtml() + `<!--${muted}-->`);
+      if (!$('#menu-form').dataset.bound) {
+        $('#menu-form').dataset.bound = '1';
+        $('#menu-form').addEventListener('submit', (ev) => { ev.preventDefault(); enter(false); });
+      }
+      paintMenu(); if (first) checkLobby();
+      return;
+    }
+    const r = S.room; const ph = r.phase;
+    const view = ph === 'lobby' ? lobbyHtml : ph === 'done' ? doneHtml : ph === 'result' ? resultHtml : ph === 'review' ? reviewHtml
+      : r.mode === 'team' ? teamPlayHtml : ph === 'check' ? soloCheckHtml : ph === 'vote' ? soloVoteHtml : soloPlayHtml;
+    screen('game:' + ph + ':' + r.round, '<div id="r-top"></div><section><div id="r-main"></div></section>');
+    patch('r-top', topbar());
+    patch('r-main', view());
+    paintTimers();
+    const inp = $('#word-in'); if (inp && document.activeElement !== inp && myTurn()) inp.focus({ preventScroll: true });
+  }
+
+  // ------------------------------------------------------------------ touch + typing
+  app.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    if (ev.target.id !== 'word-form') return;
+    const inp = $('#word-in'); const w = inp.value.trim();
+    if (!w) { toast('Type a word first.'); return; }
+    if (/\s/.test(w)) { toast('One word at a time.'); return; }
+    const btn = ev.target.querySelector('button');
+    act('link_word', { p_word: w }, btn).then((ok) => { if (ok) { const el = $('#word-in'); if (el) el.value = ''; } });
+  });
+
+  app.addEventListener('click', async (ev) => {
+    const row = ev.target.closest('[data-move]');
+    if (row && isHost()) { sfx.tap(); act('link_set_team', { p_player: row.dataset.move }); return; }
+    const b = ev.target.closest('button'); if (!b || b.disabled || (b.type === 'submit' && b.form)) return;
+    const d = b.dataset;
+    if (d.mode) { sfx.tap(); act('link_settings', { p_mode: d.mode, p_rounds: null, p_teams: null }, b); return; }
+    if (d.teams) { sfx.tap(); act('link_settings', { p_mode: null, p_rounds: null, p_teams: Number(d.teams) }, b); return; }
+    if (d.rounds) { sfx.tap(); act('link_settings', { p_mode: null, p_rounds: Number(d.rounds), p_teams: null }, b); return; }
+    if (d.challenge) { sfx.buzz(); act('link_challenge', { p_link: Number(d.challenge) }, b); return; }
+    if (d.vote) { sfx.tap(); act('link_vote', { p_link: Number(d.vote), p_real: d.real === '1' }, b); return; }
+    if (d.star) { sfx.tap(); act('link_star', { p_link: Number(d.star) }, b); return; }
+    switch (d.act) {
+      case 'start': sfx.tap(); act('link_start_game', {}, b); break;
+      case 'shuffle': sfx.tap(); act('link_shuffle_teams', {}, b); break;
+      case 'pass': sfx.tap(); act('link_pass', {}, b); break;
+      case 'ready': sfx.tap(); act('link_ready', {}, b); break;
+      case 'score': sfx.tap(); act('link_score_now', {}, b); break;
+      case 'next': sfx.tap(); act('link_next', {}, b); break;
+      case 'lobby': sfx.tap(); act('link_back_to_lobby', {}, b); break;
+      case 'mute': muted = !muted; store.set('muted', muted ? '1' : '0'); if (window.GNAudio) window.GNAudio.mute(muted); if (!muted) sfx.tap(); regions = {}; render(); break;
+      case 'rename': renaming = true; regions = {}; render(); { const el = $('#nick-in'); if (el) { el.focus(); el.select(); } } break;
+      case 'fresh': enter(true); break;
+      case 'share': {
+        const url = `${location.origin}${location.pathname}`;
+        try {
+          if (navigator.share) await navigator.share({ title: 'Link Up', text: 'Join my Link Up lobby!', url });
+          else { await navigator.clipboard.writeText(url); toast('Link copied'); }
+        } catch { /* share sheet dismissed */ }
+        break;
+      }
+      case 'leave':
+        if (d.sure) { rpc('link_leave_room', { p_code: code, p_token: token }).catch(() => {}); leaveLocal(); }
+        else { d.sure = '1'; b.textContent = 'Leave?'; b.classList.add('danger'); setTimeout(() => { if (b.isConnected) { delete d.sure; b.textContent = '✕'; b.classList.remove('danger'); } }, 2500); }
+        break;
+      default:
+    }
+  });
+
+  // ------------------------------------------------------------------ boot
+  render();
+  if (code) {
+    checkLobby().then((lobby) => {
+      if (lobby && lobby.code !== code) { code = null; store.set('code', null); return; }
+      refresh();
+    });
+  }
+})();

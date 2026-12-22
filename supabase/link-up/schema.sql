@@ -1,0 +1,681 @@
+-- Link Up: a word-chain game. Server-side rules for Supabase (Postgres).
+-- Safe to re-run: it rebuilds only this game's own schema (games in progress are wiped).
+--
+-- Everyone starts from the same word. Each new word has to come AFTER the last one and make a real
+-- phrase or compound with it: Merry -> Christmas -> Break -> Out -> Law.
+--
+-- Solo: turns go around the room. 15 seconds a turn, 3 lives. A new link shows on every phone for
+--   5 seconds; anyone can challenge it and the room votes. A good link is +1, a busted link or a
+--   timeout costs a life. Last one standing gets +3, and the link with the most stars gets +2.
+-- Team: 2 to 4 teams race for 60 seconds, each passing its own chain around its own players (Pass
+--   if stuck). At the reveal, other teams challenge links and everyone votes; a link voted down is
+--   the only one lost. Most good links wins the round.
+
+drop schema if exists link cascade;
+create schema link;
+
+create table link.starts (
+  id   int primary key,
+  word text not null
+);
+
+create table link.rooms (
+  id          uuid primary key default gen_random_uuid(),
+  code        text unique not null,
+  host_id     uuid,
+  phase       text not null default 'lobby',
+  mode        text not null default 'solo',
+  rounds      int not null default 3,
+  teams       int not null default 2,
+  round       int not null default 0,
+  start_id    int,
+  used_starts int[] not null default '{}',
+  deadline    timestamptz,
+  turn_pid    uuid,
+  pending_id  bigint,
+  version     bigint not null default 0,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
+create table link.players (
+  id        uuid primary key default gen_random_uuid(),
+  room_id   uuid not null references link.rooms(id) on delete cascade,
+  token     uuid not null,
+  nickname  text not null,
+  slot      int not null,
+  team      int not null default 0,
+  in_game   boolean not null default false,
+  ord       int,
+  lives     int not null default 3,
+  out_at    int,
+  score     int not null default 0,
+  ready     boolean not null default false,
+  has_left  boolean not null default false,
+  last_seen timestamptz not null default now(),
+  joined_at timestamptz not null default now(),
+  unique (room_id, token)
+);
+create index on link.players (room_id);
+
+create table link.teams (
+  room_id  uuid not null references link.rooms(id) on delete cascade,
+  t        int not null,
+  wins     int not null default 0,
+  total    int not null default 0,
+  last     int not null default 0,
+  turn_pid uuid,
+  primary key (room_id, t)
+);
+
+create table link.links (
+  id         bigint generated always as identity primary key,
+  room_id    uuid not null references link.rooms(id) on delete cascade,
+  team       int not null default 0,
+  player_id  uuid not null,
+  txt        text not null,
+  norm       text not null,
+  status     text not null default 'ok',
+  challenged boolean not null default false,
+  challenger uuid,
+  created_at timestamptz not null default clock_timestamp()
+);
+create index on link.links (room_id);
+
+create table link.votes (
+  link_id   bigint not null references link.links(id) on delete cascade,
+  player_id uuid not null,
+  real      boolean not null,
+  primary key (link_id, player_id)
+);
+
+create table link.stars (
+  link_id   bigint not null references link.links(id) on delete cascade,
+  player_id uuid not null,
+  primary key (link_id, player_id)
+);
+
+drop table if exists public.link_pings;
+create table public.link_pings (room_id uuid primary key, version bigint not null);
+alter table public.link_pings enable row level security;
+create policy "anyone can read pings" on public.link_pings for select using (true);
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    alter publication supabase_realtime add table public.link_pings;
+  end if;
+end $$;
+
+-- ---------------------------------------------------------------- helpers
+create function link.ms(ts timestamptz) returns bigint language sql immutable as $$
+  select (extract(epoch from ts) * 1000)::bigint
+$$;
+create function link.connected(ts timestamptz) returns boolean language sql stable as $$
+  select ts > now() - interval '12 seconds'
+$$;
+create function link.norm(t text) returns text language sql immutable as $$
+  select regexp_replace(lower(translate(coalesce(t, ''), 'áàâäãåéèêëíìîïóòôöõúùûüñç', 'aaaaaaeeeeiiiiooooouuuunc')), '[^a-z0-9]', '', 'g')
+$$;
+
+create function link.bump(rid uuid) returns void language plpgsql as $$
+declare v bigint;
+begin
+  update link.rooms set version = version + 1, updated_at = now() where id = rid returning version into v;
+  insert into public.link_pings (room_id, version) values (rid, v)
+  on conflict (room_id) do update set version = excluded.version;
+end $$;
+
+create function link.gen_code() returns text language plpgsql as $$
+declare alphabet constant text := 'ABCDEFGHJKLMNPQRSTUVWXYZ'; c text;
+begin
+  loop
+    select string_agg(substr(alphabet, 1 + floor(random() * length(alphabet))::int, 1), '') into c from generate_series(1, 5);
+    exit when not exists (select 1 from link.rooms where code = c);
+  end loop;
+  return c;
+end $$;
+
+create function link.clean_nick(rid uuid, raw text) returns text language plpgsql as $$
+declare base text := left(btrim(regexp_replace(coalesce(raw, ''), '\s+', ' ', 'g')), 16); nick text; i int := 1;
+begin
+  if base = '' then base := 'Player'; end if;
+  nick := base;
+  while exists (select 1 from link.players where room_id = rid and not has_left and lower(nickname) = lower(nick)) loop
+    i := i + 1; nick := left(base, 14) || ' ' || i;
+  end loop;
+  return nick;
+end $$;
+
+create function link.pick_host(rid uuid) returns void language plpgsql as $$
+declare nh uuid;
+begin
+  select id into nh from link.players where room_id = rid and not has_left and link.connected(last_seen) order by joined_at, id limit 1;
+  if nh is not null then update link.rooms set host_id = nh where id = rid; end if;
+end $$;
+
+-- the team with the fewest players (lowest number on ties)
+create function link.small_team(rid uuid) returns int language sql stable as $$
+  select g from generate_series(0, (select teams from link.rooms where id = rid) - 1) g
+   order by (select count(*) from link.players p where p.room_id = rid and not p.has_left and p.team = g), g limit 1
+$$;
+
+-- the word the next link has to follow
+create function link.tail(rid uuid, tm int) returns text language sql stable as $$
+  select coalesce((select txt from link.links where room_id = rid and team = tm and status = 'ok' order by id desc limit 1),
+                  (select word from link.starts where id = (select start_id from link.rooms where id = rid)))
+$$;
+
+-- ---------------------------------------------------------------- solo turns
+create function link.alive(rid uuid) returns setof link.players language sql stable as $$
+  select * from link.players where room_id = rid and in_game and lives > 0 and not has_left order by ord
+$$;
+
+create function link.end_solo_round(rid uuid) returns void language plpgsql as $$
+declare top int; rnd int;
+begin
+  select round into rnd from link.rooms where id = rid;
+  update link.players set score = score + 3 where id in (select id from link.alive(rid)) and (select count(*) from link.alive(rid)) = 1;
+  update link.players set out_at = coalesce(out_at, 999) where room_id = rid and in_game;
+  select max(c) into top from (select count(*) c from link.stars s join link.links l on l.id = s.link_id
+                                where l.room_id = rid and l.status = 'ok' group by s.link_id) q;
+  if top is not null then
+    update link.players p set score = score + 2 where p.id in (
+      select l.player_id from link.links l where l.room_id = rid and l.status = 'ok'
+         and (select count(*) from link.stars s where s.link_id = l.id) = top);
+  end if;
+  update link.rooms set phase = 'result', deadline = null, turn_pid = null, pending_id = null where id = rid;
+end $$;
+
+-- move the turn to the next player still in, or end the round
+create function link.next_turn(rid uuid) returns void language plpgsql as $$
+declare cur int; nxt uuid;
+begin
+  if (select count(*) from link.alive(rid)) <= 1 then perform link.end_solo_round(rid); return; end if;
+  select ord into cur from link.players where id = (select turn_pid from link.rooms where id = rid);
+  select id into nxt from link.alive(rid) where ord > coalesce(cur, -1) order by ord limit 1;
+  if nxt is null then select id into nxt from link.alive(rid) order by ord limit 1; end if;
+  update link.rooms set phase = 'play', turn_pid = nxt, pending_id = null, deadline = now() + interval '15 seconds' where id = rid;
+end $$;
+
+create function link.lose_life(pid uuid) returns void language plpgsql as $$
+declare rid uuid; n int;
+begin
+  select room_id into rid from link.players where id = pid;
+  select count(*) into n from link.players where room_id = rid and in_game and lives = 0;
+  update link.players set lives = greatest(lives - 1, 0), out_at = case when lives <= 1 then n else out_at end where id = pid;
+end $$;
+
+-- a challenged link stays unless more voters call it fake than real
+create function link.busted(lid bigint) returns boolean language sql stable as $$
+  select (select count(*) from link.votes where link_id = lid and not real) > (select count(*) from link.votes where link_id = lid and real)
+$$;
+
+-- ---------------------------------------------------------------- rounds
+create function link.begin_round(rid uuid) returns void language plpgsql as $$
+declare rm link.rooms; sid int; n int;
+begin
+  select * into rm from link.rooms where id = rid;
+  select id into sid from link.starts where id <> all (rm.used_starts) order by random() limit 1;
+  if sid is null then rm.used_starts := '{}'; select id into sid from link.starts order by random() limit 1; end if;
+  if sid is null then raise exception 'No start words are loaded.'; end if;
+  delete from link.links where room_id = rid;
+  update link.players set ready = false, lives = 3, out_at = null where room_id = rid;
+  update link.teams set last = 0 where room_id = rid;
+  update link.rooms set round = rm.round + 1, start_id = sid, used_starts = rm.used_starts || sid, pending_id = null where id = rid;
+  if rm.mode = 'team' then
+    update link.teams tm set turn_pid = (
+      select id from link.players p where p.room_id = rid and p.in_game and p.team = tm.t and not p.has_left order by ord
+      offset rm.round % greatest(1, (select count(*) from link.players q where q.room_id = rid and q.in_game and q.team = tm.t and not q.has_left)) limit 1)
+     where tm.room_id = rid;
+    update link.rooms set phase = 'play', turn_pid = null, deadline = now() + interval '60 seconds' where id = rid;
+  else
+    select count(*) into n from link.players where room_id = rid and in_game;
+    update link.rooms set phase = 'play', deadline = now() + interval '15 seconds',
+      turn_pid = (select id from link.alive(rid) offset rm.round % greatest(1, (select count(*) from link.alive(rid))) limit 1)
+     where id = rid;
+  end if;
+end $$;
+
+create function link.team_next(rid uuid, tm int) returns void language plpgsql as $$
+declare cur int; nxt uuid;
+begin
+  select ord into cur from link.players where id = (select turn_pid from link.teams where room_id = rid and t = tm);
+  select id into nxt from link.players where room_id = rid and in_game and team = tm and not has_left and ord > coalesce(cur, -1) order by ord limit 1;
+  if nxt is null then select id into nxt from link.players where room_id = rid and in_game and team = tm and not has_left order by ord limit 1; end if;
+  update link.teams set turn_pid = nxt where room_id = rid and t = tm;
+end $$;
+
+create function link.score_teams(rid uuid) returns void language plpgsql as $$
+declare top int;
+begin
+  update link.links l set status = 'bad' where l.room_id = rid and l.challenged and link.busted(l.id);
+  update link.teams tm set last = (select count(*) from link.links l where l.room_id = rid and l.team = tm.t and l.status = 'ok') where tm.room_id = rid;
+  update link.teams set total = total + last where room_id = rid;
+  select max(last) into top from link.teams where room_id = rid;
+  if top > 0 then update link.teams set wins = wins + 1 where room_id = rid and last = top; end if;
+  update link.players p set score = score + (select count(*) from link.links l where l.room_id = rid and l.player_id = p.id and l.status = 'ok')
+   where p.room_id = rid and p.in_game;
+  update link.rooms set phase = 'result', deadline = null where id = rid;
+end $$;
+
+create function link.tick(rid uuid) returns void language plpgsql as $$
+declare rm link.rooms; changed boolean := false; lk link.links;
+begin
+  select * into rm from link.rooms where id = rid for update;
+  if not found then return; end if;
+  if not exists (select 1 from link.players where id = rm.host_id and not has_left and last_seen > now() - interval '20 seconds') then
+    perform link.pick_host(rid);
+    if (select host_id from link.rooms where id = rid) is distinct from rm.host_id then changed := true; end if;
+  end if;
+  if rm.mode = 'solo' then
+    if rm.phase = 'play' and (rm.deadline < now() or not exists (select 1 from link.alive(rid) where id = rm.turn_pid)) then
+      if exists (select 1 from link.alive(rid) where id = rm.turn_pid) then perform link.lose_life(rm.turn_pid); end if;
+      perform link.next_turn(rid); changed := true;
+    elsif rm.phase = 'check' and rm.deadline < now() then
+      update link.players set score = score + 1 where id = (select player_id from link.links where id = rm.pending_id);
+      perform link.next_turn(rid); changed := true;
+    elsif rm.phase = 'vote' then
+      select * into lk from link.links where id = rm.pending_id;
+      if rm.deadline < now() or not exists (
+           select 1 from link.players p where p.room_id = rid and p.in_game and not p.has_left and link.connected(p.last_seen)
+              and p.id <> lk.player_id and not exists (select 1 from link.votes v where v.link_id = lk.id and v.player_id = p.id)) then
+        if link.busted(lk.id) then
+          update link.links set status = 'bad' where id = lk.id;
+          perform link.lose_life(lk.player_id);
+        else
+          update link.players set score = score + 1 where id = lk.player_id;
+        end if;
+        perform link.next_turn(rid); changed := true;
+      end if;
+    end if;
+  else
+    if rm.phase = 'play' and rm.deadline < now() then
+      update link.players set ready = false where room_id = rid;
+      update link.rooms set phase = 'review', deadline = null where id = rid; changed := true;
+    elsif rm.phase = 'review' and not exists (
+         select 1 from link.players p where p.room_id = rid and p.in_game and not p.has_left and link.connected(p.last_seen) and not p.ready) then
+      perform link.score_teams(rid); changed := true;
+    end if;
+  end if;
+  if changed then perform link.bump(rid); end if;
+end $$;
+
+-- ---------------------------------------------------------------- what each phone sees
+create function link.state(rid uuid, pid uuid) returns jsonb language plpgsql stable as $$
+declare rm link.rooms; me link.players; open_all boolean;
+begin
+  select * into rm from link.rooms where id = rid;
+  select * into me from link.players where id = pid;
+  open_all := rm.mode = 'solo' or rm.phase not in ('play');
+  return jsonb_build_object(
+    'now', link.ms(clock_timestamp()), 'me', pid,
+    'room', jsonb_build_object('id', rm.id, 'code', rm.code, 'phase', rm.phase, 'version', rm.version, 'host_id', rm.host_id,
+      'mode', rm.mode, 'rounds', rm.rounds, 'teams', rm.teams, 'round', rm.round, 'turn_pid', rm.turn_pid, 'pending_id', rm.pending_id,
+      'start', (select word from link.starts where id = rm.start_id),
+      'deadline', case when rm.deadline is not null then link.ms(rm.deadline) end),
+    'links', (select coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'team', l.team, 'player_id', l.player_id, 'txt', l.txt, 'status', l.status,
+        'challenged', l.challenged, 'challenger', l.challenger,
+        'real', (select count(*) from link.votes v where v.link_id = l.id and v.real),
+        'fake', (select count(*) from link.votes v where v.link_id = l.id and not v.real),
+        'my_vote', (select v.real from link.votes v where v.link_id = l.id and v.player_id = pid),
+        'stars', (select count(*) from link.stars s where s.link_id = l.id),
+        'my_star', exists (select 1 from link.stars s where s.link_id = l.id and s.player_id = pid)) order by l.id), '[]'::jsonb)
+      from link.links l where l.room_id = rid and (open_all or l.team = me.team)),
+    'teams', (select coalesce(jsonb_agg(jsonb_build_object('t', tm.t, 'wins', tm.wins, 'total', tm.total, 'last', tm.last, 'turn_pid', tm.turn_pid,
+        'count', (select count(*) from link.links l where l.room_id = rid and l.team = tm.t and l.status <> 'bad'),
+        'tail', link.tail(rid, tm.t)) order by tm.t), '[]'::jsonb)
+      from link.teams tm where tm.room_id = rid),
+    'players', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'nickname', p.nickname, 'slot', p.slot, 'team', p.team, 'in_game', p.in_game,
+        'ord', p.ord, 'lives', p.lives, 'out_at', p.out_at, 'score', p.score, 'ready', p.ready, 'connected', link.connected(p.last_seen))
+        order by p.joined_at, p.id), '[]'::jsonb)
+      from link.players p where p.room_id = rid and (not p.has_left or p.in_game)));
+end $$;
+
+create function link.auth(p_code text, p_token uuid, out rid uuid, out pid uuid) language plpgsql as $$
+begin
+  select id into rid from link.rooms where code = upper(btrim(coalesce(p_code, '')));
+  if rid is null then raise exception 'That lobby no longer exists.' using errcode = 'P0002'; end if;
+  select id into pid from link.players where room_id = rid and token = p_token and not has_left;
+  if pid is null then raise exception 'You are not in this lobby.' using errcode = 'P0002'; end if;
+  update link.players set last_seen = now() where id = pid;
+end $$;
+
+-- ---------------------------------------------------------------- public calls
+create or replace function public.link_current_lobby() returns jsonb
+language sql stable security definer set search_path = link, public, pg_temp as $$
+  select jsonb_build_object('code', r.code, 'phase', r.phase, 'host', (select nickname from link.players where id = r.host_id),
+    'players', (select coalesce(jsonb_agg(nickname order by joined_at), '[]'::jsonb) from link.players where room_id = r.id and not has_left))
+  from link.rooms r
+  where exists (select 1 from link.players p where p.room_id = r.id and not p.has_left and p.last_seen > now() - interval '45 seconds')
+  order by r.created_at desc limit 1
+$$;
+
+create or replace function public.link_create_room(p_nickname text, p_token uuid) returns jsonb
+language plpgsql security definer set search_path = link, public, pg_temp as $$
+declare rid uuid; pid uuid;
+begin
+  if p_token is null then raise exception 'Missing player token.'; end if;
+  delete from public.link_pings where room_id in (select id from link.rooms where updated_at < now() - interval '12 hours');
+  delete from link.rooms where updated_at < now() - interval '12 hours';
+  insert into link.rooms (code) values (link.gen_code()) returning id into rid;
+  insert into link.players (room_id, token, nickname, slot) values (rid, p_token, link.clean_nick(rid, p_nickname), 0) returning id into pid;
+  update link.rooms set host_id = pid where id = rid;
+  perform link.bump(rid);
+  return link.state(rid, pid);
+end $$;
+
+create or replace function public.link_join_room(p_code text, p_nickname text, p_token uuid) returns jsonb
+language plpgsql security definer set search_path = link, public, pg_temp as $$
+declare rm link.rooms; pid uuid; n int; s int;
+begin
+  if p_token is null then raise exception 'Missing player token.'; end if;
+  select * into rm from link.rooms where code = upper(btrim(coalesce(p_code, ''))) for update;
+  if not found then raise exception 'That lobby has closed.'; end if;
+  select id into pid from link.players where room_id = rm.id and token = p_token;
+  if pid is not null then
+    update link.players set has_left = false, last_seen = now() where id = pid;
+  else
+    select count(*) into n from link.players where room_id = rm.id and not has_left;
+    if n >= 16 then raise exception 'That lobby is full (16 players).'; end if;
+    select min(g) into s from generate_series(0, 15) g
+     where g not in (select slot from link.players where room_id = rm.id and (not has_left or in_game));
+    insert into link.players (room_id, token, nickname, slot, team)
+      values (rm.id, p_token, link.clean_nick(rm.id, p_nickname), coalesce(s, 0), link.small_team(rm.id)) returning id into pid;
+  end if;
+  perform link.bump(rm.id);
+  return link.state(rm.id, pid);
+end $$;
+
+create or replace function public.link_get_state(p_code text, p_token uuid) returns jsonb
+language plpgsql security definer set search_path = link, public, pg_temp as $$
+declare a record;
+begin
+  a := link.auth(p_code, p_token);
+  perform link.tick(a.rid);
+  return link.state(a.rid, a.pid);
+end $$;
+
+create or replace function public.link_settings(p_code text, p_token uuid, p_mode text, p_rounds int, p_teams int) returns jsonb
+language plpgsql security definer set search_path = link, public, pg_temp as $$
+declare a record; rm link.rooms;
+begin
+  a := link.auth(p_code, p_token);
+  select * into rm from link.rooms where id = a.rid for update;
+  if rm.host_id is distinct from a.pid then raise exception 'Only the host can change settings.'; end if;
+  if rm.phase not in ('lobby', 'done') then raise exception 'Settings can only be changed between games.'; end if;
+  update link.rooms set mode = case when p_mode in ('solo', 'team') then p_mode else rm.mode end,
+    rounds = greatest(1, least(9, coalesce(p_rounds, rm.rounds))),
+    teams = greatest(2, least(4, coalesce(p_teams, rm.teams))) where id = a.rid;
+  if (select teams from link.rooms where id = a.rid) <> rm.teams then
+    update link.players p set team = q.t
+      from (select id, ((row_number() over (order by joined_at, id)) - 1)::int % (select teams from link.rooms where id = a.rid) t
+              from link.players where room_id = a.rid and not has_left) q
+     where p.id = q.id;
+  end if;
+  perform link.bump(a.rid);
+  return link.state(a.rid, a.pid);
+end $$;
+
+-- host taps a player to move them to the next team
+create or replace function public.link_set_team(p_code text, p_token uuid, p_player uuid) returns jsonb
+language plpgsql security definer set search_path = link, public, pg_temp as $$
+declare a record; rm link.rooms;
+begin
+  a := link.auth(p_code, p_token);
+  select * into rm from link.rooms where id = a.rid for update;
+  if rm.host_id is distinct from a.pid then raise exception 'Only the host can pick teams.'; end if;
+  if rm.phase not in ('lobby', 'done') then raise exception 'Teams can only be changed between games.'; end if;
+  update link.players set team = (team + 1) % rm.teams where id = p_player and room_id = a.rid;
+  perform link.bump(a.rid);
+  return link.state(a.rid, a.pid);
+end $$;
+
+create or replace function public.link_shuffle_teams(p_code text, p_token uuid) returns jsonb
+language plpgsql security definer set search_path = link, public, pg_temp as $$
+declare a record; rm link.rooms;
+begin
+  a := link.auth(p_code, p_token);
+  select * into rm from link.rooms where id = a.rid for update;
+  if rm.host_id is distinct from a.pid then raise exception 'Only the host can pick teams.'; end if;
+  if rm.phase not in ('lobby', 'done') then raise exception 'Teams can only be changed between games.'; end if;
+  update link.players p set team = q.t
+    from (select id, ((row_number() over (order by random())) - 1)::int % rm.teams t from link.players
+           where room_id = a.rid and not has_left) q
+   where p.id = q.id;
+  perform link.bump(a.rid);
+  return link.state(a.rid, a.pid);
+end $$;
+
+create or replace function public.link_start_game(p_code text, p_token uuid) returns jsonb
+language plpgsql security definer set search_path = link, public, pg_temp as $$
+declare a record; rm link.rooms; n int; empty int;
+begin
+  a := link.auth(p_code, p_token);
+  select * into rm from link.rooms where id = a.rid for update;
+  if rm.host_id is distinct from a.pid then raise exception 'Only the host can start the game.'; end if;
+  if rm.phase not in ('lobby', 'done') then return link.state(a.rid, a.pid); end if;
+  select count(*) into n from link.players where room_id = a.rid and not has_left and link.connected(last_seen);
+  if n < 2 then raise exception 'You need at least 2 players to start.'; end if;
+  if rm.mode = 'team' then
+    select count(*) into empty from generate_series(0, rm.teams - 1) g
+     where not exists (select 1 from link.players p where p.room_id = a.rid and not p.has_left and link.connected(p.last_seen) and p.team = g);
+    if empty > 0 then raise exception 'Every team needs at least one player.'; end if;
+  end if;
+  update link.players set in_game = false, ord = null, score = 0, ready = false, lives = 3, out_at = null where room_id = a.rid;
+  update link.players p set in_game = true, ord = q.o
+    from (select id, (row_number() over (order by joined_at, id) - 1)::int o from link.players
+           where room_id = a.rid and not has_left and link.connected(last_seen)) q
+   where p.id = q.id;
+  delete from link.teams where room_id = a.rid;
+  if rm.mode = 'team' then
+    insert into link.teams (room_id, t) select a.rid, g from generate_series(0, rm.teams - 1) g;
+  end if;
+  update link.rooms set round = 0 where id = a.rid;
+  perform link.begin_round(a.rid);
+  perform link.bump(a.rid);
+  return link.state(a.rid, a.pid);
+end $$;
+
+create or replace function public.link_word(p_code text, p_token uuid, p_word text) returns jsonb
+language plpgsql security definer set search_path = link, public, pg_temp as $$
+declare a record; rm link.rooms; me link.players; w text := btrim(coalesce(p_word, '')); n text := link.norm(p_word); lid bigint; tm int;
+begin
+  a := link.auth(p_code, p_token);
+  perform link.tick(a.rid);
+  select * into rm from link.rooms where id = a.rid for update;
+  select * into me from link.players where id = a.pid;
+  if rm.phase <> 'play' then raise exception 'Hold on, it''s not time for a word.'; end if;
+  if rm.mode = 'solo' and rm.turn_pid is distinct from a.pid then raise exception 'It''s not your turn.'; end if;
+  if rm.mode = 'team' and (select turn_pid from link.teams where room_id = a.rid and t = me.team) is distinct from a.pid then
+    raise exception 'It''s a teammate''s turn.';
+  end if;
+  tm := case when rm.mode = 'team' then me.team else 0 end;
+  if w = '' or n = '' then raise exception 'Type a word first.'; end if;
+  if w ~ '\s' then raise exception 'One word at a time.'; end if;
+  if length(w) > 20 then raise exception 'That word is too long.'; end if;
+  if n = link.norm((select word from link.starts where id = rm.start_id))
+     or exists (select 1 from link.links where room_id = a.rid and team = tm and status <> 'bad' and norm = n) then
+    raise exception '"%" is already in the chain.', w;
+  end if;
+  insert into link.links (room_id, team, player_id, txt, norm) values (a.rid, tm, a.pid, initcap(w), n) returning id into lid;
+  if rm.mode = 'solo' then
+    update link.rooms set phase = 'check', pending_id = lid, deadline = now() + interval '5 seconds' where id = a.rid;
+  else
+    perform link.team_next(a.rid, me.team);
+  end if;
+  perform link.bump(a.rid);
+  return link.state(a.rid, a.pid);
+end $$;
+
+create or replace function public.link_pass(p_code text, p_token uuid) returns jsonb
+language plpgsql security definer set search_path = link, public, pg_temp as $$
+declare a record; rm link.rooms; me link.players;
+begin
+  a := link.auth(p_code, p_token);
+  select * into rm from link.rooms where id = a.rid for update;
+  select * into me from link.players where id = a.pid;
+  if rm.mode <> 'team' or rm.phase <> 'play' then raise exception 'You can''t pass right now.'; end if;
+  if (select turn_pid from link.teams where room_id = a.rid and t = me.team) is distinct from a.pid then raise exception 'It''s a teammate''s turn.'; end if;
+  perform link.team_next(a.rid, me.team);
+  perform link.bump(a.rid);
+  return link.state(a.rid, a.pid);
+end $$;
+
+create or replace function public.link_challenge(p_code text, p_token uuid, p_link bigint) returns jsonb
+language plpgsql security definer set search_path = link, public, pg_temp as $$
+declare a record; rm link.rooms; me link.players; lk link.links;
+begin
+  a := link.auth(p_code, p_token);
+  select * into rm from link.rooms where id = a.rid for update;
+  select * into me from link.players where id = a.pid;
+  select * into lk from link.links where id = p_link and room_id = a.rid;
+  if not found then raise exception 'That link is gone.'; end if;
+  if not me.in_game then raise exception 'Only players in this game can challenge.'; end if;
+  if lk.player_id = a.pid then raise exception 'You can''t challenge your own link.'; end if;
+  if rm.mode = 'solo' then
+    if rm.phase <> 'check' or rm.pending_id is distinct from lk.id then raise exception 'Too late to challenge that one.'; end if;
+    update link.rooms set phase = 'vote', deadline = now() + interval '12 seconds' where id = a.rid;
+  else
+    if rm.phase <> 'review' then raise exception 'Challenges happen at the reveal.'; end if;
+    if lk.team = me.team then raise exception 'You can''t challenge your own team.'; end if;
+    if lk.challenged then return link.state(a.rid, a.pid); end if;
+    update link.players set ready = false where room_id = a.rid;
+  end if;
+  update link.links set challenged = true, challenger = a.pid where id = lk.id;
+  insert into link.votes (link_id, player_id, real) values (lk.id, a.pid, false) on conflict (link_id, player_id) do update set real = false;
+  perform link.bump(a.rid);
+  return link.state(a.rid, a.pid);
+end $$;
+
+create or replace function public.link_vote(p_code text, p_token uuid, p_link bigint, p_real boolean) returns jsonb
+language plpgsql security definer set search_path = link, public, pg_temp as $$
+declare a record; rm link.rooms; me link.players; lk link.links;
+begin
+  a := link.auth(p_code, p_token);
+  select * into rm from link.rooms where id = a.rid for update;
+  select * into me from link.players where id = a.pid;
+  select * into lk from link.links where id = p_link and room_id = a.rid;
+  if not found or not lk.challenged then raise exception 'That link isn''t up for a vote.'; end if;
+  if not me.in_game then raise exception 'Only players in this game can vote.'; end if;
+  if not ((rm.mode = 'solo' and rm.phase = 'vote' and rm.pending_id = lk.id) or (rm.mode = 'team' and rm.phase = 'review')) then
+    raise exception 'Voting is closed.';
+  end if;
+  if rm.mode = 'solo' and lk.player_id = a.pid then raise exception 'You can''t vote on your own link.'; end if;
+  insert into link.votes (link_id, player_id, real) values (lk.id, a.pid, coalesce(p_real, true))
+    on conflict (link_id, player_id) do update set real = excluded.real;
+  perform link.bump(a.rid);
+  perform link.tick(a.rid);
+  return link.state(a.rid, a.pid);
+end $$;
+
+create or replace function public.link_star(p_code text, p_token uuid, p_link bigint) returns jsonb
+language plpgsql security definer set search_path = link, public, pg_temp as $$
+declare a record; rm link.rooms; me link.players; lk link.links;
+begin
+  a := link.auth(p_code, p_token);
+  select * into rm from link.rooms where id = a.rid for update;
+  select * into me from link.players where id = a.pid;
+  select * into lk from link.links where id = p_link and room_id = a.rid;
+  if not found or lk.status = 'bad' then raise exception 'That link is gone.'; end if;
+  if rm.mode <> 'solo' or rm.phase not in ('play', 'check', 'vote') then raise exception 'Stars are for solo rounds in play.'; end if;
+  if not me.in_game or lk.player_id = a.pid then raise exception 'Star someone else''s link.'; end if;
+  if exists (select 1 from link.stars where link_id = lk.id and player_id = a.pid) then
+    delete from link.stars where link_id = lk.id and player_id = a.pid;
+  else
+    insert into link.stars (link_id, player_id) values (lk.id, a.pid);
+  end if;
+  perform link.bump(a.rid);
+  return link.state(a.rid, a.pid);
+end $$;
+
+create or replace function public.link_ready(p_code text, p_token uuid) returns jsonb
+language plpgsql security definer set search_path = link, public, pg_temp as $$
+declare a record; rm link.rooms;
+begin
+  a := link.auth(p_code, p_token);
+  select * into rm from link.rooms where id = a.rid for update;
+  if rm.phase <> 'review' then return link.state(a.rid, a.pid); end if;
+  update link.players set ready = true where id = a.pid and in_game;
+  perform link.bump(a.rid);
+  perform link.tick(a.rid);
+  return link.state(a.rid, a.pid);
+end $$;
+
+-- host ends the reveal early (someone wandered off)
+create or replace function public.link_score_now(p_code text, p_token uuid) returns jsonb
+language plpgsql security definer set search_path = link, public, pg_temp as $$
+declare a record; rm link.rooms;
+begin
+  a := link.auth(p_code, p_token);
+  select * into rm from link.rooms where id = a.rid for update;
+  if rm.host_id is distinct from a.pid then raise exception 'Only the host can do that.'; end if;
+  if rm.phase <> 'review' then return link.state(a.rid, a.pid); end if;
+  perform link.score_teams(a.rid);
+  perform link.bump(a.rid);
+  return link.state(a.rid, a.pid);
+end $$;
+
+create or replace function public.link_next(p_code text, p_token uuid) returns jsonb
+language plpgsql security definer set search_path = link, public, pg_temp as $$
+declare a record; rm link.rooms; me link.players;
+begin
+  a := link.auth(p_code, p_token);
+  select * into rm from link.rooms where id = a.rid for update;
+  select * into me from link.players where id = a.pid;
+  if not me.in_game then raise exception 'Only players in this game can do that.'; end if;
+  if rm.phase <> 'result' then return link.state(a.rid, a.pid); end if;
+  if rm.round >= rm.rounds then
+    update link.rooms set phase = 'done' where id = a.rid;
+  else
+    perform link.begin_round(a.rid);
+  end if;
+  perform link.bump(a.rid);
+  return link.state(a.rid, a.pid);
+end $$;
+
+create or replace function public.link_back_to_lobby(p_code text, p_token uuid) returns jsonb
+language plpgsql security definer set search_path = link, public, pg_temp as $$
+declare a record; rm link.rooms;
+begin
+  a := link.auth(p_code, p_token);
+  select * into rm from link.rooms where id = a.rid for update;
+  if rm.host_id is distinct from a.pid then raise exception 'Only the host can do that.'; end if;
+  delete from link.links where room_id = a.rid;
+  update link.players set in_game = false, ord = null, ready = false where room_id = a.rid;
+  update link.rooms set phase = 'lobby', deadline = null, turn_pid = null, pending_id = null, start_id = null where id = a.rid;
+  perform link.bump(a.rid);
+  return link.state(a.rid, a.pid);
+end $$;
+
+create or replace function public.link_leave_room(p_code text, p_token uuid) returns void
+language plpgsql security definer set search_path = link, public, pg_temp as $$
+declare a record; rm link.rooms; me link.players;
+begin
+  a := link.auth(p_code, p_token);
+  select * into rm from link.rooms where id = a.rid for update;
+  select * into me from link.players where id = a.pid;
+  update link.players set has_left = true, last_seen = now() - interval '1 hour' where id = a.pid;
+  if rm.host_id = a.pid then perform link.pick_host(a.rid); end if;
+  if rm.mode = 'team' and rm.phase = 'play' and (select turn_pid from link.teams where room_id = a.rid and t = me.team) = a.pid then
+    perform link.team_next(a.rid, me.team);
+  end if;
+  perform link.bump(a.rid);
+  perform link.tick(a.rid);
+end $$;
+
+do $$
+declare f text;
+begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on schema link from anon, authenticated;
+    grant select on public.link_pings to anon, authenticated;
+    for f in select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+              where n.nspname = 'public' and p.proname like 'link\_%'
+    loop
+      execute format('revoke all on function %s from public', f);
+      execute format('grant execute on function %s to anon, authenticated', f);
+    end loop;
+  end if;
+end $$;
+
+notify pgrst, 'reload schema';
