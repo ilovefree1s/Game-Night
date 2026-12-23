@@ -90,3 +90,14 @@ button.clue.out i { background: var(--neon); color: #1a0f02; }
 .pill.finish { border-color: #46e08a; box-shadow: 0 0 10px #46e08a; }
 .next .fin { color: #7dffb0; text-shadow: 0 0 10px #46e08a; }
 .row2 .btn { background: var(--glass); border: 2px solid var(--glass-line); color: #fff; }
+.tut { background: radial-gradient(120% 80% at 50% 0%, #2a1a10 0%, var(--bg) 60%); color: #fff; }
+.tut-x { background: rgba(255, 255, 255, 0.1); color: #fff; border: 1px solid var(--glass-line); }
+.tut-say { background: #fff3e0; color: #1a0f02; box-shadow: 0 0 22px rgba(255, 159, 28, 0.55); }
+.tut-say b { color: #c25a00; }
+.tut-nudge { color: #b3261e; font-weight: 700; }
+.tut-dots i { background: #c25a00; }
+.tut-mode { background: var(--glass); border: 2px solid var(--glass-line); color: #fff; }
+.tut-mode.done { border-color: #46e08a; box-shadow: 0 0 12px rgba(70, 224, 138, 0.5); }
+.tut-glow { box-shadow: 0 0 0 3px #ffd447, 0 0 22px #ffd447 !important; }
+.btn.howto { background: var(--glass); border: 2px solid var(--neon); color: #fff; }
+.tut-say .btn.primary { background: #ff9f1c; color: #1a0f02; border: none; box-shadow: none; text-shadow: none; font-weight: 800; }

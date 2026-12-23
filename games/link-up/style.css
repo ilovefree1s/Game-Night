@@ -220,3 +220,27 @@ body.offline::after { content: 'Reconnecting…'; position: fixed; top: calc(8px
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .next .fin { font-size: inherit; }
 .seg button { min-width: 0; }
+
+/* ---------------------------------------------------------------- how-to-play demo */
+body.tut-open { overflow: hidden; }
+.tut { position: fixed; inset: 0; z-index: 50; overflow-y: auto; display: grid; align-content: start; gap: 14px;
+  padding: max(14px, env(safe-area-inset-top)) 16px 40px; }
+.tut-top { display: flex; align-items: center; justify-content: space-between; }
+.tut-x { padding: 6px 12px; border-radius: 999px; font-weight: 700; font-size: 14px; }
+.tut-say { display: grid; gap: 10px; padding: 14px 16px; border-radius: 18px; font-size: 18px; line-height: 1.35; }
+.tut-say p { margin: 0; }
+.tut-say.shake { animation: tutshake 0.35s; }
+@keyframes tutshake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.tut-nudge { font-size: 14px; }
+.tut-stage { display: grid; gap: 12px; }
+.tut-h { margin: 6px 0 0; }
+.tut-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tut-mode { display: grid; gap: 4px; padding: 16px 12px; border-radius: 18px; text-align: left; }
+.tut-mode b { font-size: 20px; } .tut-mode small { font-size: 13px; opacity: 0.75; }
+.tut-dots { display: flex; gap: 5px; } .tut-dots i { width: 7px; height: 7px; border-radius: 50%; animation: tutdot 1s infinite; }
+.tut-dots i:nth-child(2) { animation-delay: 0.15s; } .tut-dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes tutdot { 50% { opacity: 0.2; } }
+.tut-glow { animation: tutglow 1.1s ease-in-out infinite; }
+@keyframes tutglow { 50% { filter: brightness(1.35); } }
+.pr.busted b { text-decoration: line-through; opacity: 0.5; }
+.btn.howto { width: 100%; }

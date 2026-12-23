@@ -207,7 +207,8 @@
       </form>
       <p class="lobby-info" id="lobby-info">&nbsp;</p>
       <button class="link" id="fresh-btn" data-act="fresh" hidden>Start a new lobby instead</button>
-      <details class="how"><summary>How to play</summary>
+      <button class="btn howto" data-act="howto">▶ How to play (quick demo)</button>
+      <details class="how"><summary>Full rules</summary>
         <ol>
           <li>Everyone starts from the same word.</li>
           <li>Each new word has to come <b>after</b> the last one and make a real phrase or compound: <b>Merry → Christmas</b> (merry Christmas) <b>→ Break</b> (Christmas break) <b>→ Out</b> (breakout).</li>
@@ -297,7 +298,7 @@
     return `<p class="eyebrow">Lobby open</p>
       <h1>${host ? 'Get everyone in' : "You're in"}</h1>
       <p class="dim">Everyone else opens this page, types a name and taps <b>Join lobby</b>.</p>
-      <button class="link" data-act="share">Share the link</button>
+      <button class="link" data-act="share">Share the link</button> · <button class="link" data-act="howto">How to play</button>
       ${settingsHtml(host)}
       ${team ? teamsHtml(host) : duel ? ringHtml(host) : `<h3>Players <span>${S.players.length}</span></h3>${roster(S.players, { mark: (p) => (p.id === r.host_id ? '<span class="tag host">Host</span>' : '') })}`}
       ${host ? `<button class="btn primary" data-act="start" ${need ? 'disabled' : ''}>${need || 'Start the game'}</button>`
@@ -615,6 +616,7 @@
       case 'start': sfx.tap(); act('link_start_game', {}, b); break;
       case 'shuffle': sfx.tap(); act('link_shuffle_teams', {}, b); break;
       case 'pass': sfx.tap(); act('link_pass', {}, b); break;
+      case 'howto': if (window.WordLinkTutorial) window.WordLinkTutorial.open(); break;
       case 'undo': sfx.tap(); act('link_undo', {}, b); break;
       case 'skip': sfx.tap(); act('link_skip', {}, b); break;
       case 'ready': sfx.tap(); act('link_ready', {}, b); break;
