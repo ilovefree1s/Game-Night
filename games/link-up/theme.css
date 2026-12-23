@@ -81,3 +81,8 @@ button.clue.out i { background: var(--neon); color: #1a0f02; }
 .votes .btn { background: var(--glass); border: 3px solid var(--glass-line); color: #fff; }
 .votes .btn.primary { border-color: #46e08a; box-shadow: 0 0 14px #46e08a; }
 .votes .btn.danger { border-color: #ff3b5c; box-shadow: 0 0 14px #ff3b5c; }
+.clock { background: var(--glass); border: 2px solid var(--glass-line); color: #fff; opacity: 0.75; }
+.clock.run { opacity: 1; border-color: var(--neon); box-shadow: 0 0 18px var(--neon), inset 0 0 14px rgba(255, 159, 28, 0.35); }
+.clock.run span { text-shadow: 0 0 10px #fff, 0 0 22px var(--neon); }
+.clock.low span { color: #ff6b81; }
+.clock.run.low { border-color: #ff3b5c; box-shadow: 0 0 20px #ff3b5c; }

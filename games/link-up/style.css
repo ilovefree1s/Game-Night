@@ -203,3 +203,9 @@ body.offline::after { content: 'Reconnecting…'; position: fixed; top: calc(8px
 .pr small { margin-left: auto; font-size: 13px; font-weight: 600; opacity: 0.7; }
 .chal { justify-self: start; padding: 6px 14px; border-radius: 999px; font-weight: 800; font-size: 14px; }
 .seg .num { min-width: 34px; text-align: center; font-size: 20px; }
+.clocks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.clock { display: grid; justify-items: center; gap: 4px; padding: 12px 8px; border-radius: 18px; text-align: center; }
+.clock .face { width: 34px; height: 34px; }
+.clock b { font-size: 15px; } .clock b em { font-weight: 500; opacity: 0.7; }
+.clock span { font-size: 40px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; }
+.clock small { font-size: 12px; opacity: 0.6; text-transform: uppercase; letter-spacing: 0.08em; }

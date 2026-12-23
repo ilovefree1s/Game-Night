@@ -10,6 +10,9 @@
 -- Team: 2 to 4 teams race for 60 seconds, each passing its own chain around its own players (Pass
 --   if stuck). At the reveal, other teams challenge links and everyone votes; a link voted down is
 --   the only one lost. Most good links wins the round.
+-- Head to Head: two players, each with a chess clock (10, 20 or 30 seconds for the whole game). Your clock
+--   runs only on your turn and pauses while a word is checked or voted on. A busted word costs 5 seconds
+--   and you try again. Run out of time and you lose.
 
 drop schema if exists link cascade;
 create schema link;
@@ -27,6 +30,7 @@ create table link.rooms (
   mode        text not null default 'solo',
   rounds      int not null default 3,
   teams       int not null default 2,
+  clock       int not null default 20,
   round       int not null default 0,
   start_id    int,
   used_starts int[] not null default '{}',
@@ -48,6 +52,8 @@ create table link.players (
   in_game   boolean not null default false,
   ord       int,
   lives     int not null default 3,
+  duelist   boolean not null default false,
+  bank_ms   int not null default 0,
   out_at    int,
   score     int not null default 0,
   ready     boolean not null default false,
@@ -210,6 +216,29 @@ create function link.busted(lid bigint) returns boolean language sql stable as $
   select (select count(*) from link.votes where link_id = lid and not real) > (select count(*) from link.votes where link_id = lid and real)
 $$;
 
+-- ---------------------------------------------------------------- head to head clocks
+create function link.duelists(rid uuid) returns setof link.players language sql stable as $$
+  select * from link.players where room_id = rid and in_game and duelist order by ord
+$$;
+
+create function link.duel_other(rid uuid, pid uuid) returns uuid language sql stable as $$
+  select id from link.duelists(rid) where id <> pid limit 1
+$$;
+
+-- start a player's clock from whatever time they have left
+create function link.duel_turn(rid uuid, pid uuid) returns void language plpgsql as $$
+begin
+  update link.rooms set phase = 'play', turn_pid = pid, pending_id = null,
+    deadline = now() + make_interval(secs => (select bank_ms from link.players where id = pid) / 1000.0) where id = rid;
+end $$;
+
+create function link.end_duel(rid uuid, loser uuid) returns void language plpgsql as $$
+begin
+  update link.players set bank_ms = 0 where id = loser;
+  update link.players set score = score + 1 where id = link.duel_other(rid, loser);
+  update link.rooms set phase = 'result', deadline = null, turn_pid = null, pending_id = null where id = rid;
+end $$;
+
 -- ---------------------------------------------------------------- rounds
 create function link.begin_round(rid uuid) returns void language plpgsql as $$
 declare rm link.rooms; sid int; n int;
@@ -228,6 +257,9 @@ begin
       offset rm.round % greatest(1, (select count(*) from link.players q where q.room_id = rid and q.in_game and q.team = tm.t and not q.has_left)) limit 1)
      where tm.room_id = rid;
     update link.rooms set phase = 'play', turn_pid = null, deadline = now() + interval '60 seconds' where id = rid;
+  elsif rm.mode = 'duel' then
+    update link.players set bank_ms = rm.clock * 1000 where room_id = rid and in_game and duelist;
+    perform link.duel_turn(rid, (select id from link.duelists(rid) offset rm.round % 2 limit 1));
   else
     select count(*) into n from link.players where room_id = rid and in_game;
     update link.rooms set phase = 'play', deadline = now() + interval '15 seconds',
@@ -267,7 +299,31 @@ begin
     perform link.pick_host(rid);
     if (select host_id from link.rooms where id = rid) is distinct from rm.host_id then changed := true; end if;
   end if;
-  if rm.mode = 'solo' then
+  if rm.mode = 'duel' then
+    if rm.phase = 'play' and (rm.deadline < now() or exists (select 1 from link.players where id = rm.turn_pid and has_left)) then
+      perform link.end_duel(rid, rm.turn_pid); changed := true;
+    elsif rm.phase = 'check' and rm.deadline < now() then
+      perform link.duel_turn(rid, link.duel_other(rid, (select player_id from link.links where id = rm.pending_id))); changed := true;
+    elsif rm.phase = 'vote' then
+      select * into lk from link.links where id = rm.pending_id;
+      if rm.deadline < now() or not exists (
+           select 1 from link.players p where p.room_id = rid and p.in_game and not p.has_left and link.connected(p.last_seen)
+              and p.id <> lk.player_id and not exists (select 1 from link.votes v where v.link_id = lk.id and v.player_id = p.id)) then
+        if link.busted(lk.id) then
+          update link.links set status = 'bad' where id = lk.id;
+          update link.players set bank_ms = greatest(0, bank_ms - 5000) where id = lk.player_id;
+          if (select bank_ms from link.players where id = lk.player_id) <= 0 then
+            perform link.end_duel(rid, lk.player_id);
+          else
+            perform link.duel_turn(rid, lk.player_id);
+          end if;
+        else
+          perform link.duel_turn(rid, link.duel_other(rid, lk.player_id));
+        end if;
+        changed := true;
+      end if;
+    end if;
+  elsif rm.mode = 'solo' then
     if rm.phase = 'play' and (rm.deadline < now() or not exists (select 1 from link.alive(rid) where id = rm.turn_pid)) then
       if exists (select 1 from link.alive(rid) where id = rm.turn_pid) then perform link.lose_life(rm.turn_pid); end if;
       perform link.next_turn(rid); changed := true;
@@ -306,11 +362,11 @@ declare rm link.rooms; me link.players; open_all boolean;
 begin
   select * into rm from link.rooms where id = rid;
   select * into me from link.players where id = pid;
-  open_all := rm.mode = 'solo' or rm.phase not in ('play');
+  open_all := rm.mode <> 'team' or rm.phase not in ('play');
   return jsonb_build_object(
     'now', link.ms(clock_timestamp()), 'me', pid,
     'room', jsonb_build_object('id', rm.id, 'code', rm.code, 'phase', rm.phase, 'version', rm.version, 'host_id', rm.host_id,
-      'mode', rm.mode, 'rounds', rm.rounds, 'teams', rm.teams, 'round', rm.round, 'turn_pid', rm.turn_pid, 'pending_id', rm.pending_id,
+      'mode', rm.mode, 'rounds', rm.rounds, 'teams', rm.teams, 'clock', rm.clock, 'round', rm.round, 'turn_pid', rm.turn_pid, 'pending_id', rm.pending_id,
       'start', (select word from link.starts where id = rm.start_id),
       'deadline', case when rm.deadline is not null then link.ms(rm.deadline) end),
     'links', (select coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'team', l.team, 'player_id', l.player_id, 'txt', l.txt, 'status', l.status,
@@ -326,7 +382,7 @@ begin
         'tail', link.tail(rid, tm.t)) order by tm.t), '[]'::jsonb)
       from link.teams tm where tm.room_id = rid),
     'players', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'nickname', p.nickname, 'slot', p.slot, 'team', p.team, 'in_game', p.in_game,
-        'ord', p.ord, 'lives', p.lives, 'out_at', p.out_at, 'score', p.score, 'ready', p.ready, 'connected', link.connected(p.last_seen))
+        'ord', p.ord, 'lives', p.lives, 'duelist', p.duelist, 'bank_ms', p.bank_ms, 'out_at', p.out_at, 'score', p.score, 'ready', p.ready, 'connected', link.connected(p.last_seen))
         order by p.joined_at, p.id), '[]'::jsonb)
       from link.players p where p.room_id = rid and (not p.has_left or p.in_game)));
 end $$;
@@ -403,7 +459,7 @@ begin
   select * into rm from link.rooms where id = a.rid for update;
   if rm.host_id is distinct from a.pid then raise exception 'Only the host can change settings.'; end if;
   if rm.phase not in ('lobby', 'done') then raise exception 'Settings can only be changed between games.'; end if;
-  update link.rooms set mode = case when p_mode in ('solo', 'team') then p_mode else rm.mode end,
+  update link.rooms set mode = case when p_mode in ('solo', 'team', 'duel') then p_mode else rm.mode end,
     rounds = greatest(1, least(9, coalesce(p_rounds, rm.rounds))),
     teams = greatest(2, least(4, coalesce(p_teams, rm.teams))) where id = a.rid;
   if (select teams from link.rooms where id = a.rid) <> rm.teams then
@@ -446,6 +502,39 @@ begin
   return link.state(a.rid, a.pid);
 end $$;
 
+create or replace function public.link_set_clock(p_code text, p_token uuid, p_clock int) returns jsonb
+language plpgsql security definer set search_path = link, public, pg_temp as $$
+declare a record; rm link.rooms;
+begin
+  a := link.auth(p_code, p_token);
+  select * into rm from link.rooms where id = a.rid for update;
+  if rm.host_id is distinct from a.pid then raise exception 'Only the host can change settings.'; end if;
+  if rm.phase not in ('lobby', 'done') then raise exception 'Settings can only be changed between games.'; end if;
+  if p_clock not in (10, 20, 30) then raise exception 'Pick 10, 20 or 30 seconds.'; end if;
+  update link.rooms set clock = p_clock where id = a.rid;
+  perform link.bump(a.rid);
+  return link.state(a.rid, a.pid);
+end $$;
+
+-- host taps a player to put them in (or take them out of) the head-to-head ring
+create or replace function public.link_pick_duelist(p_code text, p_token uuid, p_player uuid) returns jsonb
+language plpgsql security definer set search_path = link, public, pg_temp as $$
+declare a record; rm link.rooms; pl link.players;
+begin
+  a := link.auth(p_code, p_token);
+  select * into rm from link.rooms where id = a.rid for update;
+  if rm.host_id is distinct from a.pid then raise exception 'Only the host can pick who plays.'; end if;
+  if rm.phase not in ('lobby', 'done') then raise exception 'Players can only be picked between games.'; end if;
+  select * into pl from link.players where id = p_player and room_id = a.rid and not has_left;
+  if not found then raise exception 'That player left.'; end if;
+  if not pl.duelist and (select count(*) from link.players where room_id = a.rid and duelist and not has_left) >= 2 then
+    raise exception 'Two players are already in the ring. Tap one to take them out first.';
+  end if;
+  update link.players set duelist = not pl.duelist where id = pl.id;
+  perform link.bump(a.rid);
+  return link.state(a.rid, a.pid);
+end $$;
+
 create or replace function public.link_start_game(p_code text, p_token uuid) returns jsonb
 language plpgsql security definer set search_path = link, public, pg_temp as $$
 declare a record; rm link.rooms; n int; empty int;
@@ -460,6 +549,13 @@ begin
     select count(*) into empty from generate_series(0, rm.teams - 1) g
      where not exists (select 1 from link.players p where p.room_id = a.rid and not p.has_left and link.connected(p.last_seen) and p.team = g);
     if empty > 0 then raise exception 'Every team needs at least one player.'; end if;
+  end if;
+  if rm.mode = 'duel' then
+    update link.players set duelist = false where room_id = a.rid and (has_left or not link.connected(last_seen));
+    update link.players set duelist = true where id in (
+      select id from link.players where room_id = a.rid and not has_left and link.connected(last_seen) and not duelist order by joined_at, id
+       limit greatest(0, 2 - (select count(*) from link.players where room_id = a.rid and duelist)));
+    if (select count(*) from link.players where room_id = a.rid and duelist) <> 2 then raise exception 'Head to Head needs 2 players in the ring.'; end if;
   end if;
   update link.players set in_game = false, ord = null, score = 0, ready = false, lives = 3, out_at = null where room_id = a.rid;
   update link.players p set in_game = true, ord = q.o
@@ -485,7 +581,7 @@ begin
   select * into rm from link.rooms where id = a.rid for update;
   select * into me from link.players where id = a.pid;
   if rm.phase <> 'play' then raise exception 'Hold on, it''s not time for a word.'; end if;
-  if rm.mode = 'solo' and rm.turn_pid is distinct from a.pid then raise exception 'It''s not your turn.'; end if;
+  if rm.mode <> 'team' and rm.turn_pid is distinct from a.pid then raise exception 'It''s not your turn.'; end if;
   if rm.mode = 'team' and (select turn_pid from link.teams where room_id = a.rid and t = me.team) is distinct from a.pid then
     raise exception 'It''s a teammate''s turn.';
   end if;
@@ -498,7 +594,10 @@ begin
     raise exception '"%" is already in the chain.', w;
   end if;
   insert into link.links (room_id, team, player_id, txt, norm) values (a.rid, tm, a.pid, initcap(w), n) returning id into lid;
-  if rm.mode = 'solo' then
+  if rm.mode <> 'team' then
+    if rm.mode = 'duel' then
+      update link.players set bank_ms = greatest(0, (extract(epoch from (rm.deadline - now())) * 1000)::int) where id = a.pid;
+    end if;
     update link.rooms set phase = 'check', pending_id = lid, deadline = now() + interval '5 seconds' where id = a.rid;
   else
     perform link.team_next(a.rid, me.team);
@@ -532,7 +631,7 @@ begin
   if not found then raise exception 'That link is gone.'; end if;
   if not me.in_game then raise exception 'Only players in this game can challenge.'; end if;
   if lk.player_id = a.pid then raise exception 'You can''t challenge your own link.'; end if;
-  if rm.mode = 'solo' then
+  if rm.mode <> 'team' then
     if rm.phase <> 'check' or rm.pending_id is distinct from lk.id then raise exception 'Too late to challenge that one.'; end if;
     update link.rooms set phase = 'vote', deadline = now() + interval '12 seconds' where id = a.rid;
   else
@@ -557,10 +656,10 @@ begin
   select * into lk from link.links where id = p_link and room_id = a.rid;
   if not found or not lk.challenged then raise exception 'That link isn''t up for a vote.'; end if;
   if not me.in_game then raise exception 'Only players in this game can vote.'; end if;
-  if not ((rm.mode = 'solo' and rm.phase = 'vote' and rm.pending_id = lk.id) or (rm.mode = 'team' and rm.phase = 'review')) then
+  if not ((rm.mode <> 'team' and rm.phase = 'vote' and rm.pending_id = lk.id) or (rm.mode = 'team' and rm.phase = 'review')) then
     raise exception 'Voting is closed.';
   end if;
-  if rm.mode = 'solo' and lk.player_id = a.pid then raise exception 'You can''t vote on your own link.'; end if;
+  if rm.mode <> 'team' and lk.player_id = a.pid then raise exception 'You can''t vote on your own link.'; end if;
   insert into link.votes (link_id, player_id, real) values (lk.id, a.pid, coalesce(p_real, true))
     on conflict (link_id, player_id) do update set real = excluded.real;
   perform link.bump(a.rid);

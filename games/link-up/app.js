@@ -94,7 +94,9 @@
   const me = () => player(S.me);
   const team = (t) => (S.teams.find((x) => x.t === t)) || { t, wins: 0, total: 0, last: 0, count: 0 };
   const face = (p, cls = '') => `<span class="face ${cls}" style="--c:${COLORS[p.slot % 16]}">${esc((p.nickname || '?').trim().charAt(0).toUpperCase())}</span>`;
-  const myTurn = () => (S.room.mode === 'solo' ? S.room.turn_pid === S.me : team(me().team).turn_pid === S.me);
+  const myTurn = () => (S.room.mode !== 'team' ? S.room.turn_pid === S.me : team(me().team).turn_pid === S.me);
+  const duelists = () => inGame().filter((p) => p.duelist);
+  const fmtClock = (ms) => (Math.max(0, ms) / 1000).toFixed(1);
   const left = () => (S.room.deadline ? Math.max(0, S.room.deadline - (Date.now() + skew)) : 0);
 
   function accept(state) {
@@ -150,10 +152,13 @@
       el.textContent = sec;
       const bar = el.closest('.timer'); if (bar) { bar.style.setProperty('--p', Math.min(1, ms / Number(el.dataset.timer))); bar.classList.toggle('low', sec <= 5); }
     });
+    document.querySelectorAll('[data-clock]').forEach((el) => {
+      el.textContent = fmtClock(ms); el.closest('.clock').classList.toggle('low', ms < 5000);
+    });
     if (sec !== lastSec) { if (sec <= 5 && sec > 0 && (myTurn() || S.room.mode === 'team') && S.room.phase === 'play') sfx.tick(); lastSec = sec; }
     if (ms <= 0 && Date.now() - pokedAt > 900) { pokedAt = Date.now(); refresh(); }
   }
-  setInterval(paintTimers, 200);
+  setInterval(paintTimers, 100);
 
   async function act(fn, args = {}, btn) {
     if (btn) btn.disabled = true;
@@ -169,7 +174,10 @@
     if (b.phase === 'result' && a.phase !== 'result') sfx.win();
     else if (b.phase === 'done' && a.phase !== 'done') sfx.win();
     else if (b.phase === 'vote' && a.phase !== 'vote') sfx.buzz();
-    else if (next.links.filter((l) => l.status === 'bad').length > prev.links.filter((l) => l.status === 'bad').length) sfx.bad();
+    else if (next.links.filter((l) => l.status === 'bad').length > prev.links.filter((l) => l.status === 'bad').length) {
+      sfx.bad();
+      if (b.mode === 'duel') { const bad = next.links.filter((l) => l.status === 'bad').pop(); toast(`Busted! ${bad.player_id === next.me ? 'You lose' : `${player(bad.player_id).nickname} loses`} 5 seconds`); }
+    }
     else if (nl > pl) sfx.link();
     const wasMine = a.mode === 'solo' ? a.turn_pid === prev.me : (prev.teams.find((t) => t.t === player(prev.me).team) || {}).turn_pid === prev.me;
     const isMine = b.mode === 'solo' ? b.turn_pid === next.me : (next.teams.find((t) => t.t === player(next.me).team) || {}).turn_pid === next.me;
@@ -194,6 +202,7 @@
           <li>Each new word has to come <b>after</b> the last one and make a real phrase or compound: <b>Merry → Christmas</b> (merry Christmas) <b>→ Break</b> (Christmas break) <b>→ Out</b> (breakout).</li>
           <li>No repeating a word already in the chain.</li>
           <li><b>Solo:</b> turns go around the room, 15 seconds each, 3 lives. Every link pops up for 5 seconds so anyone can <b>challenge</b> it, then everyone votes. A good link is +1. A fake link or running out of time costs a life. Last one standing gets +3, and the link with the most ⭐ gets +2.</li>
+          <li><b>1v1:</b> two players, each with a chess clock (10, 20 or 30 seconds for the whole game). Your clock only runs on your turn and pauses while a word is checked. A busted word costs 5 seconds and you go again. Run out and you lose. Everyone else watches and votes.</li>
           <li><b>Teams:</b> each team gets 60 seconds to pass its own chain around its players (Pass if you're stuck). At the reveal, other teams challenge links and everyone votes. Only the busted link is lost. Most good links wins the round.</li>
         </ol>
       </details>
@@ -239,7 +248,7 @@
   const TITLES = { lobby: 'Lobby', play: 'Play', check: 'New link', vote: 'Vote', review: 'Reveal', result: 'Round over', done: 'Final' };
   const topbar = () => `<header class="topbar">
     <button class="chip" data-act="leave" aria-label="Leave game">✕</button>
-    <div class="title">${TITLES[S.room.phase]}${['lobby', 'done'].includes(S.room.phase) ? '' : ` · Round ${S.room.round} of ${S.room.rounds}`}</div>
+    <div class="title">${TITLES[S.room.phase]}${['lobby', 'done'].includes(S.room.phase) ? '' : ` · ${S.room.mode === 'duel' ? 'Game' : 'Round'} ${S.room.round} of ${S.room.rounds}`}</div>
     <button class="chip" data-act="mute" aria-label="Toggle sound">${muted ? '🔇' : '🔊'}</button>
   </header>`;
   const timer = (total) => `<div class="timer"><i></i><b data-timer="${total}"></b></div>`;
@@ -271,21 +280,30 @@
     const r = S.room; const host = isHost(); const team = r.mode === 'team';
     const n = S.players.filter((p) => p.connected).length;
     const empty = team && [...Array(r.teams).keys()].some((t) => !S.players.some((p) => p.team === t));
+    const duel = r.mode === 'duel';
     const need = n < 2 ? 'Need 1 more player' : empty ? 'Every team needs a player' : '';
     return `<p class="eyebrow">Lobby open</p>
       <h1>${host ? 'Get everyone in' : "You're in"}</h1>
       <p class="dim">Everyone else opens this page, types a name and taps <b>Join lobby</b>.</p>
       <button class="link" data-act="share">Share the link</button>
       ${settingsHtml(host)}
-      ${team ? teamsHtml(host) : `<h3>Players <span>${S.players.length}</span></h3>${roster(S.players, { mark: (p) => (p.id === r.host_id ? '<span class="tag host">Host</span>' : '') })}`}
+      ${team ? teamsHtml(host) : duel ? ringHtml(host) : `<h3>Players <span>${S.players.length}</span></h3>${roster(S.players, { mark: (p) => (p.id === r.host_id ? '<span class="tag host">Host</span>' : '') })}`}
       ${host ? `<button class="btn primary" data-act="start" ${need ? 'disabled' : ''}>${need || 'Start the game'}</button>`
         : `<p class="dim center">Waiting for <b>${esc(player(r.host_id).nickname)}</b> to start…</p>`}`;
   }
   function settingsHtml(host) {
     const r = S.room; const dis = host ? '' : 'disabled';
-    return `<div class="seg"><span>Mode</span>${[['solo', 'Solo'], ['team', 'Teams']].map(([m, l]) => `<button class="${r.mode === m ? 'on' : ''}" data-mode="${m}" ${dis}>${l}</button>`).join('')}</div>
+    return `<div class="seg"><span>Mode</span>${[['solo', 'Solo'], ['duel', '1v1'], ['team', 'Teams']].map(([m, l]) => `<button class="${r.mode === m ? 'on' : ''}" data-mode="${m}" ${dis}>${l}</button>`).join('')}</div>
       ${r.mode === 'team' ? `<div class="seg"><span>Teams</span>${[2, 3, 4].map((k) => `<button class="${r.teams === k ? 'on' : ''}" data-teams="${k}" ${dis}>${k}</button>`).join('')}</div>` : ''}
-      <div class="seg"><span>Rounds</span><button data-rounds="${r.rounds - 1}" ${host && r.rounds > 1 ? '' : 'disabled'} aria-label="Fewer rounds">−</button><b class="num">${r.rounds}</b><button data-rounds="${r.rounds + 1}" ${host && r.rounds < 9 ? '' : 'disabled'} aria-label="More rounds">+</button></div>`;
+      ${r.mode === 'duel' ? `<div class="seg"><span>Clock</span>${[10, 20, 30].map((k) => `<button class="${r.clock === k ? 'on' : ''}" data-clockset="${k}" ${dis}>${k}s</button>`).join('')}</div>` : ''}
+      <div class="seg"><span>${r.mode === 'duel' ? 'Games' : 'Rounds'}</span><button data-rounds="${r.rounds - 1}" ${host && r.rounds > 1 ? '' : 'disabled'} aria-label="Fewer rounds">−</button><b class="num">${r.rounds}</b><button data-rounds="${r.rounds + 1}" ${host && r.rounds < 9 ? '' : 'disabled'} aria-label="More rounds">+</button></div>`;
+  }
+  function ringHtml(host) {
+    const r = S.room; const picked = S.players.filter((p) => p.duelist).length;
+    return `<h3>Players <span>${S.players.length}</span></h3>
+      <p class="dim">${host ? 'Tap 2 players to put them in the ring. ' : ''}${picked < 2 ? 'If nobody is picked, the first two to join play. ' : ''}Everyone else watches and votes on challenges.</p>
+      ${roster(S.players, { cls: (p) => `${host ? 'tap' : ''} ${p.duelist ? 'turn' : ''}`, attr: (p) => (host ? `data-ring="${p.id}" role="button"` : ''),
+        mark: (p) => `${p.duelist ? '<span class="tag ok">In the ring</span>' : ''}${p.id === r.host_id ? '<span class="tag host">Host</span>' : ''}` })}`;
   }
   function teamsHtml(host) {
     const r = S.room;
@@ -296,6 +314,26 @@
           ${ps.length ? roster(ps, { cls: () => (host ? 'tap' : ''), attr: (p) => (host ? `data-move="${p.id}" role="button"` : ''), mark: (p) => (p.id === r.host_id ? '<span class="tag host">Host</span>' : '') }) : '<p class="dim">Nobody yet</p>'}`;
       }).join('')}
       ${host ? '<button class="link" data-act="shuffle">Shuffle teams</button>' : ''}`;
+  }
+
+  // ----- head to head
+  function clocksHtml() {
+    const r = S.room; const running = r.phase === 'play';
+    return `<div class="clocks">${duelists().map((p) => {
+      const on = running && p.id === r.turn_pid;
+      return `<div class="clock ${on ? 'run' : ''} ${p.bank_ms < 5000 ? 'low' : ''}">${face(p)}<b>${esc(p.nickname)}${p.id === S.me ? ' <em>(you)</em>' : ''}</b><span ${on ? 'data-clock' : ''}>${fmtClock(p.bank_ms)}</span>${on ? '' : `<small>${running ? 'waiting' : 'paused'}</small>`}</div>`;
+    }).join('')}</div>`;
+  }
+  function duelPlayHtml() {
+    const r = S.room; const t = player(r.turn_pid); const mine = myTurn();
+    return `${clocksHtml()}
+      <p class="eyebrow">${mine ? 'Your clock is running!' : `${esc(t.nickname)}'s clock is running`}</p>
+      <div class="next"><b>${esc(tail(0))}</b><span>${mine ? '…what comes next?' : '…'}</span></div>
+      ${mine ? `<form id="word-form" class="clueform" autocomplete="off">
+          <input id="word-in" maxlength="20" placeholder="${esc(tail(0))} ____" aria-label="Next word" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send">
+          <button class="btn primary" type="submit">Link it</button></form>` : ''}
+      <h3>The chain</h3>${chainHtml(0)}
+      ${me().duelist ? '' : '<p class="dim center">You\'re watching. Be ready to challenge!</p>'}`;
   }
 
   // ----- solo
@@ -317,6 +355,7 @@
     return `${timer(5000)}
       <p class="eyebrow">${esc(player(l.player_id).nickname)} says</p>
       <div class="phrase"><span>${esc(prev)}</span> <b>${esc(l.txt)}</b></div>
+      ${S.room.mode === 'duel' ? clocksHtml() : ''}
       ${mine || !me().in_game ? '<p class="dim center">Anyone can challenge it for a few seconds…</p>'
         : `<button class="btn danger big" data-challenge="${l.id}">Challenge!</button><p class="dim center">Not a real thing? Call it out. Otherwise it counts.</p>`}
       <h3>The chain</h3>${chainHtml(0)}`;
@@ -328,7 +367,8 @@
     return `${timer(12000)}
       <p class="eyebrow">${esc(player(l.challenger).nickname)} challenged</p>
       <div class="phrase"><span>${esc(prev)}</span> <b>${esc(l.txt)}</b></div>
-      <p class="center">Is that a real thing?</p>
+      ${S.room.mode === 'duel' ? clocksHtml() : ''}
+      <p class="center">Is that a real thing?${S.room.mode === 'duel' ? ' A fake costs 5 seconds.' : ''}</p>
       ${mine ? '<p class="dim center">The room is voting on your link…</p>' : voteBtns(l)}
       <p class="dim center">${l.real + l.fake} of ${voters} voted · ties go to the link</p>`;
   }
@@ -378,6 +418,15 @@
         <h3>Round wins</h3>${scoreboard(false)}
         ${me().in_game ? `<button class="btn primary" data-act="next">${last ? 'See the final results' : 'Next round'}</button>` : ''}`;
     }
+    if (r.mode === 'duel') {
+      const ds = duelists(); const loser = ds.find((p) => p.bank_ms <= 0) || ds[0]; const winner = ds.find((p) => p.id !== loser.id) || loser;
+      return `<div class="verdict caught"><p class="eyebrow">Game ${r.round}</p>
+          <h1>${esc(winner.nickname)} wins!</h1>
+          <p>${esc(loser.nickname)} ran out of time · ${((n) => `${n} link${n === 1 ? '' : 's'}`)(chainOf(0).filter((l) => l.status !== 'bad').length)} from <b>${esc(r.start)}</b></p></div>
+        <h3>The chain</h3>${chainHtml(0)}
+        <h3>Wins</h3>${roster([...ds].sort((a, b) => b.score - a.score), { mark: (p) => `<span class="count">${p.score}</span>` })}
+        ${me().in_game ? `<button class="btn primary" data-act="next">${last ? 'See the final score' : 'Next game'}</button>` : ''}`;
+    }
     const list = [...inGame()].sort((a, b) => b.score - a.score);
     const stand = inGame().find((p) => p.lives > 0);
     return `<div class="verdict caught"><p class="eyebrow">Round ${r.round}</p>
@@ -396,7 +445,7 @@
       body = `<ul class="tboard">${ts.map((tm) => `<li style="--t:${TEAMS[tm.t].c}"><b>${TEAMS[tm.t].name}</b><span>${tm.wins} wins · ${tm.total} links</span></li>`).join('')}</ul>
         <h3>Top linkers</h3>${roster([...inGame()].sort((a, b) => b.score - a.score), { mark: (p) => `${teamChip(p.team)}<span class="count">${p.score}</span>` })}`;
     } else {
-      const list = [...inGame()].sort((a, b) => b.score - a.score); const top = list.length ? list[0].score : 0;
+      const list = [...(r.mode === 'duel' && duelists().length ? duelists() : inGame())].sort((a, b) => b.score - a.score); const top = list.length ? list[0].score : 0;
       const w = list.filter((p) => p.score === top);
       head = `${w.map((p) => esc(p.nickname)).join(' & ')} win${w.length === 1 ? 's' : ''}!`;
       body = roster(list, { cls: (p) => (p.score === top ? 'winner' : ''), mark: (p) => `<span class="count">${p.score}</span>` });
@@ -442,7 +491,7 @@
     }
     const r = S.room; const ph = r.phase;
     const view = ph === 'lobby' ? lobbyHtml : ph === 'done' ? doneHtml : ph === 'result' ? resultHtml : ph === 'review' ? reviewHtml
-      : r.mode === 'team' ? teamPlayHtml : ph === 'check' ? soloCheckHtml : ph === 'vote' ? soloVoteHtml : soloPlayHtml;
+      : r.mode === 'team' ? teamPlayHtml : ph === 'check' ? soloCheckHtml : ph === 'vote' ? soloVoteHtml : r.mode === 'duel' ? duelPlayHtml : ph === 'check' ? soloCheckHtml : ph === 'vote' ? soloVoteHtml : soloPlayHtml;
     screen('game:' + ph + ':' + r.round, '<div id="r-top"></div><section><div id="r-main"></div></section>');
     patch('r-top', topbar());
     patch('r-main', view());
@@ -462,10 +511,13 @@
   });
 
   app.addEventListener('click', async (ev) => {
+    const ring = ev.target.closest('[data-ring]');
+    if (ring && isHost()) { sfx.tap(); act('link_pick_duelist', { p_player: ring.dataset.ring }); return; }
     const row = ev.target.closest('[data-move]');
     if (row && isHost()) { sfx.tap(); act('link_set_team', { p_player: row.dataset.move }); return; }
     const b = ev.target.closest('button'); if (!b || b.disabled || (b.type === 'submit' && b.form)) return;
     const d = b.dataset;
+    if (d.clockset) { sfx.tap(); act('link_set_clock', { p_clock: Number(d.clockset) }, b); return; }
     if (d.mode) { sfx.tap(); act('link_settings', { p_mode: d.mode, p_rounds: null, p_teams: null }, b); return; }
     if (d.teams) { sfx.tap(); act('link_settings', { p_mode: null, p_rounds: null, p_teams: Number(d.teams) }, b); return; }
     if (d.rounds) { sfx.tap(); act('link_settings', { p_mode: null, p_rounds: Number(d.rounds), p_teams: null }, b); return; }
