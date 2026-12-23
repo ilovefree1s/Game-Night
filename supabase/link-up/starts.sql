@@ -1,4 +1,4 @@
--- Link Up start words: each one has lots of words that can come after it.
+-- Word Link start words: each one has lots of words that can come after it.
 insert into link.starts (id, word) values
 (0, 'Merry'),
 (1, 'Back'),

@@ -169,7 +169,7 @@ body.offline::after { content: 'Reconnecting…'; position: fixed; top: calc(8px
 .tag.ok { background: var(--good); color: #0d1a12; font-weight: 800; }
 .row.winner { border-color: var(--sun); }
 
-/* ---------------------------------------------------------------- Link Up */
+/* ---------------------------------------------------------------- Word Link */
 .timer { position: relative; height: 34px; border-radius: 999px; overflow: hidden; }
 .timer i { position: absolute; inset: 0; transform-origin: left; transform: scaleX(var(--p, 1)); transition: transform 0.2s linear; }
 .timer b { position: relative; display: block; text-align: center; line-height: 34px; font-weight: 900; font-size: 18px; }

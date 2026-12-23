@@ -1,4 +1,4 @@
-/* Link Up: neon theme. Orange sign. */
+/* Word Link: neon theme. Orange sign. */
 :root, body[data-phase='vote'] {
   --neon: #ff9f1c; --font: 'Outfit', system-ui, sans-serif;
   --bg: #120f18; --panel: rgba(8, 6, 12, 0.6); --line: rgba(255, 255, 255, 0.16); --ink: #fff; --dim: #b9b3c7; --hot: #ff9f1c; --sun: #ffd447; --blue: #5aa9ff; --good: #3ddc84;
@@ -56,7 +56,7 @@ button.clue.out i { background: var(--neon); color: #1a0f02; }
 .seg button.on { background: var(--neon); color: #1a0f02; box-shadow: 0 0 12px var(--neon); }
 .row.winner { box-shadow: 0 0 14px var(--sun); }
 
-/* Link Up pieces */
+/* Word Link pieces */
 .timer { background: rgba(255, 255, 255, 0.08); border: 1.5px solid var(--glass-line); }
 .timer i { background: linear-gradient(90deg, var(--neon), #ffd447); box-shadow: 0 0 14px var(--neon); }
 .timer.low i { background: #ff3b5c; box-shadow: 0 0 16px #ff3b5c; }

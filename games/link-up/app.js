@@ -1,4 +1,4 @@
-/* Link Up: game client.
+/* Word Link: game client.
    Rules live in the database (supabase/link-up/schema.sql). Each new word has to come after the last
    one and make a real phrase with it. Solo: turns around the room. Team: race your own chain. */
 (() => {
@@ -188,7 +188,7 @@
   function menuHtml() {
     return `<section class="menu">
       <a class="hub-link" href="../../">← All games</a>
-      <h1 class="logo">LINK<span>UP</span></h1>
+      <h1 class="logo">WORD<span>LINK</span></h1>
       <p class="tagline">Merry → Christmas → Break → Out…<br>Keep the chain going.</p>
       <form id="menu-form" autocomplete="off">
         ${nameField()}
@@ -538,7 +538,7 @@
       case 'share': {
         const url = `${location.origin}${location.pathname}`;
         try {
-          if (navigator.share) await navigator.share({ title: 'Link Up', text: 'Join my Link Up lobby!', url });
+          if (navigator.share) await navigator.share({ title: 'Word Link', text: 'Join my Word Link lobby!', url });
           else { await navigator.clipboard.writeText(url); toast('Link copied'); }
         } catch { /* share sheet dismissed */ }
         break;

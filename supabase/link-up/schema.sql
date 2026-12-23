@@ -1,4 +1,4 @@
--- Link Up: a word-chain game. Server-side rules for Supabase (Postgres).
+-- Word Link: a word-chain game. Server-side rules for Supabase (Postgres).
 -- Safe to re-run: it rebuilds only this game's own schema (games in progress are wiped).
 --
 -- Everyone starts from the same word. Each new word has to come AFTER the last one and make a real
