@@ -35,6 +35,7 @@ create table link.rooms (
   start_id    int,
   used_starts int[] not null default '{}',
   deadline    timestamptz,
+  starts_at   timestamptz,
   turn_pid    uuid,
   pending_id  bigint,
   version     bigint not null default 0,
@@ -266,6 +267,8 @@ begin
       turn_pid = (select id from link.alive(rid) offset rm.round % greatest(1, (select count(*) from link.alive(rid))) limit 1)
      where id = rid;
   end if;
+  -- 3-2-1 countdown before anyone can play; every clock starts after it
+  update link.rooms set starts_at = now() + interval '3 seconds', deadline = deadline + interval '3 seconds' where id = rid;
 end $$;
 
 create function link.team_next(rid uuid, tm int) returns void language plpgsql as $$
@@ -368,7 +371,8 @@ begin
     'room', jsonb_build_object('id', rm.id, 'code', rm.code, 'phase', rm.phase, 'version', rm.version, 'host_id', rm.host_id,
       'mode', rm.mode, 'rounds', rm.rounds, 'teams', rm.teams, 'clock', rm.clock, 'round', rm.round, 'turn_pid', rm.turn_pid, 'pending_id', rm.pending_id,
       'start', (select word from link.starts where id = rm.start_id),
-      'deadline', case when rm.deadline is not null then link.ms(rm.deadline) end),
+      'deadline', case when rm.deadline is not null then link.ms(rm.deadline) end,
+      'starts_at', case when rm.starts_at is not null then link.ms(rm.starts_at) end),
     'links', (select coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'team', l.team, 'player_id', l.player_id, 'txt', l.txt, 'status', l.status,
         'challenged', l.challenged, 'challenger', l.challenger,
         'real', (select count(*) from link.votes v where v.link_id = l.id and v.real),
@@ -581,6 +585,7 @@ begin
   select * into rm from link.rooms where id = a.rid for update;
   select * into me from link.players where id = a.pid;
   if rm.phase <> 'play' then raise exception 'Hold on, it''s not time for a word.'; end if;
+  if rm.starts_at > now() then raise exception 'Wait for GO!'; end if;
   if rm.mode <> 'team' and rm.turn_pid is distinct from a.pid then raise exception 'It''s not your turn.'; end if;
   if rm.mode = 'team' and (select turn_pid from link.teams where room_id = a.rid and t = me.team) is distinct from a.pid then
     raise exception 'It''s a teammate''s turn.';

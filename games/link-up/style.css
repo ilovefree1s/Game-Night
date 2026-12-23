@@ -209,3 +209,8 @@ body.offline::after { content: 'Reconnecting…'; position: fixed; top: calc(8px
 .clock b { font-size: 15px; } .clock b em { font-weight: 500; opacity: 0.7; }
 .clock span { font-size: 40px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; }
 .clock small { font-size: 12px; opacity: 0.6; text-transform: uppercase; letter-spacing: 0.08em; }
+.countdown { display: grid; justify-items: center; gap: 10px; text-align: center; padding-top: 8vh; }
+.countdown b { font-size: 170px; font-weight: 900; line-height: 1; }
+.countdown b.pop { animation: cdpop 0.9s ease-out; }
+@keyframes cdpop { from { transform: scale(1.6); opacity: 0; } 30% { transform: scale(1); opacity: 1; } to { transform: scale(0.92); opacity: 0.85; } }
+.countdown .who { font-size: 22px; font-weight: 800; }

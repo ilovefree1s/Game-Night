@@ -86,3 +86,4 @@ button.clue.out i { background: var(--neon); color: #1a0f02; }
 .clock.run span { text-shadow: 0 0 10px #fff, 0 0 22px var(--neon); }
 .clock.low span { color: #ff6b81; }
 .clock.run.low { border-color: #ff3b5c; box-shadow: 0 0 20px #ff3b5c; }
+.countdown b { color: #fff; text-shadow: 0 0 12px #fff, 0 0 40px var(--neon), 0 0 80px var(--neon); }

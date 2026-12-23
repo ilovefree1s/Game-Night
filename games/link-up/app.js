@@ -97,6 +97,7 @@
   const myTurn = () => (S.room.mode !== 'team' ? S.room.turn_pid === S.me : team(me().team).turn_pid === S.me);
   const duelists = () => inGame().filter((p) => p.duelist);
   const fmtClock = (ms) => (Math.max(0, ms) / 1000).toFixed(1);
+  const countLeft = () => (S && S.room.phase === 'play' && S.room.starts_at ? S.room.starts_at - (Date.now() + skew) : 0);
   const left = () => (S.room.deadline ? Math.max(0, S.room.deadline - (Date.now() + skew)) : 0);
 
   function accept(state) {
@@ -145,8 +146,16 @@
 
   // Timers: redraw the countdown and ask the server to move on as soon as time runs out.
   let lastSec = -1; let pokedAt = 0;
+  let lastCount = -1;
   function paintTimers() {
     if (!S || !S.room.deadline) return;
+    const cd = countLeft();
+    if (lastScreen.startsWith('count:')) {
+      if (cd <= 0) { render(); return; }
+      const n = Math.ceil(cd / 1000); const el = $('[data-count]');
+      if (el && n !== lastCount) { el.textContent = n; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); tone(n === 1 ? 660 : 520, 0, 0.15); lastCount = n; }
+      return;
+    }
     const ms = left(); const sec = Math.ceil(ms / 1000);
     document.querySelectorAll('[data-timer]').forEach((el) => {
       el.textContent = sec;
@@ -314,6 +323,19 @@
           ${ps.length ? roster(ps, { cls: () => (host ? 'tap' : ''), attr: (p) => (host ? `data-move="${p.id}" role="button"` : ''), mark: (p) => (p.id === r.host_id ? '<span class="tag host">Host</span>' : '') }) : '<p class="dim">Nobody yet</p>'}`;
       }).join('')}
       ${host ? '<button class="link" data-act="shuffle">Shuffle teams</button>' : ''}`;
+  }
+
+  // ----- 3-2-1 before every round
+  function countHtml() {
+    const r = S.room; const first = player(r.turn_pid);
+    const who = r.mode === 'team' ? (me().in_game ? `You're on ${teamChip(me().team)}` : 'Teams get ready')
+      : r.turn_pid === S.me ? 'You go first!' : `${esc(first.nickname)} goes first`;
+    return `<div class="countdown">
+        <p class="eyebrow">${r.mode === 'duel' ? `Game ${r.round}` : `Round ${r.round}`} · get ready</p>
+        <b data-count class="pop">${Math.max(1, Math.ceil(countLeft() / 1000))}</b>
+        <p class="who">${who}</p>
+        <p class="dim">The word shows up on GO.</p>
+      </div>`;
   }
 
   // ----- head to head
@@ -490,6 +512,15 @@
       return;
     }
     const r = S.room; const ph = r.phase;
+    if (countLeft() > 0) {
+      screen('count:' + r.round, '<div id="r-top"></div><section><div id="r-main"></div></section>');
+      lastCount = -1;
+      patch('r-top', topbar());
+      patch('r-main', countHtml());
+      paintTimers();
+      return;
+    }
+    if (lastScreen.startsWith('count:')) tone(988, 0, 0.3);
     const view = ph === 'lobby' ? lobbyHtml : ph === 'done' ? doneHtml : ph === 'result' ? resultHtml : ph === 'review' ? reviewHtml
       : r.mode === 'team' ? teamPlayHtml : ph === 'check' ? soloCheckHtml : ph === 'vote' ? soloVoteHtml : r.mode === 'duel' ? duelPlayHtml : ph === 'check' ? soloCheckHtml : ph === 'vote' ? soloVoteHtml : soloPlayHtml;
     screen('game:' + ph + ':' + r.round, '<div id="r-top"></div><section><div id="r-main"></div></section>');
