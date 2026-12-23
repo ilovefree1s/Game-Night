@@ -55,3 +55,4 @@ button.clue.out i { background: var(--neon); color: #08140f; }
 .seg button { background: rgba(255, 255, 255, 0.08); color: #fff; }
 .seg button.on { background: var(--neon); color: #08140f; box-shadow: 0 0 12px var(--neon); }
 .row.winner { box-shadow: 0 0 14px var(--sun); }
+.settings-ro { background: var(--glass); border: 1.5px solid var(--glass-line); color: #fff; }

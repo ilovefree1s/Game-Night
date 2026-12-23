@@ -298,7 +298,7 @@
     return `<p class="eyebrow">Lobby open</p>
       <h1>${host ? 'Get everyone in' : "You're in"}</h1>
       <p class="dim">Everyone else opens this page, types a name and taps <b>Join lobby</b>.</p>
-      <button class="link" data-act="share">Share the link</button> · <button class="link" data-act="howto">How to play</button>
+      <div class="links-row"><button class="link" data-act="share">Share the link</button><span>·</span><button class="link" data-act="howto">How to play</button></div>
       ${settingsHtml(host)}
       ${team ? teamsHtml(host) : duel ? ringHtml(host) : `<h3>Players <span>${S.players.length}</span></h3>${roster(S.players, { mark: (p) => (p.id === r.host_id ? '<span class="tag host">Host</span>' : '') })}`}
       ${host ? `<button class="btn primary" data-act="start" ${need ? 'disabled' : ''}>${need || 'Start the game'}</button>`
@@ -306,6 +306,12 @@
   }
   function settingsHtml(host) {
     const r = S.room; const dis = host ? '' : 'disabled';
+    if (!host) {
+      const mode = { solo: 'Solo', duel: '1v1', bridge: 'Bridge', team: 'Teams' }[r.mode];
+      const extra = r.mode === 'duel' ? ` · ${r.clock}s clocks` : r.mode === 'team' ? ` · ${r.teams} teams` : '';
+      const n = `${r.rounds} ${['duel', 'bridge'].includes(r.mode) ? 'game' : 'round'}${r.rounds === 1 ? '' : 's'}`;
+      return `<div class="settings-ro"><span><b>${mode}</b>${extra} · ${n}</span><small>The host picks the settings</small></div>`;
+    }
     return `<div class="seg"><span>Mode</span>${[['solo', 'Solo'], ['duel', '1v1'], ['bridge', 'Bridge'], ['team', 'Teams']].map(([m, l]) => `<button class="${r.mode === m ? 'on' : ''}" data-mode="${m}" ${dis}>${l}</button>`).join('')}</div>
       ${r.mode === 'team' ? `<div class="seg"><span>Teams</span>${[2, 3, 4].map((k) => `<button class="${r.teams === k ? 'on' : ''}" data-teams="${k}" ${dis}>${k}</button>`).join('')}</div>` : ''}
       ${r.mode === 'duel' ? `<div class="seg"><span>Clock</span>${[10, 20, 30].map((k) => `<button class="${r.clock === k ? 'on' : ''}" data-clockset="${k}" ${dis}>${k}s</button>`).join('')}</div>` : ''}

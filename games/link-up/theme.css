@@ -106,3 +106,4 @@ button.clue.out i { background: var(--neon); color: #1a0f02; }
 .sw.first > span { color: #ffd9a3; }
 .sw.goal { border: 1.5px dashed #46e08a; color: #c9ffe0; }
 .sw.goal b { color: #7dffb0; text-shadow: 0 0 10px #46e08a; }
+.settings-ro { background: var(--glass); border: 1.5px solid var(--glass-line); color: #fff; }

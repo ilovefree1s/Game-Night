@@ -261,3 +261,7 @@ body.tut-open { overflow: hidden; }
 .stack.lift .sw.a0 { animation: swnew 0.42s cubic-bezier(.2, .8, .3, 1); }
 @keyframes swlift { from { transform: translateY(26px); } }
 @keyframes swnew { from { transform: translateY(40px) scale(0.85); opacity: 0; } }
+.settings-ro { display: grid; gap: 2px; padding: 12px 14px; border-radius: 16px; font-size: 16px; }
+.settings-ro small { font-size: 13px; opacity: 0.65; }
+.links-row { display: flex; justify-content: center; align-items: center; gap: 10px; }
+.links-row span { opacity: 0.5; }

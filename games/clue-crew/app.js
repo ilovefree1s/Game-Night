@@ -259,6 +259,7 @@
   }
   function settingsHtml(host) {
     const r = S.room;
+    if (!host) return `<div class="settings-ro"><span><b>${r.pop ? 'Everyday + pop culture & sports' : 'Everyday words'}</b> · everyone guesses ${r.rounds_each}×</span><small>The host picks the settings</small></div>`;
     return `<button class="toggle ${r.pop ? 'on' : ''}" data-act="pop" role="switch" aria-checked="${r.pop}" ${host ? '' : 'disabled'}>
         <span><b>Pop culture &amp; sports</b><small>Adds movies, stars, teams and brands to the everyday words</small></span><i></i></button>
       <div class="seg"><span>Each player guesses</span>${[1, 2, 3].map((k) => `<button class="${r.rounds_each === k ? 'on' : ''}" data-rounds="${k}" ${host ? '' : 'disabled'}>${k}×</button>`).join('')}</div>`;

@@ -168,3 +168,5 @@ body.offline::after { content: 'Reconnecting…'; position: fixed; top: calc(8px
 .scores li.g .face { outline: 2px solid var(--sun); outline-offset: 2px; }
 .tag.ok { background: var(--good); color: #0d1a12; font-weight: 800; }
 .row.winner { border-color: var(--sun); }
+.settings-ro { display: grid; gap: 2px; padding: 12px 14px; border-radius: 16px; font-size: 16px; }
+.settings-ro small { font-size: 13px; opacity: 0.65; }
