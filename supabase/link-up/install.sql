@@ -509,6 +509,7 @@ begin
   update link.rooms set mode = case when p_mode in ('solo', 'team', 'duel', 'bridge') then p_mode else rm.mode end,
     rounds = greatest(1, least(9, coalesce(p_rounds, rm.rounds))),
     teams = greatest(2, least(4, coalesce(p_teams, rm.teams))) where id = a.rid;
+  update link.rooms set rounds = least(9, rounds + 1) where id = a.rid and mode in ('duel', 'bridge') and rounds % 2 = 0;
   if (select teams from link.rooms where id = a.rid) <> rm.teams then
     update link.players p set team = q.t
       from (select id, ((row_number() over (order by joined_at, id)) - 1)::int % (select teams from link.rooms where id = a.rid) t
@@ -822,7 +823,9 @@ begin
   select * into me from link.players where id = a.pid;
   if not me.in_game then raise exception 'Only players in this game can do that.'; end if;
   if rm.phase <> 'result' then return link.state(a.rid, a.pid); end if;
-  if rm.round >= rm.rounds then
+  -- 1v1 and Bridge are best-of: over as soon as someone has a majority of the games
+  if (rm.mode in ('duel', 'bridge') and (select max(score) from link.players where room_id = a.rid and in_game and duelist) >= rm.rounds / 2 + 1)
+     or (rm.mode not in ('duel', 'bridge') and rm.round >= rm.rounds) then
     update link.rooms set phase = 'done' where id = a.rid;
   else
     perform link.begin_round(a.rid);

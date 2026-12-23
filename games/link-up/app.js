@@ -98,6 +98,9 @@
   const duelists = () => inGame().filter((p) => p.duelist);
   const fmtClock = (ms) => (Math.max(0, ms) / 1000).toFixed(1);
   const countLeft = () => (S && S.room.phase === 'play' && S.room.starts_at ? S.room.starts_at - (Date.now() + skew) : 0);
+  const bestOf = () => ['duel', 'bridge'].includes(S.room.mode);
+  const needWins = () => Math.floor(S.room.rounds / 2) + 1;
+  const matchOver = () => (bestOf() ? Math.max(0, ...duelists().map((p) => p.score)) >= needWins() : S.room.round >= S.room.rounds);
   const left = () => (S.room.deadline ? Math.max(0, S.room.deadline - (Date.now() + skew)) : 0);
 
   function accept(state) {
@@ -261,7 +264,7 @@
   const TITLES = { lobby: 'Lobby', play: 'Play', check: 'New link', vote: 'Vote', review: 'Reveal', result: 'Round over', done: 'Final' };
   const topbar = () => `<header class="topbar">
     <button class="chip" data-act="leave" aria-label="Leave game">✕</button>
-    <div class="title">${TITLES[S.room.phase]}${['lobby', 'done'].includes(S.room.phase) ? '' : ` · ${['duel', 'bridge'].includes(S.room.mode) ? 'Game' : 'Round'} ${S.room.round} of ${S.room.rounds}`}</div>
+    <div class="title">${TITLES[S.room.phase]}${['lobby', 'done'].includes(S.room.phase) ? '' : (bestOf() ? ` · Game ${S.room.round} · first to ${needWins()}` : ` · Round ${S.room.round} of ${S.room.rounds}`)}</div>
     <button class="chip" data-act="mute" aria-label="Toggle sound">${muted ? '🔇' : '🔊'}</button>
   </header>`;
   const timer = (total) => `<div class="timer"><i></i><b data-timer="${total}"></b></div>`;
@@ -309,13 +312,13 @@
     if (!host) {
       const mode = { solo: 'Solo', duel: '1v1', bridge: 'Bridge', team: 'Teams' }[r.mode];
       const extra = r.mode === 'duel' ? ` · ${r.clock}s clocks` : r.mode === 'team' ? ` · ${r.teams} teams` : '';
-      const n = `${r.rounds} ${['duel', 'bridge'].includes(r.mode) ? 'game' : 'round'}${r.rounds === 1 ? '' : 's'}`;
+      const n = ['duel', 'bridge'].includes(r.mode) ? `best of ${r.rounds}` : `${r.rounds} round${r.rounds === 1 ? '' : 's'}`;
       return `<div class="settings-ro"><span><b>${mode}</b>${extra} · ${n}</span><small>The host picks the settings</small></div>`;
     }
     return `<div class="seg"><span>Mode</span>${[['solo', 'Solo'], ['duel', '1v1'], ['bridge', 'Bridge'], ['team', 'Teams']].map(([m, l]) => `<button class="${r.mode === m ? 'on' : ''}" data-mode="${m}" ${dis}>${l}</button>`).join('')}</div>
       ${r.mode === 'team' ? `<div class="seg"><span>Teams</span>${[2, 3, 4].map((k) => `<button class="${r.teams === k ? 'on' : ''}" data-teams="${k}" ${dis}>${k}</button>`).join('')}</div>` : ''}
       ${r.mode === 'duel' ? `<div class="seg"><span>Clock</span>${[10, 20, 30].map((k) => `<button class="${r.clock === k ? 'on' : ''}" data-clockset="${k}" ${dis}>${k}s</button>`).join('')}</div>` : ''}
-      <div class="seg"><span>${['duel', 'bridge'].includes(r.mode) ? 'Games' : 'Rounds'}</span><button data-rounds="${r.rounds - 1}" ${host && r.rounds > 1 ? '' : 'disabled'} aria-label="Fewer rounds">−</button><b class="num">${r.rounds}</b><button data-rounds="${r.rounds + 1}" ${host && r.rounds < 9 ? '' : 'disabled'} aria-label="More rounds">+</button></div>`;
+      ${['duel', 'bridge'].includes(r.mode) ? `<div class="seg"><span>Best of</span>${[1, 3, 5, 7].map((k) => `<button class="${r.rounds === k ? 'on' : ''}" data-rounds="${k}">${k}</button>`).join('')}</div>` : `<div class="seg"><span>Rounds</span><button data-rounds="${r.rounds - 1}" ${host && r.rounds > 1 ? '' : 'disabled'} aria-label="Fewer rounds">−</button><b class="num">${r.rounds}</b><button data-rounds="${r.rounds + 1}" ${host && r.rounds < 9 ? '' : 'disabled'} aria-label="More rounds">+</button></div>`}`;
   }
   function ringHtml(host) {
     const r = S.room; const picked = S.players.filter((p) => p.duelist).length;
@@ -482,7 +485,7 @@
       ${isHost() ? '<button class="link" data-act="score">Score it now</button>' : ''}`;
   }
   function bridgeResultHtml() {
-    const r = S.room; const last = r.round >= r.rounds; const f = r.finisher && player(r.finisher);
+    const r = S.room; const last = matchOver(); const f = r.finisher && player(r.finisher);
     return `<div class="verdict ${f ? 'caught' : 'escaped'}"><p class="eyebrow">Game ${r.round}</p>
         <h1>${f ? `${esc(f.nickname)} wins!` : 'Time\'s up!'}</h1>
         <p>${f ? `Bridged <b>${esc(r.start)}</b> to <b>${esc(r.finish)}</b>` : `Nobody reached <b>${esc(r.finish)}</b>`}</p></div>
@@ -507,7 +510,7 @@
 
   // ----- results
   function resultHtml() {
-    const r = S.room; const last = r.round >= r.rounds;
+    const r = S.room; const last = matchOver();
     if (r.mode === 'team') {
       const top = Math.max(...S.teams.map((t) => t.last));
       const winners = S.teams.filter((t) => t.last === top && top > 0);
