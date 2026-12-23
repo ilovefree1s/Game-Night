@@ -119,7 +119,7 @@
     try { localStorage.setItem(SEEN, '1'); } catch { /* private mode */ }
     if (root) root.remove(); root = null; document.body.classList.remove('tut-open');
   }
-  function play(name) { script = name; idx = 0; st = {}; enter(); }
+  function play(name) { script = name; idx = 0; st = {}; lastLen = 0; enter(); }
   function enter() {
     clearTimeout(timer);
     const step = SCRIPTS[script][idx];
@@ -144,6 +144,15 @@
   function chainHtml() {
     return `<div class="chain"><span class="pill start">${esc(st.start)}</span>${st.chain.map((l) => `<span class="arrow">→</span><span class="pill ${l.bad ? 'bad' : ''} ${st.finish && l.txt === st.finish ? 'finish' : ''}">${esc(l.txt)}</span>`).join('')}${st.mode === 'bridge' && !st.finished ? `<span class="arrow">→ …</span><span class="pill finish ghost">${esc(st.finish)}</span>` : ''}</div>`;
   }
+  let lastLen = 0;
+  function stackHtml(goal) {
+    const words = [{ txt: st.start, start: true }, ...st.chain.filter((l) => !l.bad)];
+    const lift = words.length > lastLen && lastLen > 0; lastLen = words.length;
+    const shown = words.slice(-5); const hidden = words.length - shown.length;
+    return `<div class="stack ${lift ? 'lift' : ''}">${hidden ? `<div class="sw more">+${hidden} earlier</div>` : ''}
+      ${shown.map((w, i) => { const age = shown.length - 1 - i; return `<div class="sw a${age} ${w.start ? 'first' : ''}"><span>${esc(w.txt)}</span>${!w.start && age < 3 && st.mode !== 'bridge' && st.mode !== 'basics' ? `<small>${w.who}</small>` : ''}</div>`; }).join('')}
+      ${goal ? `<div class="sw goal">↓ get to <b>${esc(goal)}</b></div>` : ''}</div>`;
+  }
   const fakeTimer = (secs) => `<div class="timer" style="--p:0.8"><i></i><b>${Math.round(secs * 0.8)}</b></div>`;
   function inputHtml(step) {
     if (!step.word) return '';
@@ -162,21 +171,19 @@
             : `<div class="votes"><button class="btn" data-tut="real">✓ Real</button><button class="btn ${hl(step, 'fake')}" data-tut="fake">✗ Fake</button></div>`}`;
       }
       return `${fakeTimer(15)}<p class="eyebrow">${st.turn === 'You' ? 'Your turn' : `${st.turn}'s turn`}</p>
-        <div class="next"><b>${esc(tail())}</b><span>…what comes next?</span></div>${inputHtml(step)}
-        <h3>The chain</h3>${chainHtml()}
+        ${stackHtml()}${inputHtml(step)}
         <ul class="roster">${st.players.map((p) => `<li class="row ${p.n === st.turn ? 'turn' : ''}">${face(p.n)}<span class="who">${p.n}</span><span class="hearts">${'♥'.repeat(p.lives)}<s>${'♥'.repeat(3 - p.lives)}</s></span><span class="count">${p.score}</span></li>`).join('')}</ul>`;
     }
     if (m === 'duel') {
       return `<div class="clocks">${st.clocks.map((c) => `<div class="clock ${c.run ? 'run' : ''}">${face(c.n)}<b>${c.n}</b><span data-clock>${(c.ms / 1000).toFixed(1)}</span>${c.run ? '' : '<small>waiting</small>'}</div>`).join('')}</div>
-        <div class="next"><b>${esc(tail())}</b><span>…what comes next?</span></div>${inputHtml(step)}
-        <h3>The chain</h3>${chainHtml()}`;
+        ${stackHtml()}${inputHtml(step)}`;
     }
     if (m === 'bridge') {
       return `${fakeTimer(90)}<div class="ends"><span class="pill start">${esc(st.start)}</span><i>→ … →</i><span class="pill finish">${esc(st.finish)}</span></div>
         ${st.finished ? '<div class="verdict caught"><p class="eyebrow">Finished!</p><h1>You bridged it!</h1></div>'
-          : `<div class="next"><b>${esc(tail())}</b><span>…get to <b class="fin">${esc(st.finish)}</b></span></div>${inputHtml(step)}
+          : `${stackHtml(st.finish)}${inputHtml(step)}
           <div class="row2"><button class="btn ${hl(step, 'undo')}" data-tut="undo">↩ Undo</button><button class="btn" data-tut="skip">Skip pair</button></div>`}
-        <h3>Your chain</h3>${chainHtml()}`;
+        ${st.finished ? `<h3>Your chain</h3>${chainHtml()}` : ''}`;
     }
     if (m === 'team') {
       if (st.review) {
@@ -187,11 +194,11 @@
               : i === 2 ? `<button class="chal ${hl(step, 'challenge')}" data-tut="challenge">Challenge</button>` : '<button class="chal" data-tut="nope">Challenge</button>'}</li>`).join('')}</ul>`;
       }
       return `${fakeTimer(60)}<p class="eyebrow"><span class="tchip" style="--t:#ff4d6d">Red</span> ${st.turn === 'You' ? 'Your turn!' : `${st.turn}'s turn`}</p>
-        <div class="next"><b>${esc(tail())}</b><span>…what comes next?</span></div>${inputHtml(step)}
+        ${stackHtml()}${inputHtml(step)}
         ${st.showPass ? `<button class="link ${hl(step, 'pass')}" data-tut="pass">Stuck? Pass to a teammate</button>` : ''}
-        <h3>Your chain</h3>${chainHtml()}`;
+`;
     }
-    return `<div class="next"><b>${esc(tail())}</b><span>…what comes next?</span></div>${inputHtml(step)}<h3>The chain</h3>${chainHtml()}`;
+    return `${stackHtml()}${inputHtml(step)}`;
   }
   function render(step) {
     const total = SCRIPTS[script].length;

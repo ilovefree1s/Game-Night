@@ -244,3 +244,20 @@ body.tut-open { overflow: hidden; }
 @keyframes tutglow { 50% { filter: brightness(1.35); } }
 .pr.busted b { text-decoration: line-through; opacity: 0.5; }
 .btn.howto { width: 100%; }
+
+/* the word stack (newest at the bottom) */
+.stack { display: grid; justify-items: center; align-content: end; gap: 2px; padding: 12px 12px 16px; border-radius: 22px; min-height: 150px; overflow: hidden; }
+.sw { display: flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; font-weight: 900; line-height: 1.12; text-align: center; }
+.sw > span { overflow-wrap: anywhere; }
+.sw small { font-size: 12px; font-weight: 600; letter-spacing: 0.02em; opacity: 0.7; }
+.sw.a0 { font-size: clamp(38px, 12vw, 56px); }
+.sw.a1 { font-size: 28px; opacity: 0.78; }
+.sw.a2 { font-size: 22px; opacity: 0.58; }
+.sw.a3 { font-size: 18px; opacity: 0.42; }
+.sw.a4 { font-size: 15px; opacity: 0.3; }
+.sw.more { font-size: 12px; font-weight: 700; opacity: 0.3; letter-spacing: 0.08em; text-transform: uppercase; }
+.sw.goal { margin-top: 8px; padding: 4px 14px; border-radius: 999px; font-size: 15px; font-weight: 700; }
+.stack.lift .sw { animation: swlift 0.38s cubic-bezier(.2, .8, .3, 1); }
+.stack.lift .sw.a0 { animation: swnew 0.42s cubic-bezier(.2, .8, .3, 1); }
+@keyframes swlift { from { transform: translateY(26px); } }
+@keyframes swnew { from { transform: translateY(40px) scale(0.85); opacity: 0; } }

@@ -101,3 +101,8 @@ button.clue.out i { background: var(--neon); color: #1a0f02; }
 .tut-glow { box-shadow: 0 0 0 3px #ffd447, 0 0 22px #ffd447 !important; }
 .btn.howto { background: var(--glass); border: 2px solid var(--neon); color: #fff; }
 .tut-say .btn.primary { background: #ff9f1c; color: #1a0f02; border: none; box-shadow: none; text-shadow: none; font-weight: 800; }
+.stack { background: var(--glass); border: 3px solid var(--neon); box-shadow: 0 0 18px var(--neon), inset 0 0 16px rgba(255, 159, 28, 0.35); color: #fff; }
+.sw.a0 > span { text-shadow: 0 0 8px #fff, 0 0 24px var(--neon); }
+.sw.first > span { color: #ffd9a3; }
+.sw.goal { border: 1.5px dashed #46e08a; color: #c9ffe0; }
+.sw.goal b { color: #7dffb0; text-shadow: 0 0 10px #46e08a; }

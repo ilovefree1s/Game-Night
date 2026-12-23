@@ -329,6 +329,27 @@
       ${host ? '<button class="link" data-act="shuffle">Shuffle teams</button>' : ''}`;
   }
 
+  // ----- the word stack: newest word big at the bottom, older ones shrink and fade above it
+  const stackSeen = {};
+  function stackHtml(t, opts = {}) {
+    const ch = chainOf(t).filter((l) => l.status !== 'bad' && l.id !== S.room.pending_id);
+    const words = [{ txt: S.room.start, start: true }, ...ch];
+    const key = `${S.room.round}:${t}`;
+    const lift = stackSeen[key] !== undefined && words.length > stackSeen[key];
+    stackSeen[key] = words.length;
+    const shown = words.slice(-5); const hidden = words.length - shown.length;
+    return `<div class="stack ${lift ? 'lift' : ''}">
+        ${hidden ? `<div class="sw more">+${hidden} earlier</div>` : ''}
+        ${shown.map((w, i) => {
+          const age = shown.length - 1 - i;
+          const star = opts.star && !w.start && w.player_id !== S.me;
+          const by = !w.start && age < 3 && S.room.mode !== 'bridge' ? `<small>${esc(player(w.player_id).nickname)}</small>` : '';
+          return `<div class="sw a${age} ${w.start ? 'first' : ''}"><span>${esc(w.txt)}</span>${by}${star ? `<button class="star ${w.my_star ? 'on' : ''}" data-star="${w.id}" aria-label="Star ${esc(w.txt)}">★${w.stars || ''}</button>` : (w.stars ? `<small class="stars">★${w.stars}</small>` : '')}</div>`;
+        }).join('')}
+        ${opts.goal ? `<div class="sw goal">↓ get to <b>${esc(opts.goal)}</b></div>` : ''}
+      </div>`;
+  }
+
   // ----- 3-2-1 before every round
   function countHtml() {
     const r = S.room; const first = player(r.turn_pid);
@@ -354,11 +375,10 @@
     const r = S.room; const t = player(r.turn_pid); const mine = myTurn();
     return `${clocksHtml()}
       <p class="eyebrow">${mine ? 'Your clock is running!' : `${esc(t.nickname)}'s clock is running`}</p>
-      <div class="next"><b>${esc(tail(0))}</b><span>${mine ? '…what comes next?' : '…'}</span></div>
+      ${stackHtml(0)}
       ${mine ? `<form id="word-form" class="clueform" autocomplete="off">
           <input id="word-in" maxlength="20" placeholder="${esc(tail(0))} ____" aria-label="Next word" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send">
           <button class="btn primary" type="submit">Link it</button></form>` : ''}
-      <h3>The chain</h3>${chainHtml(0)}
       ${me().duelist ? '' : '<p class="dim center">You\'re watching. Be ready to challenge!</p>'}`;
   }
 
@@ -368,11 +388,10 @@
     const list = inGame();
     return `${timer(15000)}
       <p class="eyebrow">${mine ? 'Your turn' : `${esc(t.nickname)}'s turn`}</p>
-      <div class="next"><b>${esc(tail(0))}</b><span>${mine ? '…what comes next?' : '…'}</span></div>
+      ${stackHtml(0, { star: true })}
       ${mine && me().lives > 0 ? `<form id="word-form" class="clueform" autocomplete="off">
           <input id="word-in" maxlength="20" placeholder="${esc(tail(0))} ____" aria-label="Next word" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send">
           <button class="btn primary" type="submit">Link it</button></form>` : ''}
-      <h3>The chain</h3>${chainHtml(0, { star: true })}
       <h3>Players</h3>${roster(list, { cls: (p) => `${p.id === r.turn_pid ? 'turn' : ''} ${p.lives <= 0 ? 'out' : ''}`, mark: (p) => `${hearts(p)}<span class="count">${p.score}</span>` })}`;
   }
   function soloCheckHtml() {
@@ -384,7 +403,7 @@
       ${S.room.mode === 'duel' ? clocksHtml() : ''}
       ${mine || !me().in_game ? '<p class="dim center">Anyone can challenge it for a few seconds…</p>'
         : `<button class="btn danger big" data-challenge="${l.id}">Challenge!</button><p class="dim center">Not a real thing? Call it out. Otherwise it counts.</p>`}
-      <h3>The chain</h3>${chainHtml(0)}`;
+      <h3>The chain so far</h3>${stackHtml(0)}`;
   }
   function soloVoteHtml() {
     const l = S.links.find((x) => x.id === S.room.pending_id); if (!l) return soloPlayHtml();
@@ -406,12 +425,11 @@
     if (!me().in_game) return `${timer(60000)}<h1>Teams are racing</h1><p class="dim">You joined mid-game, so you're watching this one.</p>${scoreboard(true)}`;
     return `${timer(60000)}
       <p class="eyebrow">${teamChip(t)} ${mine ? 'Your turn!' : `${esc(player(tm.turn_pid).nickname)}'s turn`}</p>
-      <div class="next"><b>${esc(tail(t))}</b><span>${mine ? '…what comes next?' : '…'}</span></div>
+      ${stackHtml(t)}
       ${mine ? `<form id="word-form" class="clueform" autocomplete="off">
           <input id="word-in" maxlength="20" placeholder="${esc(tail(t))} ____" aria-label="Next word" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send">
           <button class="btn primary" type="submit">Link it</button></form>
           <button class="link" data-act="pass">Stuck? Pass to a teammate</button>` : ''}
-      <h3>Your chain <span>${chainOf(t).length}</span></h3>${chainHtml(t)}
       ${scoreboard(true)}`;
   }
   function scoreboard(live) {
@@ -435,12 +453,11 @@
     const opp = others[0]; const skipMine = me().ready; const skipOpp = opp && opp.ready;
     return `${timer(90000)}
       ${bridgeEnds()}
-      <div class="next"><b>${esc(tail(mine))}</b><span>…get to <b class="fin">${esc(S.room.finish)}</b></span></div>
+      ${stackHtml(mine, { goal: S.room.finish })}
       <form id="word-form" class="clueform" autocomplete="off">
         <input id="word-in" maxlength="20" placeholder="${esc(tail(mine))} ____" aria-label="Next word" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send">
         <button class="btn primary" type="submit">Link it</button></form>
       <div class="row2"><button class="btn" data-act="undo" ${chainOf(mine).length ? '' : 'disabled'}>↩ Undo</button><button class="btn ${skipMine ? 'danger' : ''}" data-act="skip">${skipMine ? 'Skip asked…' : skipOpp ? 'Skip? (they want to)' : 'Skip pair'}</button></div>
-      <h3>Your chain</h3>${bridgeChain(mine)}
       ${opp ? `<p class="dim center">${esc(opp.nickname)} has ${opp.chain_len} link${opp.chain_len === 1 ? '' : 's'} so far</p>` : ''}`;
   }
   function bridgeReviewHtml() {
