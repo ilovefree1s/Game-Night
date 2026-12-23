@@ -214,3 +214,9 @@ body.offline::after { content: 'Reconnecting…'; position: fixed; top: calc(8px
 .countdown b.pop { animation: cdpop 0.9s ease-out; }
 @keyframes cdpop { from { transform: scale(1.6); opacity: 0; } 30% { transform: scale(1); opacity: 1; } to { transform: scale(0.92); opacity: 0.85; } }
 .countdown .who { font-size: 22px; font-weight: 800; }
+.ends { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.ends i { font-style: normal; opacity: 0.6; font-weight: 800; }
+.pill.ghost { opacity: 0.5; border-style: dashed; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.next .fin { font-size: inherit; }
+.seg button { min-width: 0; }
