@@ -58,8 +58,8 @@
       { say: say('Busted! Brad loses a ♥. Running out of time costs a ♥ too, and at 0 you\'re out. Last one standing gets <b>+3</b>, and the link with the most ⭐ gets <b>+2</b>.'), btn: 'Done' },
     ],
     duel: [
-      { set: (s) => Object.assign(s, { mode: 'duel', start: 'Snow', chain: [], clocks: [{ n: 'You', ms: 10000, run: true }, { n: 'Craig', ms: 10000, run: false }] }),
-        say: say('<b>1v1 · Clock:</b> you take turns, and each of you gets a chess clock for the whole game (10, 20 or 30 seconds). Yours is running! Type <b>Man</b> (snowman).'), word: 'Man' },
+      { set: (s) => Object.assign(s, { mode: 'duel', start: 'Snow', chain: [], clocks: [{ n: 'You', ms: 20000, run: true }, { n: 'Craig', ms: 20000, run: false }] }),
+        say: say('<b>1v1 · Clock:</b> you take turns, and each of you gets a chess clock for the whole game (20, 30 or 40 seconds). Yours is running! Type <b>Man</b> (snowman).'), word: 'Man' },
       { set: (s) => { s.clocks[0].run = false; s.clocks[1].run = true; },
         say: say('Your clock stops and Craig\'s starts…'),
         auto: 2200, run: (s) => { s.chain.push({ txt: 'Hole', who: 'Craig' }); s.clocks[1].run = false; } },

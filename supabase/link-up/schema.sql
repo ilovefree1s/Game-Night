@@ -10,7 +10,7 @@
 -- Team: 2 to 4 teams race for 60 seconds, each passing its own chain around its own players (Pass
 --   if stuck). At the reveal, other teams challenge links and everyone votes; a link voted down is
 --   the only one lost. Most good links wins the round.
--- Head to Head: two players, each with a chess clock (10, 20 or 30 seconds for the whole game). Your clock
+-- Head to Head: two players, each with a chess clock (20, 30 or 40 seconds for the whole game). Your clock
 --   runs only on your turn and pauses while a word is checked or voted on. A busted word costs 5 seconds
 --   and you try again. Run out of time and you lose.
 -- Bridge: two players race on their own phones from a start word to a finish word (Merry ... Shoe).
@@ -618,7 +618,7 @@ begin
   select * into rm from link.rooms where id = a.rid for update;
   if rm.host_id is distinct from a.pid then raise exception 'Only the host can change settings.'; end if;
   if rm.phase not in ('lobby', 'done') then raise exception 'Settings can only be changed between games.'; end if;
-  if p_clock not in (10, 20, 30) then raise exception 'Pick 10, 20 or 30 seconds.'; end if;
+  if p_clock not in (20, 30, 40) then raise exception 'Pick 20, 30 or 40 seconds.'; end if;
   update link.rooms set clock = p_clock where id = a.rid;
   perform link.bump(a.rid);
   return link.state(a.rid, a.pid);
