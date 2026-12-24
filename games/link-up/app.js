@@ -94,11 +94,12 @@
   const me = () => player(S.me);
   const team = (t) => (S.teams.find((x) => x.t === t)) || { t, wins: 0, total: 0, last: 0, count: 0 };
   const face = (p, cls = '') => `<span class="face ${cls}" style="--c:${COLORS[p.slot % 16]}">${esc((p.nickname || '?').trim().charAt(0).toUpperCase())}</span>`;
-  const myTurn = () => (isBridge() ? me().lane != null && S.room.phase === 'play' : S.room.mode !== 'team' ? S.room.turn_pid === S.me : team(me().team).turn_pid === S.me);
+  const myTurn = () => (isBridge() ? me().lane != null && S.room.phase === 'play' : !isTeam() ? S.room.turn_pid === S.me : team(me().team).turn_pid === S.me);
   const duelists = () => inGame().filter((p) => p.duelist);
   const fmtClock = (ms) => (Math.max(0, ms) / 1000).toFixed(1);
   const countLeft = () => (S && S.room.phase === 'play' && S.room.starts_at ? S.room.starts_at - (Date.now() + skew) : 0);
   const isBridge = (m = S && S.room.mode) => m === 'bridge' || m === 'bridge_ffa';
+  const isTeam = (m = S && S.room.mode) => m === 'team' || m === 'bridge_team';
   const racers = () => inGame().filter((p) => p.lane != null);
   const bestOf = () => ['duel', 'bridge'].includes(S.room.mode);
   const needWins = () => Math.floor(S.room.rounds / 2) + 1;
@@ -169,7 +170,7 @@
     document.querySelectorAll('[data-clock]').forEach((el) => {
       el.textContent = fmtClock(ms); el.closest('.clock').classList.toggle('low', ms < 5000);
     });
-    if (sec !== lastSec) { if (sec <= 5 && sec > 0 && (myTurn() || S.room.mode === 'team' || isBridge()) && S.room.phase === 'play') sfx.tick(); lastSec = sec; }
+    if (sec !== lastSec) { if (sec <= 5 && sec > 0 && (myTurn() || isTeam() || isBridge()) && S.room.phase === 'play') sfx.tick(); lastSec = sec; }
     if (ms <= 0 && Date.now() - pokedAt > 900) { pokedAt = Date.now(); refresh(); }
   }
   setInterval(paintTimers, 100);
@@ -193,8 +194,11 @@
       if (b.mode === 'duel') { const bad = next.links.filter((l) => l.status === 'bad').pop(); toast(`Busted! ${bad.player_id === next.me ? 'You lose' : `${player(bad.player_id).nickname} loses`} 5 seconds`); }
     }
     else if (nl > pl) sfx.link();
-    if (isBridge(b.mode) && a.phase === 'review' && b.phase === 'play') { sfx.bad(); toast(`A link got busted! ${a.finisher === next.me ? 'You keep' : `${player(a.finisher).nickname} keeps`} racing.`); }
-    if (isBridge(b.mode) && b.phase === 'review' && a.phase !== 'review') sfx.win();
+    if ((isBridge(b.mode) || b.mode === 'bridge_team') && a.phase === 'review' && b.phase === 'play') {
+      sfx.bad();
+      toast(b.mode === 'bridge_team' ? `A link got busted! ${TEAMS[player(a.finisher).team].name} keeps racing.` : `A link got busted! ${a.finisher === next.me ? 'You keep' : `${player(a.finisher).nickname} keeps`} racing.`);
+    }
+    if ((isBridge(b.mode) || b.mode === 'bridge_team') && b.phase === 'review' && a.phase !== 'review') sfx.win();
     const wasMine = a.mode === 'solo' ? a.turn_pid === prev.me : (prev.teams.find((t) => t.t === player(prev.me).team) || {}).turn_pid === prev.me;
     const isMine = b.mode === 'solo' ? b.turn_pid === next.me : (next.teams.find((t) => t.t === player(next.me).team) || {}).turn_pid === next.me;
     if (b.phase === 'play' && isMine && (!wasMine || a.phase !== 'play')) { sfx.turn(); if (navigator.vibrate) navigator.vibrate(80); }
@@ -222,6 +226,7 @@
           <li><b>1v1 · Clock:</b> two players take turns, each with a chess clock (10, 20 or 30 seconds for the whole game). Your clock only runs on your turn and pauses while a word is checked. A busted word costs 5 seconds and you go again. Run out and you lose. Everyone else watches and votes.</li>
           <li><b>1v1 · Bridge:</b> two players race from a start word to a finish word (Merry → … → Shoe), each on their own phone. You need at least one word in between. Undo if you hit a dead end, and if you're both stuck, both tap Skip for a new pair. First to the finish wins, but the other player checks the chain. A busted link gets cut (with everything after it) and the race goes on.</li>
           <li><b>Free-for-all · Bridge:</b> the same race, but everyone plays. Skip needs more than half of the racers. First to the finish wins the round, and most round wins takes the game.</li>
+          <li><b>Teams · Bridge:</b> each team passes its chain around (Pass if you're stuck, Undo on your turn) and races from the start word to the finish word. The first team there gets checked by the others: a busted link is cut and the race goes on. More than half of everyone can Skip a pair.</li>
           <li><b>Teams · Race:</b> each team gets 60 seconds to pass its own chain around its players (Pass if you're stuck). At the reveal, other teams challenge links and everyone votes. Only the busted link is lost. Most good links wins the round.</li>
         </ol>
       </details>
@@ -296,7 +301,7 @@
 
   // ------------------------------------------------------------------ screens
   function lobbyHtml() {
-    const r = S.room; const host = isHost(); const team = r.mode === 'team';
+    const r = S.room; const host = isHost(); const team = isTeam(r.mode);
     const n = S.players.filter((p) => p.connected).length;
     const empty = team && [...Array(r.teams).keys()].some((t) => !S.players.some((p) => p.team === t));
     const duel = r.mode === 'duel' || r.mode === 'bridge';
@@ -313,21 +318,22 @@
   const GROUPS = [
     { k: '1v1', label: '1v1', matches: [['duel', 'Clock'], ['bridge', 'Bridge']] },
     { k: 'ffa', label: 'Free-for-all', matches: [['solo', 'Lives'], ['bridge_ffa', 'Bridge']] },
-    { k: 'team', label: 'Teams', matches: [['team', 'Race']] },
+    { k: 'team', label: 'Teams', matches: [['team', 'Race'], ['bridge_team', 'Bridge']] },
   ];
-  const GROUP_OF = { duel: '1v1', bridge: '1v1', solo: 'ffa', bridge_ffa: 'ffa', team: 'team' };
+  const GROUP_OF = { duel: '1v1', bridge: '1v1', solo: 'ffa', bridge_ffa: 'ffa', team: 'team', bridge_team: 'team' };
   const MATCH_BLURB = {
     duel: 'Take turns on one chain. Each of you has a chess clock, and whoever runs out first loses.',
     bridge: 'Race side by side on your own phones from a start word to a finish word.',
     bridge_ffa: 'Everyone races on their own phone from a start word to a finish word. First to finish wins the round, and most round wins takes the game.',
     solo: 'Turns go around the room, 15 seconds each. Good links score points, and a fake link or a timeout costs 1 of your 3 lives. Last one standing gets +3. Most points after all the rounds wins.',
     team: 'Each team passes its own chain around for 60 seconds. Most good links wins the round.',
+    bridge_team: 'Each team passes its chain around and races from a start word to a finish word. First team there wins the round.',
   };
   function settingsHtml(host) {
     const r = S.room; const dis = host ? '' : 'disabled';
     if (!host) {
-      const mode = { solo: 'Free-for-all · Lives', bridge_ffa: 'Free-for-all · Bridge', duel: '1v1 · Clock', bridge: '1v1 · Bridge', team: 'Teams · Race' }[r.mode];
-      const extra = r.mode === 'duel' ? ` · ${r.clock}s clocks` : r.mode === 'team' ? ` · ${r.teams} teams` : '';
+      const mode = { solo: 'Free-for-all · Lives', bridge_ffa: 'Free-for-all · Bridge', duel: '1v1 · Clock', bridge: '1v1 · Bridge', team: 'Teams · Race', bridge_team: 'Teams · Bridge' }[r.mode];
+      const extra = r.mode === 'duel' ? ` · ${r.clock}s clocks` : isTeam(r.mode) ? ` · ${r.teams} teams` : '';
       const n = ['duel', 'bridge'].includes(r.mode) ? `best of ${r.rounds}` : `${r.rounds} round${r.rounds === 1 ? '' : 's'}`;
       return `<div class="settings-ro"><span><b>${mode}</b>${extra} · ${n}</span><small>The host picks the settings</small></div>`;
     }
@@ -336,7 +342,7 @@
     return `<div class="seg"><span>Players</span>${GROUPS.map((g) => `<button class="${group === g.k ? 'on' : ''}" data-mode="${group === g.k ? r.mode : g.matches[0][0]}" ${dis}>${g.label}</button>`).join('')}</div>
       <div class="seg"><span>Match</span>${GROUPS.find((g) => g.k === group).matches.map(([m, l]) => `<button class="${r.mode === m ? 'on' : ''}" data-mode="${m}" ${dis}>${l}</button>`).join('')}</div>
       <p class="match-blurb">${MATCH_BLURB[r.mode]}</p>
-      ${r.mode === 'team' ? `<div class="seg"><span>Teams</span>${[2, 3, 4].map((k) => `<button class="${r.teams === k ? 'on' : ''}" data-teams="${k}" ${dis}>${k}</button>`).join('')}</div>` : ''}
+      ${isTeam(r.mode) ? `<div class="seg"><span>Teams</span>${[2, 3, 4].map((k) => `<button class="${r.teams === k ? 'on' : ''}" data-teams="${k}" ${dis}>${k}</button>`).join('')}</div>` : ''}
       ${r.mode === 'duel' ? `<div class="seg"><span>Clock</span>${[10, 20, 30].map((k) => `<button class="${r.clock === k ? 'on' : ''}" data-clockset="${k}" ${dis}>${k}s</button>`).join('')}</div>` : ''}
       ${['duel', 'bridge'].includes(r.mode) ? `<div class="seg"><span>Best of</span>${[1, 3, 5, 7].map((k) => `<button class="${r.rounds === k ? 'on' : ''}" data-rounds="${k}">${k}</button>`).join('')}</div>` : `<div class="seg"><span>Rounds</span><button data-rounds="${r.rounds - 1}" ${host && r.rounds > 1 ? '' : 'disabled'} aria-label="Fewer rounds">−</button><b class="num">${r.rounds}</b><button data-rounds="${r.rounds + 1}" ${host && r.rounds < 9 ? '' : 'disabled'} aria-label="More rounds">+</button></div>`}`;
   }
@@ -382,7 +388,7 @@
   // ----- 3-2-1 before every round
   function countHtml() {
     const r = S.room; const first = player(r.turn_pid);
-    const who = isBridge(r.mode) ? (me().lane != null ? 'Race to the finish word!' : 'Two players race to the finish') : r.mode === 'team' ? (me().in_game ? `You're on ${teamChip(me().team)}` : 'Teams get ready')
+    const who = isBridge(r.mode) ? (me().lane != null ? 'Race to the finish word!' : 'Two players race to the finish') : isTeam(r.mode) ? (me().in_game ? `You're on ${teamChip(me().team)}` : 'Teams get ready')
       : r.turn_pid === S.me ? 'You go first!' : `${esc(first.nickname)} goes first`;
     return `<div class="countdown">
         <p class="eyebrow">${['duel', 'bridge'].includes(r.mode) ? `Game ${r.round}` : `Round ${r.round}`} · get ready</p>
@@ -514,6 +520,47 @@
       ${me().in_game ? `<button class="btn primary" data-act="next">${last ? 'See the final score' : bestOf() ? 'Next game' : 'Next round'}</button>` : ''}`;
   }
 
+  // ----- teams bridge: each team passes one chain around and races to the finish word
+  function teamBridgePlayHtml() {
+    const t = me().team; const tm = team(t); const mine = myTurn();
+    if (!me().in_game) return `${timer(90000)}${bridgeEnds()}<h1>Teams are racing</h1><p class="dim">You joined mid-game, so you're watching this one.</p>${scoreboard(true)}`;
+    const others = inGame().filter((p) => p.id !== S.me); const wantSkip = others.filter((p) => p.ready).length;
+    return `${timer(90000)}
+      ${bridgeEnds()}
+      <p class="eyebrow">${teamChip(t)} ${mine ? 'Your turn!' : `${esc(player(tm.turn_pid).nickname)}'s turn`}</p>
+      ${stackHtml(t, { goal: S.room.finish })}
+      ${mine ? `<form id="word-form" class="clueform" autocomplete="off">
+          <input id="word-in" maxlength="20" placeholder="${esc(tail(t))} ____" aria-label="Next word" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send">
+          <button class="btn primary" type="submit">Link it</button></form>` : ''}
+      <div class="row2">${mine ? `<button class="btn" data-act="undo" ${chainOf(t).length ? '' : 'disabled'}>↩ Undo</button>` : '<span></span>'}<button class="btn ${me().ready ? 'danger' : ''}" data-act="skip">${me().ready ? 'Skip asked…' : wantSkip ? `Skip? (${wantSkip} want${wantSkip === 1 ? 's' : ''} to)` : 'Skip pair'}</button></div>
+      ${mine ? '<button class="link" data-act="pass">Stuck? Pass to a teammate</button>' : ''}
+      ${scoreboard(true)}`;
+  }
+  function teamBridgeReviewHtml() {
+    const r = S.room; const ft = player(r.finisher).team; const ig = me().in_game;
+    const waiting = inGame().filter((p) => !p.ready && p.connected).length;
+    const mineTeam = ig && me().team === ft;
+    return `<div class="verdict caught"><p class="eyebrow">Finished!</p><h1>${TEAMS[ft].name} bridged it!</h1>
+        <p>${chainOf(ft).length} links · ${Math.round((r.remain_ms || 0) / 1000)}s left on the clock</p></div>
+      <p class="dim">${mineTeam ? 'The other teams check your chain.' : 'Tap <b>Challenge</b> on any link that isn\'t a real thing. If it gets voted down, it\'s cut (with everything after it) and the race goes on.'}</p>
+      <ul class="pairs">${chainOf(ft).map((l) => `<li class="${l.challenged ? 'hot' : ''}">
+          <div class="pr"><span>${esc(l.prev)}</span> <b>${esc(l.txt)}</b><small>${esc(player(l.player_id).nickname)}</small></div>
+          ${l.challenged ? (ig && l.player_id !== S.me ? voteBtns(l) : `<p class="dim">✓ ${l.real} · ✗ ${l.fake}</p>`) : (ig && !mineTeam ? `<button class="chal" data-challenge="${l.id}">Challenge</button>` : '')}
+        </li>`).join('')}</ul>
+      ${S.teams.filter((tm) => tm.t !== ft).map((tm) => `<h3 class="th" style="--t:${TEAMS[tm.t].c}">${TEAMS[tm.t].name}'s chain</h3>${bridgeChain(tm.t)}`).join('')}
+      ${ig ? `<button class="btn primary" data-act="ready" ${me().ready ? 'disabled' : ''}>${me().ready ? `Waiting for ${waiting} more…` : 'Done checking'}</button>` : ''}
+      ${isHost() ? '<button class="link" data-act="score">Score it now</button>' : ''}`;
+  }
+  function teamBridgeResultHtml() {
+    const r = S.room; const last = matchOver(); const ft = r.finisher ? player(r.finisher).team : null;
+    return `<div class="verdict ${ft != null ? 'caught' : 'escaped'}"><p class="eyebrow">Round ${r.round}</p>
+        <h1>${ft != null ? `${TEAMS[ft].name} wins it!` : 'Time\'s up!'}</h1>
+        <p>${ft != null ? `Bridged <b>${esc(r.start)}</b> to <b>${esc(r.finish)}</b>` : `Nobody reached <b>${esc(r.finish)}</b>`}</p></div>
+      ${S.teams.map((tm) => `<h3 class="th" style="--t:${TEAMS[tm.t].c}">${TEAMS[tm.t].name}</h3>${bridgeChain(tm.t)}`).join('')}
+      <h3>Round wins</h3>${scoreboard(false)}
+      ${me().in_game ? `<button class="btn primary" data-act="next">${last ? 'See the final results' : 'Next round'}</button>` : ''}`;
+  }
+
   function reviewHtml() {
     const myT = me().team; const ig = me().in_game;
     const waiting = inGame().filter((p) => !p.ready && p.connected).length;
@@ -561,7 +608,7 @@
   }
   function doneHtml() {
     const r = S.room; let head; let body;
-    if (r.mode === 'team' && S.teams.length) {
+    if (isTeam(r.mode) && S.teams.length) {
       const ts = [...S.teams].sort((a, b) => b.wins - a.wins || b.total - a.total);
       const w = ts.filter((t) => t.wins === ts[0].wins && t.total === ts[0].total);
       head = `${w.map((t) => TEAMS[t.t].name).join(' & ')} win${w.length === 1 ? 's' : ''}!`;
@@ -624,6 +671,7 @@
     if (lastScreen.startsWith('count:')) tone(988, 0, 0.3);
     const view = ph === 'lobby' ? lobbyHtml : ph === 'done' ? doneHtml
       : isBridge(r.mode) ? (ph === 'result' ? bridgeResultHtml : ph === 'review' ? bridgeReviewHtml : bridgePlayHtml)
+      : r.mode === 'bridge_team' ? (ph === 'result' ? teamBridgeResultHtml : ph === 'review' ? teamBridgeReviewHtml : teamBridgePlayHtml)
       : ph === 'result' ? resultHtml : ph === 'review' ? reviewHtml
       : r.mode === 'team' ? teamPlayHtml : ph === 'check' ? soloCheckHtml : ph === 'vote' ? soloVoteHtml : r.mode === 'duel' ? duelPlayHtml : ph === 'check' ? soloCheckHtml : ph === 'vote' ? soloVoteHtml : soloPlayHtml;
     screen('game:' + ph + ':' + r.round, '<div id="r-top"></div><section><div id="r-main"></div></section>');
