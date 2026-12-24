@@ -316,7 +316,7 @@
   const MATCH_BLURB = {
     duel: 'Take turns on one chain. Each of you has a chess clock, and whoever runs out first loses.',
     bridge: 'Race side by side on your own phones from a start word to a finish word.',
-    solo: 'Turns go around the room, 15 seconds each. 3 lives, and the last one standing wins the round.',
+    solo: 'Turns go around the room, 15 seconds each. Good links score points, and a fake link or a timeout costs 1 of your 3 lives. Last one standing gets +3. Most points after all the rounds wins.',
     team: 'Each team passes its own chain around for 60 seconds. Most good links wins the round.',
   };
   function settingsHtml(host) {
