@@ -18,6 +18,11 @@
 --   (with everything after it) and the race picks up again with the time that was left.
 --   Bridge also comes in a Free-for-all version (bridge_ffa): everyone races, rounds instead of best-of,
 --   and a Teams version (bridge_team): each team passes one chain around (Pass if stuck) and races to the finish.
+-- Hot Potato (potato, 3+ players): whoever holds the potato links a word, then throws it to anyone but the
+--   person who threw it to them. A hidden fuse (60-90 s) blows up on whoever is holding it: they lose 1 of 3
+--   lives, and the last one standing wins. Anyone can call Fake! on the newest word: the fuse pauses and 2 more
+--   people (or everyone else, in a small game) must back it within 10 s. Backed up, the word is cut and the
+--   potato goes back to the faker.
 
 drop schema if exists link cascade;
 create schema link;
@@ -51,6 +56,10 @@ create table link.rooms (
   starts_at   timestamptz,
   turn_pid    uuid,
   pending_id  bigint,
+  fuse_ms     int,
+  passer      uuid,
+  held_link   bigint,
+  boomed      uuid,
   version     bigint not null default 0,
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
@@ -254,16 +263,39 @@ begin
   update link.rooms set phase = 'result', deadline = null, turn_pid = null, pending_id = null where id = rid;
 end $$;
 
+-- ---------------------------------------------------------------- hot potato
+-- how many people must call a word fake (counting whoever called it first): 3, or everyone else in a small game
+create function link.potato_need(rid uuid, author uuid) returns int language sql stable as $$
+  select greatest(1, least(3, (select count(*)::int from link.players
+    where room_id = rid and in_game and not has_left and link.connected(last_seen) and id <> author)))
+$$;
+
+-- enough people backed the accusation: the word is cut and the potato goes back to whoever played it
+create function link.potato_check(rid uuid) returns void language plpgsql as $$
+declare rm link.rooms; lk link.links;
+begin
+  select * into rm from link.rooms where id = rid;
+  if rm.phase <> 'accuse' then return; end if;
+  select * into lk from link.links where id = rm.pending_id;
+  if (select count(*) from link.votes where link_id = lk.id and not real) >= link.potato_need(rid, lk.player_id) then
+    update link.links set status = 'bad' where id = lk.id;
+    update link.rooms set phase = 'play', turn_pid = lk.player_id, passer = null, held_link = null, pending_id = null,
+      deadline = now() + make_interval(secs => coalesce(rm.remain_ms, 0) / 1000.0), remain_ms = null where id = rid;
+  end if;
+end $$;
+
 -- ---------------------------------------------------------------- rounds
 create function link.begin_round(rid uuid) returns void language plpgsql as $$
-declare rm link.rooms; sid int; n int;
+declare rm link.rooms; sid int; n int; f int;
 begin
   select * into rm from link.rooms where id = rid;
   select id into sid from link.starts where id <> all (rm.used_starts) order by random() limit 1;
   if sid is null then rm.used_starts := '{}'; select id into sid from link.starts order by random() limit 1; end if;
   if sid is null then raise exception 'No start words are loaded.'; end if;
   delete from link.links where room_id = rid;
-  update link.players set ready = false, lives = 3, out_at = null where room_id = rid;
+  -- Hot Potato keeps lives from round to round; everything else starts fresh
+  update link.players set ready = false, lives = case when rm.mode = 'potato' then lives else 3 end,
+    out_at = case when rm.mode = 'potato' then out_at end where room_id = rid;
   update link.teams set last = 0 where room_id = rid;
   update link.rooms set round = rm.round + 1, start_id = sid, used_starts = rm.used_starts || sid, pending_id = null,
     finish_id = null, finisher = null, remain_ms = null where id = rid;
@@ -278,6 +310,11 @@ begin
   elsif rm.mode in ('bridge', 'bridge_ffa', 'bridge_team') then
     update link.rooms set phase = 'play', turn_pid = null, deadline = now() + interval '90 seconds',
       finish_id = (select f.id from link.finishes f where link.norm(f.word) <> (select link.norm(word) from link.starts where id = sid) order by random() limit 1)
+     where id = rid;
+  elsif rm.mode = 'potato' then
+    f := 60000 + floor(random() * 30001)::int;
+    update link.rooms set phase = 'play', fuse_ms = f, deadline = now() + make_interval(secs => f / 1000.0), passer = null, held_link = null,
+      turn_pid = coalesce((select id from link.alive(rid) where id = rm.boomed), (select id from link.alive(rid) order by random() limit 1))
      where id = rid;
   elsif rm.mode = 'duel' then
     update link.players set bank_ms = rm.clock * 1000 where room_id = rid and in_game and duelist;
@@ -347,7 +384,18 @@ begin
     perform link.pick_host(rid);
     if (select host_id from link.rooms where id = rid) is distinct from rm.host_id then changed := true; end if;
   end if;
-  if rm.mode in ('bridge', 'bridge_ffa', 'bridge_team') then
+  if rm.mode = 'potato' then
+    if rm.phase = 'play' and rm.deadline < now() then
+      perform link.lose_life(rm.turn_pid);
+      update link.rooms set phase = 'result', boomed = rm.turn_pid, deadline = null, pending_id = null where id = rid; changed := true;
+    elsif rm.phase = 'play' and not exists (select 1 from link.alive(rid) where id = rm.turn_pid) then
+      update link.rooms set turn_pid = (select id from link.alive(rid) order by random() limit 1), held_link = null, passer = null where id = rid; changed := true;
+    elsif rm.phase = 'accuse' and rm.deadline < now() then
+      delete from link.votes where link_id = rm.pending_id;
+      update link.rooms set phase = 'play', deadline = now() + make_interval(secs => coalesce(rm.remain_ms, 0) / 1000.0), pending_id = null, remain_ms = null where id = rid;
+      changed := true;
+    end if;
+  elsif rm.mode in ('bridge', 'bridge_ffa', 'bridge_team') then
     if rm.phase = 'play' and rm.deadline < now() then
       update link.rooms set phase = 'result', deadline = null, finisher = null where id = rid; changed := true;
     elsif rm.phase = 'review' and not exists (
@@ -424,6 +472,7 @@ begin
       'mode', rm.mode, 'rounds', rm.rounds, 'teams', rm.teams, 'clock', rm.clock, 'round', rm.round, 'turn_pid', rm.turn_pid, 'pending_id', rm.pending_id,
       'start', (select word from link.starts where id = rm.start_id),
       'finish', (select word from link.finishes where id = rm.finish_id), 'finisher', rm.finisher, 'remain_ms', rm.remain_ms,
+      'fuse_ms', rm.fuse_ms, 'passer', rm.passer, 'held_link', rm.held_link, 'boomed', rm.boomed,
       'deadline', case when rm.deadline is not null then link.ms(rm.deadline) end,
       'starts_at', case when rm.starts_at is not null then link.ms(rm.starts_at) end),
     'links', (select coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'team', l.team, 'player_id', l.player_id, 'txt', l.txt, 'status', l.status,
@@ -517,7 +566,7 @@ begin
   select * into rm from link.rooms where id = a.rid for update;
   if rm.host_id is distinct from a.pid then raise exception 'Only the host can change settings.'; end if;
   if rm.phase not in ('lobby', 'done') then raise exception 'Settings can only be changed between games.'; end if;
-  update link.rooms set mode = case when p_mode in ('solo', 'team', 'duel', 'bridge', 'bridge_ffa', 'bridge_team') then p_mode else rm.mode end,
+  update link.rooms set mode = case when p_mode in ('solo', 'team', 'duel', 'bridge', 'bridge_ffa', 'bridge_team', 'potato') then p_mode else rm.mode end,
     rounds = greatest(1, least(9, coalesce(p_rounds, rm.rounds))),
     teams = greatest(2, least(4, coalesce(p_teams, rm.teams))) where id = a.rid;
   update link.rooms set rounds = least(9, rounds + 1) where id = a.rid and mode in ('duel', 'bridge') and rounds % 2 = 0;
@@ -604,6 +653,7 @@ begin
   if rm.phase not in ('lobby', 'done') then return link.state(a.rid, a.pid); end if;
   select count(*) into n from link.players where room_id = a.rid and not has_left and link.connected(last_seen);
   if n < 2 then raise exception 'You need at least 2 players to start.'; end if;
+  if rm.mode = 'potato' and n < 3 then raise exception 'Hot Potato needs at least 3 players.'; end if;
   if rm.mode in ('team', 'bridge_team') then
     select count(*) into empty from generate_series(0, rm.teams - 1) g
      where not exists (select 1 from link.players p where p.room_id = a.rid and not p.has_left and link.connected(p.last_seen) and p.team = g);
@@ -629,7 +679,7 @@ begin
   if rm.mode in ('team', 'bridge_team') then
     insert into link.teams (room_id, t) select a.rid, g from generate_series(0, rm.teams - 1) g;
   end if;
-  update link.rooms set round = 0 where id = a.rid;
+  update link.rooms set round = 0, boomed = null where id = a.rid;
   perform link.begin_round(a.rid);
   perform link.bump(a.rid);
   return link.state(a.rid, a.pid);
@@ -650,6 +700,7 @@ begin
   if rm.mode in ('team', 'bridge_team') and (select turn_pid from link.teams where room_id = a.rid and t = me.team) is distinct from a.pid then
     raise exception 'It''s a teammate''s turn.';
   end if;
+  if rm.mode = 'potato' and rm.held_link is not null then raise exception 'Throw the potato!'; end if;
   tm := case when rm.mode in ('team', 'bridge_team') then me.team when rm.mode in ('bridge', 'bridge_ffa') then me.lane else 0 end;
   if w = '' or n = '' then raise exception 'Type a word first.'; end if;
   if w ~ '\s' then raise exception 'One word at a time.'; end if;
@@ -671,6 +722,8 @@ begin
     elsif rm.mode = 'bridge_team' then
       perform link.team_next(a.rid, me.team);
     end if;
+  elsif rm.mode = 'potato' then
+    update link.rooms set held_link = lid where id = a.rid;
   elsif rm.mode <> 'team' then
     if rm.mode = 'duel' then
       update link.players set bank_ms = greatest(0, (extract(epoch from (rm.deadline - now())) * 1000)::int) where id = a.pid;
@@ -679,6 +732,67 @@ begin
   else
     perform link.team_next(a.rid, me.team);
   end if;
+  perform link.bump(a.rid);
+  return link.state(a.rid, a.pid);
+end $$;
+
+create or replace function public.link_throw(p_code text, p_token uuid, p_to uuid) returns jsonb
+language plpgsql security definer set search_path = link, public, pg_temp as $$
+declare a record; rm link.rooms;
+begin
+  a := link.auth(p_code, p_token);
+  perform link.tick(a.rid);
+  select * into rm from link.rooms where id = a.rid for update;
+  if rm.mode <> 'potato' or rm.phase <> 'play' then raise exception 'Hold on!'; end if;
+  if rm.turn_pid is distinct from a.pid then raise exception 'You don''t have the potato.'; end if;
+  if rm.held_link is null then raise exception 'Link a word first!'; end if;
+  if p_to = a.pid or not exists (select 1 from link.alive(a.rid) where id = p_to) then raise exception 'Pick someone who''s still in.'; end if;
+  if p_to = rm.passer and exists (select 1 from link.alive(a.rid) where id not in (a.pid, rm.passer)) then
+    raise exception 'No throwing it straight back!';
+  end if;
+  update link.rooms set turn_pid = p_to, passer = a.pid, held_link = null where id = a.rid;
+  perform link.bump(a.rid);
+  return link.state(a.rid, a.pid);
+end $$;
+
+-- call out the newest word: the fuse pauses while others back it up
+create or replace function public.link_fake(p_code text, p_token uuid, p_link bigint) returns jsonb
+language plpgsql security definer set search_path = link, public, pg_temp as $$
+declare a record; rm link.rooms; me link.players; lk link.links;
+begin
+  a := link.auth(p_code, p_token);
+  perform link.tick(a.rid);
+  select * into rm from link.rooms where id = a.rid for update;
+  select * into me from link.players where id = a.pid;
+  if rm.mode <> 'potato' then raise exception 'Not in this mode.'; end if;
+  if rm.phase = 'accuse' then raise exception 'Someone already called one out.'; end if;
+  if rm.phase <> 'play' or rm.starts_at > now() then raise exception 'Too late.'; end if;
+  if not me.in_game then raise exception 'Only players in this game can call it.'; end if;
+  select * into lk from link.links where room_id = a.rid and status = 'ok' order by id desc limit 1;
+  if lk.id is distinct from p_link then raise exception 'Only the newest word can be called out.'; end if;
+  if lk.player_id = a.pid then raise exception 'You can''t call out your own word.'; end if;
+  insert into link.votes (link_id, player_id, real) values (lk.id, a.pid, false) on conflict (link_id, player_id) do update set real = false;
+  update link.links set challenged = true, challenger = a.pid where id = lk.id;
+  update link.rooms set phase = 'accuse', pending_id = lk.id, remain_ms = greatest(0, (extract(epoch from (rm.deadline - now())) * 1000)::int),
+    deadline = now() + interval '10 seconds' where id = a.rid;
+  perform link.potato_check(a.rid);
+  perform link.bump(a.rid);
+  return link.state(a.rid, a.pid);
+end $$;
+
+create or replace function public.link_back(p_code text, p_token uuid) returns jsonb
+language plpgsql security definer set search_path = link, public, pg_temp as $$
+declare a record; rm link.rooms; me link.players; lk link.links;
+begin
+  a := link.auth(p_code, p_token);
+  perform link.tick(a.rid);
+  select * into rm from link.rooms where id = a.rid for update;
+  select * into me from link.players where id = a.pid;
+  if rm.mode <> 'potato' or rm.phase <> 'accuse' then raise exception 'Too late.'; end if;
+  select * into lk from link.links where id = rm.pending_id;
+  if not me.in_game or lk.player_id = a.pid then raise exception 'You can''t back this one.'; end if;
+  insert into link.votes (link_id, player_id, real) values (lk.id, a.pid, false) on conflict (link_id, player_id) do update set real = false;
+  perform link.potato_check(a.rid);
   perform link.bump(a.rid);
   return link.state(a.rid, a.pid);
 end $$;
@@ -846,6 +960,11 @@ begin
   select * into me from link.players where id = a.pid;
   if not me.in_game then raise exception 'Only players in this game can do that.'; end if;
   if rm.phase <> 'result' then return link.state(a.rid, a.pid); end if;
+  if rm.mode = 'potato' then
+    if (select count(*) from link.alive(a.rid)) <= 1 then update link.rooms set phase = 'done' where id = a.rid; else perform link.begin_round(a.rid); end if;
+    perform link.bump(a.rid);
+    return link.state(a.rid, a.pid);
+  end if;
   -- 1v1 and Bridge are best-of: over as soon as someone has a majority of the games
   if (rm.mode in ('duel', 'bridge') and (select max(score) from link.players where room_id = a.rid and in_game and duelist) >= rm.rounds / 2 + 1)
      or (rm.mode not in ('duel', 'bridge') and rm.round >= rm.rounds) then

@@ -68,6 +68,21 @@
       o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur + 0.05);
     } catch { /* audio is optional */ }
   }
+  // a short burst of noise for the potato going off
+  function boom() {
+    if (muted) return;
+    const vol = 0.35 * (window.GNAudio ? window.GNAudio.sfx() : 1); if (vol < 0.001) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      const len = actx.sampleRate * 0.9; const buf = actx.createBuffer(1, len, actx.sampleRate); const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 2;
+      const src = actx.createBufferSource(); src.buffer = buf;
+      const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900;
+      const g = actx.createGain(); g.gain.value = vol;
+      src.connect(lp).connect(g).connect(actx.destination); src.start();
+      tone(70, 0, 0.6, 'sine', 0.3);
+    } catch { /* sound is optional */ }
+  }
   const sfx = {
     tap: () => tone(520, 0, 0.07),
     link: () => { tone(660, 0, 0.1); tone(880, 0.08, 0.15); },
@@ -103,7 +118,9 @@
   const racers = () => inGame().filter((p) => p.lane != null);
   const bestOf = () => ['duel', 'bridge'].includes(S.room.mode);
   const needWins = () => Math.floor(S.room.rounds / 2) + 1;
-  const matchOver = () => (bestOf() ? Math.max(0, ...duelists().map((p) => p.score)) >= needWins() : S.room.round >= S.room.rounds);
+  const POTATO_SONG = 'hot-potato.mp3';            // drop your song in games/link-up/ with this name
+  const alive = () => inGame().filter((p) => p.lives > 0);
+  const matchOver = () => (S.room.mode === 'potato' ? alive().length <= 1 : bestOf() ? Math.max(0, ...duelists().map((p) => p.score)) >= needWins() : S.room.round >= S.room.rounds);
   const left = () => (S.room.deadline ? Math.max(0, S.room.deadline - (Date.now() + skew)) : 0);
 
   function accept(state) {
@@ -142,6 +159,7 @@
   }
 
   function leaveLocal() {
+    if (window.GNAudio && window.GNAudio.track) window.GNAudio.track.stop();
     if (channel && sb) { sb.removeChannel(channel); channel = null; }
     S = null; code = null; store.set('code', null); regions = {}; lastScreen = ''; render();
   }
@@ -175,6 +193,26 @@
   }
   setInterval(paintTimers, 100);
 
+  // Hot Potato: the song speeds up as the hidden fuse burns down, and pauses while a word is being called out.
+  // Until the song file is there, a tick that gets faster does the same job.
+  let potatoOn = false; let tickAt = 0;
+  function potatoAudio() {
+    const A = window.GNAudio && window.GNAudio.track; if (!A) return;
+    const pot = S && S.room.mode === 'potato';
+    const live = pot && S.room.phase === 'play' && countLeft() <= 0;
+    if (pot && S.room.phase === 'accuse') { A.pause(); return; }
+    if (!live) { if (potatoOn) { A.stop(); potatoOn = false; } return; }
+    const frac = Math.max(0, Math.min(1, 1 - left() / (S.room.fuse_ms || 75000)));
+    if (!potatoOn) { A.play(POTATO_SONG); potatoOn = true; } else A.play(POTATO_SONG);
+    A.rate(1 + 0.6 * frac * frac);
+    if (!A.ok()) {
+      const gap = 900 - 760 * frac;
+      if (Date.now() - tickAt > gap) { tickAt = Date.now(); tone(frac > 0.8 ? 1250 : 950, 0, 0.05, 'square', 0.045); }
+    }
+    const el = $('.potato'); if (el) el.dataset.heat = frac < 0.45 ? 0 : frac < 0.7 ? 1 : frac < 0.88 ? 2 : 3;
+  }
+  setInterval(potatoAudio, 100);
+
   async function act(fn, args = {}, btn) {
     if (btn) btn.disabled = true;
     try { accept(await rpc(fn, { p_code: code, p_token: token, ...args })); return true; }
@@ -186,7 +224,9 @@
     if (!prev) return;
     const a = prev.room; const b = next.room;
     const nl = next.links.length; const pl = prev.links.length;
-    if (b.phase === 'result' && a.phase !== 'result') sfx.win();
+    if (b.mode === 'potato' && b.phase === 'result' && a.phase !== 'result') { boom(); if (navigator.vibrate) navigator.vibrate([200, 80, 300]); }
+    else if (b.mode === 'potato' && b.phase === 'accuse' && a.phase !== 'accuse') sfx.buzz();
+    else if (b.phase === 'result' && a.phase !== 'result') sfx.win();
     else if (b.phase === 'done' && a.phase !== 'done') sfx.win();
     else if (b.phase === 'vote' && a.phase !== 'vote') sfx.buzz();
     else if (next.links.filter((l) => l.status === 'bad').length > prev.links.filter((l) => l.status === 'bad').length) {
@@ -199,6 +239,8 @@
       toast(b.mode === 'bridge_team' ? `A link got busted! ${TEAMS[player(a.finisher).team].name} keeps racing.` : `A link got busted! ${a.finisher === next.me ? 'You keep' : `${player(a.finisher).nickname} keeps`} racing.`);
     }
     if ((isBridge(b.mode) || b.mode === 'bridge_team') && b.phase === 'review' && a.phase !== 'review') sfx.win();
+    if (b.mode === 'potato' && b.phase === 'play' && b.turn_pid === next.me && (a.turn_pid !== prev.me || a.phase !== 'play')) { sfx.turn(); if (navigator.vibrate) navigator.vibrate(120); }
+    if (b.mode === 'potato' && a.phase === 'accuse' && b.phase === 'play') toast(b.turn_pid === a.turn_pid ? 'Not enough people backed it. Keep going!' : `Busted! The potato goes back to ${b.turn_pid === next.me ? 'you' : player(b.turn_pid).nickname}.`);
     const wasMine = a.mode === 'solo' ? a.turn_pid === prev.me : (prev.teams.find((t) => t.t === player(prev.me).team) || {}).turn_pid === prev.me;
     const isMine = b.mode === 'solo' ? b.turn_pid === next.me : (next.teams.find((t) => t.t === player(next.me).team) || {}).turn_pid === next.me;
     if (b.phase === 'play' && isMine && (!wasMine || a.phase !== 'play')) { sfx.turn(); if (navigator.vibrate) navigator.vibrate(80); }
@@ -225,6 +267,7 @@
           <li><b>Free-for-all · Lives:</b> turns go around the room, 15 seconds each, 3 lives. Every link pops up for 5 seconds so anyone can <b>challenge</b> it, then everyone votes. A good link is +1. A fake link or running out of time costs a life. Last one standing gets +3, and the link with the most ⭐ gets +2.</li>
           <li><b>1v1 · Clock:</b> two players take turns, each with a chess clock (10, 20 or 30 seconds for the whole game). Your clock only runs on your turn and pauses while a word is checked. A busted word costs 5 seconds and you go again. Run out and you lose. Everyone else watches and votes.</li>
           <li><b>1v1 · Bridge:</b> two players race from a start word to a finish word (Merry → … → Shoe), each on their own phone. You need at least one word in between. Undo if you hit a dead end, and if you're both stuck, both tap Skip for a new pair. First to the finish wins, but the other player checks the chain. A busted link gets cut (with everything after it) and the race goes on.</li>
+          <li><b>Free-for-all · Hot Potato:</b> 3+ players. Whoever has the potato links a word, then taps a name to throw it to anyone but the person who threw it to them. It blows up at a random time (60 to 90 seconds) and the music speeds up the closer it gets. Whoever's holding it loses 1 of 3 lives, and the last one standing wins. Tap <b>Fake!</b> on the newest word to call it out: everything pauses, and 2 more people have to back you up (everyone else, in a 3-player game). If they do, the word is cut and the potato goes back to the faker.</li>
           <li><b>Free-for-all · Bridge:</b> the same race, but everyone plays. Skip needs more than half of the racers. First to the finish wins the round, and most round wins takes the game.</li>
           <li><b>Teams · Bridge:</b> each team passes its chain around (Pass if you're stuck, Undo on your turn) and races from the start word to the finish word. The first team there gets checked by the others: a busted link is cut and the race goes on. More than half of everyone can Skip a pair.</li>
           <li><b>Teams · Race:</b> each team gets 60 seconds to pass its own chain around its players (Pass if you're stuck). At the reveal, other teams challenge links and everyone votes. Only the busted link is lost. Most good links wins the round.</li>
@@ -269,10 +312,10 @@
   }
 
   // ------------------------------------------------------------------ pieces
-  const TITLES = { lobby: 'Lobby', play: 'Play', check: 'New link', vote: 'Vote', review: 'Reveal', result: 'Round over', done: 'Final' };
+  const TITLES = { accuse: 'Fake?', lobby: 'Lobby', play: 'Play', check: 'New link', vote: 'Vote', review: 'Reveal', result: 'Round over', done: 'Final' };
   const topbar = () => `<header class="topbar">
     <button class="chip" data-act="leave" aria-label="Leave game">✕</button>
-    <div class="title">${TITLES[S.room.phase]}${['lobby', 'done'].includes(S.room.phase) ? '' : (bestOf() ? ` · Game ${S.room.round} · first to ${needWins()}` : ` · Round ${S.room.round} of ${S.room.rounds}`)}</div>
+    <div class="title">${TITLES[S.room.phase]}${['lobby', 'done'].includes(S.room.phase) ? '' : (S.room.mode === 'potato' ? ` · Round ${S.room.round}` : bestOf() ? ` · Game ${S.room.round} · first to ${needWins()}` : ` · Round ${S.room.round} of ${S.room.rounds}`)}</div>
     <button class="chip" data-act="mute" aria-label="Toggle sound">${muted ? '🔇' : '🔊'}</button>
   </header>`;
   const timer = (total) => `<div class="timer"><i></i><b data-timer="${total}"></b></div>`;
@@ -305,7 +348,7 @@
     const n = S.players.filter((p) => p.connected).length;
     const empty = team && [...Array(r.teams).keys()].some((t) => !S.players.some((p) => p.team === t));
     const duel = r.mode === 'duel' || r.mode === 'bridge';
-    const need = n < 2 ? 'Need 1 more player' : empty ? 'Every team needs a player' : '';
+    const need = n < 2 ? 'Need 1 more player' : r.mode === 'potato' && n < 3 ? `Need ${3 - n} more player${3 - n === 1 ? '' : 's'}` : empty ? 'Every team needs a player' : '';
     return `<p class="eyebrow">Lobby open</p>
       <h1>${host ? 'Get everyone in' : "You're in"}</h1>
       <p class="dim">Everyone else opens this page, types a name and taps <b>Join lobby</b>.</p>
@@ -317,13 +360,14 @@
   }
   const GROUPS = [
     { k: '1v1', label: '1v1', matches: [['duel', 'Clock'], ['bridge', 'Bridge']] },
-    { k: 'ffa', label: 'Free-for-all', matches: [['solo', 'Lives'], ['bridge_ffa', 'Bridge']] },
+    { k: 'ffa', label: 'Free-for-all', matches: [['solo', 'Lives'], ['bridge_ffa', 'Bridge'], ['potato', 'Hot Potato']] },
     { k: 'team', label: 'Teams', matches: [['team', 'Race'], ['bridge_team', 'Bridge']] },
   ];
-  const GROUP_OF = { duel: '1v1', bridge: '1v1', solo: 'ffa', bridge_ffa: 'ffa', team: 'team', bridge_team: 'team' };
+  const GROUP_OF = { duel: '1v1', bridge: '1v1', solo: 'ffa', bridge_ffa: 'ffa', potato: 'ffa', team: 'team', bridge_team: 'team' };
   const MATCH_BLURB = {
     duel: 'Take turns on one chain. Each of you has a chess clock, and whoever runs out first loses.',
     bridge: 'Race side by side on your own phones from a start word to a finish word.',
+    potato: 'Link a word, then throw the potato to anyone but whoever threw it to you. It blows up at a random time, and the music speeds up as it gets close. Boom costs a life, and the last one standing wins.',
     bridge_ffa: 'Everyone races on their own phone from a start word to a finish word. First to finish wins the round, and most round wins takes the game.',
     solo: 'Turns go around the room, 15 seconds each. Good links score points, and a fake link or a timeout costs 1 of your 3 lives. Last one standing gets +3. Most points after all the rounds wins.',
     team: 'Each team passes its own chain around for 60 seconds. Most good links wins the round.',
@@ -332,9 +376,9 @@
   function settingsHtml(host) {
     const r = S.room; const dis = host ? '' : 'disabled';
     if (!host) {
-      const mode = { solo: 'Free-for-all · Lives', bridge_ffa: 'Free-for-all · Bridge', duel: '1v1 · Clock', bridge: '1v1 · Bridge', team: 'Teams · Race', bridge_team: 'Teams · Bridge' }[r.mode];
+      const mode = { solo: 'Free-for-all · Lives', bridge_ffa: 'Free-for-all · Bridge', potato: 'Free-for-all · Hot Potato', duel: '1v1 · Clock', bridge: '1v1 · Bridge', team: 'Teams · Race', bridge_team: 'Teams · Bridge' }[r.mode];
       const extra = r.mode === 'duel' ? ` · ${r.clock}s clocks` : isTeam(r.mode) ? ` · ${r.teams} teams` : '';
-      const n = ['duel', 'bridge'].includes(r.mode) ? `best of ${r.rounds}` : `${r.rounds} round${r.rounds === 1 ? '' : 's'}`;
+      const n = r.mode === 'potato' ? '3 lives' : ['duel', 'bridge'].includes(r.mode) ? `best of ${r.rounds}` : `${r.rounds} round${r.rounds === 1 ? '' : 's'}`;
       return `<div class="settings-ro"><span><b>${mode}</b>${extra} · ${n}</span><small>The host picks the settings</small></div>`;
     }
     // who's playing first, then the match type for that group (each button just picks one of the game's modes)
@@ -344,7 +388,7 @@
       <p class="match-blurb">${MATCH_BLURB[r.mode]}</p>
       ${isTeam(r.mode) ? `<div class="seg"><span>Teams</span>${[2, 3, 4].map((k) => `<button class="${r.teams === k ? 'on' : ''}" data-teams="${k}" ${dis}>${k}</button>`).join('')}</div>` : ''}
       ${r.mode === 'duel' ? `<div class="seg"><span>Clock</span>${[10, 20, 30].map((k) => `<button class="${r.clock === k ? 'on' : ''}" data-clockset="${k}" ${dis}>${k}s</button>`).join('')}</div>` : ''}
-      ${['duel', 'bridge'].includes(r.mode) ? `<div class="seg"><span>Best of</span>${[1, 3, 5, 7].map((k) => `<button class="${r.rounds === k ? 'on' : ''}" data-rounds="${k}">${k}</button>`).join('')}</div>` : `<div class="seg"><span>Rounds</span><button data-rounds="${r.rounds - 1}" ${host && r.rounds > 1 ? '' : 'disabled'} aria-label="Fewer rounds">−</button><b class="num">${r.rounds}</b><button data-rounds="${r.rounds + 1}" ${host && r.rounds < 9 ? '' : 'disabled'} aria-label="More rounds">+</button></div>`}`;
+      ${r.mode === 'potato' ? '' : ['duel', 'bridge'].includes(r.mode) ? `<div class="seg"><span>Best of</span>${[1, 3, 5, 7].map((k) => `<button class="${r.rounds === k ? 'on' : ''}" data-rounds="${k}">${k}</button>`).join('')}</div>` : `<div class="seg"><span>Rounds</span><button data-rounds="${r.rounds - 1}" ${host && r.rounds > 1 ? '' : 'disabled'} aria-label="Fewer rounds">−</button><b class="num">${r.rounds}</b><button data-rounds="${r.rounds + 1}" ${host && r.rounds < 9 ? '' : 'disabled'} aria-label="More rounds">+</button></div>`}`;
   }
   function ringHtml(host) {
     const r = S.room; const picked = S.players.filter((p) => p.duelist).length;
@@ -520,6 +564,57 @@
       ${me().in_game ? `<button class="btn primary" data-act="next">${last ? 'See the final score' : bestOf() ? 'Next game' : 'Next round'}</button>` : ''}`;
   }
 
+  // ----- hot potato
+  function potatoRoster() {
+    return roster(inGame(), { cls: (p) => `${p.id === S.room.turn_pid && S.room.phase !== 'result' ? 'turn' : ''} ${p.lives <= 0 ? 'out' : ''}`,
+      mark: (p) => `${p.id === S.room.turn_pid && S.room.phase !== 'result' ? '<span class="tag hot">🥔</span>' : ''}${hearts(p)}` });
+  }
+  function potatoPlayHtml() {
+    const r = S.room; const mine = r.turn_pid === S.me; const holder = player(r.turn_pid);
+    const newest = [...chainOf(0)].reverse().find((l) => l.status !== 'bad');
+    let action = '';
+    if (mine && !r.held_link) {
+      action = `<form id="word-form" class="clueform" autocomplete="off">
+          <input id="word-in" maxlength="20" placeholder="${esc(tail(0))} ____" aria-label="Next word" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send">
+          <button class="btn primary" type="submit">Link it</button></form>`;
+    } else if (mine) {
+      const targets = alive().filter((p) => p.id !== S.me);
+      const others = targets.filter((p) => p.id !== r.passer);
+      action = `<p class="eyebrow center">Throw it!</p><div class="throw">${(others.length ? others : targets).map((p) => `<button class="tbtn" data-throw="${p.id}">${face(p)}<b>${esc(p.nickname)}</b></button>`).join('')}</div>`;
+    } else if (newest && newest.player_id !== S.me && me().in_game) {
+      action = `<button class="btn fake" data-fake="${newest.id}">🚩 Fake! <small>${esc(newest.prev)} ${esc(newest.txt)}</small></button>`;
+    }
+    return `<div class="potato ${mine ? 'mine' : ''}" data-heat="0"><span class="spud">🥔</span>
+        <b>${mine ? (r.held_link ? 'Throw it!' : 'You have the potato!') : `${esc(holder.nickname)} has it`}</b>
+        ${r.passer ? `<small>from ${esc(player(r.passer).nickname)}</small>` : ''}</div>
+      ${stackHtml(0)}
+      ${action}
+      ${potatoRoster()}`;
+  }
+  function potatoAccuseHtml() {
+    const r = S.room; const l = S.links.find((x) => x.id === r.pending_id); if (!l) return potatoPlayHtml();
+    const prev = chainOf(0).find((x) => x.id === l.id).prev;
+    const eligible = inGame().filter((p) => p.connected && p.id !== l.player_id).length;
+    const need = Math.max(1, Math.min(3, eligible));
+    const canBack = me().in_game && l.player_id !== S.me && l.my_vote !== false;
+    return `${timer(10000)}
+      <p class="eyebrow">⏸ ${esc(player(l.challenger).nickname)} called it out</p>
+      <div class="phrase"><span>${esc(prev)}</span> <b>${esc(l.txt)}</b></div>
+      <p class="center">Fake? <b>${l.fake} of ${need}</b> people say so.${l.fake < need ? ` Needs ${need - l.fake} more.` : ''}</p>
+      ${canBack ? '<button class="btn danger big" data-act="back">Back it up</button>' : l.player_id === S.me ? '<p class="dim center">They\'re calling out your word…</p>' : '<p class="dim center">Waiting for others to back it…</p>'}
+      <p class="dim center">The fuse is paused. If not enough people back it, play goes on.</p>`;
+  }
+  function potatoResultHtml() {
+    const r = S.room; const b = player(r.boomed);
+    const out = b.lives <= 0; const last = matchOver();
+    return `<div class="verdict escaped boom"><p class="eyebrow">Round ${r.round}</p>
+        <h1>💥 BOOM!</h1>
+        <p>${r.boomed === S.me ? 'You were' : `${esc(b.nickname)} was`} holding it${out ? ' and is out!' : ` (${b.lives} ${b.lives === 1 ? 'life' : 'lives'} left)`}</p></div>
+      <h3>The chain</h3>${chainHtml(0)}
+      ${potatoRoster()}
+      ${me().in_game ? `<button class="btn primary" data-act="next">${last ? 'See who won' : 'Next round'}</button>` : ''}`;
+  }
+
   // ----- teams bridge: each team passes one chain around and races to the finish word
   function teamBridgePlayHtml() {
     const t = me().team; const tm = team(t); const mine = myTurn();
@@ -615,10 +710,11 @@
       body = `<ul class="tboard">${ts.map((tm) => `<li style="--t:${TEAMS[tm.t].c}"><b>${TEAMS[tm.t].name}</b><span>${tm.wins} wins · ${tm.total} links</span></li>`).join('')}</ul>
         <h3>Top linkers</h3>${roster([...inGame()].sort((a, b) => b.score - a.score), { mark: (p) => `${teamChip(p.team)}<span class="count">${p.score}</span>` })}`;
     } else {
-      const list = [...(['duel', 'bridge'].includes(r.mode) && duelists().length ? duelists() : inGame())].sort((a, b) => b.score - a.score); const top = list.length ? list[0].score : 0;
-      const w = list.filter((p) => p.score === top);
+      const list = [...(['duel', 'bridge'].includes(r.mode) && duelists().length ? duelists() : inGame())].sort((a, b) => (r.mode === 'potato' ? b.lives - a.lives : b.score - a.score)); const top = list.length ? (r.mode === 'potato' ? list[0].lives : list[0].score) : 0;
+      const val = (p) => (r.mode === 'potato' ? p.lives : p.score);
+      const w = list.filter((p) => val(p) === top);
       head = `${w.map((p) => esc(p.nickname)).join(' & ')} win${w.length === 1 ? 's' : ''}!`;
-      body = roster(list, { cls: (p) => (p.score === top ? 'winner' : ''), mark: (p) => `<span class="count">${p.score}</span>` });
+      body = roster(list, { cls: (p) => (val(p) === top ? 'winner' : ''), mark: (p) => (r.mode === 'potato' ? hearts(p) : `<span class="count">${p.score}</span>`) });
     }
     return `<div class="verdict caught"><p class="eyebrow">Game over</p><h1>${head}</h1></div>
       <h3>Final</h3>${body}
@@ -671,6 +767,7 @@
     if (lastScreen.startsWith('count:')) tone(988, 0, 0.3);
     const view = ph === 'lobby' ? lobbyHtml : ph === 'done' ? doneHtml
       : isBridge(r.mode) ? (ph === 'result' ? bridgeResultHtml : ph === 'review' ? bridgeReviewHtml : bridgePlayHtml)
+      : r.mode === 'potato' ? (ph === 'result' ? potatoResultHtml : ph === 'accuse' ? potatoAccuseHtml : potatoPlayHtml)
       : r.mode === 'bridge_team' ? (ph === 'result' ? teamBridgeResultHtml : ph === 'review' ? teamBridgeReviewHtml : teamBridgePlayHtml)
       : ph === 'result' ? resultHtml : ph === 'review' ? reviewHtml
       : r.mode === 'team' ? teamPlayHtml : ph === 'check' ? soloCheckHtml : ph === 'vote' ? soloVoteHtml : r.mode === 'duel' ? duelPlayHtml : ph === 'check' ? soloCheckHtml : ph === 'vote' ? soloVoteHtml : soloPlayHtml;
@@ -705,6 +802,8 @@
     if (d.rounds) { sfx.tap(); act('link_settings', { p_mode: null, p_rounds: Number(d.rounds), p_teams: null }, b); return; }
     if (d.challenge) { sfx.buzz(); act('link_challenge', { p_link: Number(d.challenge) }, b); return; }
     if (d.vote) { sfx.tap(); act('link_vote', { p_link: Number(d.vote), p_real: d.real === '1' }, b); return; }
+    if (d.throw) { sfx.tap(); act('link_throw', { p_to: d.throw }, b); return; }
+    if (d.fake) { sfx.buzz(); act('link_fake', { p_link: Number(d.fake) }, b); return; }
     if (d.star) { sfx.tap(); act('link_star', { p_link: Number(d.star) }, b); return; }
     switch (d.act) {
       case 'start': sfx.tap(); act('link_start_game', {}, b); break;
@@ -712,6 +811,7 @@
       case 'pass': sfx.tap(); act('link_pass', {}, b); break;
       case 'howto': if (window.WordLinkTutorial) window.WordLinkTutorial.open(); break;
       case 'undo': sfx.tap(); act('link_undo', {}, b); break;
+      case 'back': sfx.buzz(); act('link_back', {}, b); break;
       case 'skip': sfx.tap(); act('link_skip', {}, b); break;
       case 'ready': sfx.tap(); act('link_ready', {}, b); break;
       case 'score': sfx.tap(); act('link_score_now', {}, b); break;

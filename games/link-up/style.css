@@ -267,3 +267,19 @@ body.tut-open { overflow: hidden; }
 .links-row span { opacity: 0.5; }
 .match-blurb { margin: -4px 4px 0; font-size: 14px; line-height: 1.35; opacity: 0.75; }
 .seg { flex-wrap: wrap; }
+
+/* hot potato */
+.potato { display: grid; justify-items: center; gap: 2px; padding: 12px; border-radius: 22px; text-align: center; }
+.potato .spud { font-size: 64px; line-height: 1; display: inline-block; }
+.potato b { font-size: 22px; } .potato small { font-size: 13px; opacity: 0.7; }
+.potato[data-heat="1"] .spud { animation: wob 0.5s ease-in-out infinite; }
+.potato[data-heat="2"] .spud { animation: wob 0.28s ease-in-out infinite; }
+.potato[data-heat="3"] .spud { animation: wob 0.14s linear infinite; }
+@keyframes wob { 25% { transform: rotate(-9deg) scale(1.04); } 75% { transform: rotate(9deg) scale(1.04); } }
+.throw { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; }
+.tbtn { display: grid; justify-items: center; gap: 6px; padding: 12px 6px; border-radius: 18px; font-weight: 800; font-size: 16px; }
+.tbtn .face { width: 46px; height: 46px; }
+.btn.fake { display: grid; gap: 2px; }
+.btn.fake small { font-size: 13px; font-weight: 600; opacity: 0.8; }
+.verdict.boom h1 { font-size: 52px; }
+.tag.hot { background: none; font-size: 18px; padding: 0 2px; }

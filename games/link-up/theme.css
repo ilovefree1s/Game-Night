@@ -107,3 +107,9 @@ button.clue.out i { background: var(--neon); color: #1a0f02; }
 .sw.goal { border: 1.5px dashed #46e08a; color: #c9ffe0; }
 .sw.goal b { color: #7dffb0; text-shadow: 0 0 10px #46e08a; }
 .settings-ro { background: var(--glass); border: 1.5px solid var(--glass-line); color: #fff; }
+.potato { background: var(--glass); border: 3px solid #ffb86b; box-shadow: 0 0 16px rgba(255, 184, 107, 0.6); color: #fff; }
+.potato.mine { border-color: #ff3b5c; box-shadow: 0 0 24px #ff3b5c, inset 0 0 18px rgba(255, 59, 92, 0.35); }
+.potato[data-heat="2"] { box-shadow: 0 0 26px #ff6b3b; }
+.potato[data-heat="3"] { box-shadow: 0 0 36px #ff3b5c, 0 0 70px rgba(255, 59, 92, 0.6); }
+.tbtn { background: var(--glass); border: 2.5px solid var(--neon); color: #fff; box-shadow: 0 0 12px rgba(255, 159, 28, 0.45); }
+.btn.fake { background: rgba(255, 59, 92, 0.15); border: 2.5px solid #ff3b5c; color: #fff; }
