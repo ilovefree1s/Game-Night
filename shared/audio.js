@@ -6,8 +6,8 @@
    first tap (browsers don't allow sound before that) and pauses when the page is in the background.
    A game can play its own song instead: <script src="../../shared/audio.js" data-song="song.mp3">. It loops
    seamlessly, follows the same music volume, and the game can turn it down for a while with GNAudio.duck(0.5).
-   A game can also start a track of its own while it plays (Hot Potato's song): GNAudio.track.play(url), .rate(1.4),
-   .pause(), .stop(). It replaces the background music while it plays and follows the music volume. */
+   A game can also play tracks of its own (Hot Potato's two songs): GNAudio.track.play(url, {vol, restart}), .rate(1.4),
+   .pause(), .stop(). Only one plays at a time. It replaces the background music while it plays and follows the music volume. */
 (() => {
   const SONG = (document.currentScript && document.currentScript.dataset.song) || '';
   const read = (key, fallback) => {
@@ -22,7 +22,7 @@
   let duck = 1;                 // the game can turn its song down (e.g. during a draft)
   let songSrc = null; let songLoading = false;
   let ctx = null; let master = null; let timer = 0; let nextBar = 0; let bar = 0; let tapped = false;
-  let trk = null; let trkNode = null; let trkGain = null; let trkUrl = ''; let trkOk = false; let trkOn = false; let trkRate = 1;
+  const trks = {}; let trkCur = null; let trkOn = false; let trkRate = 1;
 
   // A slow four-chord loop: soft pad, a bass note, and a few plucked notes on top.
   const BPM = 76; const BEAT = 60 / BPM; const BAR = BEAT * 4;
@@ -75,7 +75,7 @@
     }
     if (!ctx) return;
     master.gain.setTargetAtTime(Math.max(0.0001, trkOn ? 0 : level()), ctx.currentTime, 0.15);
-    if (trkGain) trkGain.gain.setTargetAtTime(Math.max(0.0001, (muted ? 0 : music) * 0.9), ctx.currentTime, 0.1);
+    for (const t of Object.values(trks)) if (t.gain) t.gain.gain.setTargetAtTime(Math.max(0.0001, (muted ? 0 : music) * 0.9 * t.vol), ctx.currentTime, 0.02);
     if (on) {
       if (ctx.state !== 'running') ctx.resume().then(pump).catch(() => {});
       if (!timer) timer = setInterval(pump, 300);
@@ -103,34 +103,46 @@
     } catch { /* sound is optional */ }
   }
 
-  // ---- a game's own track (plays through Web Audio so the music slider works on iPhones too)
-  function trkEnsure(url) {
-    if (trk && trkUrl === url) return;
-    if (trk) { try { trk.pause(); } catch { /* gone */ } }
-    trkUrl = url; trkOk = false;
-    trk = new Audio(url); trk.loop = true; trk.preload = 'auto'; trk.crossOrigin = 'anonymous';
-    if ('preservesPitch' in trk) trk.preservesPitch = true;
-    trk.addEventListener('canplaythrough', () => { trkOk = true; });
-    trk.addEventListener('error', () => { trkOk = false; });
-    trkNode = null; trkGain = null;
+  // ---- a game's own tracks (played through Web Audio so the music slider works on iPhones too).
+  // Several can be loaded; only one plays at a time, and switching is an instant cut.
+  function trkGet(url) {
+    if (trks[url]) return trks[url];
+    const el = new Audio(url); el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous';
+    if ('preservesPitch' in el) el.preservesPitch = true;
+    const t = { el, node: null, gain: null, ok: false, vol: 1 };
+    el.addEventListener('canplaythrough', () => { t.ok = true; });
+    el.addEventListener('error', () => { t.ok = false; });
+    trks[url] = t; return t;
   }
-  function trkWire() {
-    if (!ctx || trkNode || !trk) return;
-    try { trkNode = ctx.createMediaElementSource(trk); trkGain = ctx.createGain(); trkNode.connect(trkGain).connect(ctx.destination); } catch { trkNode = null; }
+  function trkWire(t) {
+    if (!ctx || t.node) return;
+    try { t.node = ctx.createMediaElementSource(t.el); t.gain = ctx.createGain(); t.gain.gain.value = 0.0001; t.node.connect(t.gain).connect(ctx.destination); } catch { t.node = null; }
   }
   const track = {
-    play(url) {
-      trkEnsure(url); trkOn = true; tapped = true;
+    // play(url, {vol, restart}): vol 0..1 on top of the music slider; restart jumps to the start of the song.
+    play(url, opt = {}) {
+      const t = trkGet(url); trkOn = true; tapped = true;
       if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); master = ctx.createGain(); master.gain.value = 0.0001; master.connect(ctx.destination); } catch { ctx = null; } }
       if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
-      trkWire(); apply();
-      trk.playbackRate = trkRate;
-      if (trk.paused) trk.play().catch(() => {});
+      for (const [u, o] of Object.entries(trks)) if (u !== url && !o.el.paused) o.el.pause();
+      trkWire(t);
+      const vol = opt.vol == null ? 1 : Math.max(0, Math.min(1, opt.vol));
+      const changed = trkCur !== url || t.vol !== vol; t.vol = vol; trkCur = url;
+      if (opt.restart) { try { t.el.currentTime = 0; } catch { /* not loaded yet */ } }
+      if (t.gain && changed) t.gain.gain.setValueAtTime(Math.max(0.0001, (muted ? 0 : music) * 0.9 * vol), ctx.currentTime);
+      if (changed) apply();
+      if (Math.abs(t.el.playbackRate - trkRate) > 0.01) t.el.playbackRate = trkRate;
+      if (t.el.paused) t.el.play().catch(() => {});
     },
-    pause() { if (trk && !trk.paused) trk.pause(); },
-    stop() { trkOn = false; if (trk) { trk.pause(); try { trk.currentTime = 0; } catch { /* not loaded */ } } trkRate = 1; apply(); },
-    rate(r) { trkRate = Math.max(0.5, Math.min(2, Number(r) || 1)); if (trk && Math.abs(trk.playbackRate - trkRate) > 0.01) trk.playbackRate = trkRate; },
-    ok: () => trkOk,
+    pause() { for (const o of Object.values(trks)) if (!o.el.paused) o.el.pause(); },
+    stop() {
+      trkOn = false; trkCur = null; trkRate = 1;
+      for (const o of Object.values(trks)) { o.el.pause(); try { o.el.currentTime = 0; } catch { /* not loaded */ } o.el.playbackRate = 1; }
+      apply();
+    },
+    rate(r) { trkRate = Math.max(0.5, Math.min(2, Number(r) || 1)); const t = trkCur && trks[trkCur]; if (t && Math.abs(t.el.playbackRate - trkRate) > 0.01) t.el.playbackRate = trkRate; },
+    info: () => Object.fromEntries(Object.entries(trks).map(([u, o]) => [u, { playing: !o.el.paused, vol: o.vol, rate: +o.el.playbackRate.toFixed(2), at: +o.el.currentTime.toFixed(1) }])),
+    ok: (url) => { const t = trks[url || trkCur]; return !!(t && t.ok); },
   };
 
   window.GNAudio = {

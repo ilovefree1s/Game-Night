@@ -118,7 +118,8 @@
   const racers = () => inGame().filter((p) => p.lane != null);
   const bestOf = () => ['duel', 'bridge'].includes(S.room.mode);
   const needWins = () => Math.floor(S.room.rounds / 2) + 1;
-  const POTATO_SONG = 'hot-potato.mp3';            // drop your song in games/link-up/ with this name
+  const POTATO_SONG = 'hot-potato.mp3';            // the intense song: loud, from the top, speeding up, on the holder's phone
+  const POTATO_CALM = 'hot-potato-calm.mp3';       // the bouncy song: very quiet, normal speed, for everyone else
   const alive = () => inGame().filter((p) => p.lives > 0);
   const matchOver = () => (S.room.mode === 'potato' ? alive().length <= 1 : bestOf() ? Math.max(0, ...duelists().map((p) => p.score)) >= needWins() : S.room.round >= S.room.rounds);
   const left = () => (S.room.deadline ? Math.max(0, S.room.deadline - (Date.now() + skew)) : 0);
@@ -195,19 +196,30 @@
 
   // Hot Potato: the song speeds up as the hidden fuse burns down, and pauses while a word is being called out.
   // Until the song file is there, a tick that gets faster does the same job.
-  let potatoOn = false; let tickAt = 0;
+  // Whoever holds the potato hears the intense song loud, starting from the top each catch and speeding up as the
+  // fuse burns. Everyone else hears the bouncy song at 10% volume, at normal speed. Switching is an instant cut.
+  // Until the song files are there, a loud tick (holder) or a faint one (everyone else) stands in.
+  let potatoOn = false; let tickAt = 0; let wasHolding = null;
   function potatoAudio() {
     const A = window.GNAudio && window.GNAudio.track; if (!A) return;
     const pot = S && S.room.mode === 'potato';
     const live = pot && S.room.phase === 'play' && countLeft() <= 0;
     if (pot && S.room.phase === 'accuse') { A.pause(); return; }
-    if (!live) { if (potatoOn) { A.stop(); potatoOn = false; } return; }
+    if (!live) { if (potatoOn) { A.stop(); potatoOn = false; wasHolding = null; } return; }
+    potatoOn = true;
     const frac = Math.max(0, Math.min(1, 1 - left() / (S.room.fuse_ms || 75000)));
-    if (!potatoOn) { A.play(POTATO_SONG); potatoOn = true; } else A.play(POTATO_SONG);
-    A.rate(1 + 0.6 * frac * frac);
+    const holding = S.room.turn_pid === S.me;
+    if (holding) {
+      A.rate(1 + 0.6 * frac * frac);
+      A.play(POTATO_SONG, { vol: 1, restart: wasHolding !== true });
+    } else {
+      A.rate(1);
+      A.play(POTATO_CALM, { vol: 0.1 });
+    }
+    wasHolding = holding;
     if (!A.ok()) {
-      const gap = 900 - 760 * frac;
-      if (Date.now() - tickAt > gap) { tickAt = Date.now(); tone(frac > 0.8 ? 1250 : 950, 0, 0.05, 'square', 0.045); }
+      const gap = holding ? 900 - 760 * frac : 900;
+      if (Date.now() - tickAt > gap) { tickAt = Date.now(); tone(frac > 0.8 && holding ? 1250 : 950, 0, 0.05, 'square', holding ? 0.045 : 0.006); }
     }
     const el = $('.potato'); if (el) el.dataset.heat = frac < 0.45 ? 0 : frac < 0.7 ? 1 : frac < 0.88 ? 2 : 3;
   }
