@@ -46,7 +46,7 @@
     solo: [
       { set: (s) => Object.assign(s, { mode: 'solo', start: 'Apple', chain: [], turn: 'You', timer: 15,
           players: [{ n: 'You', lives: 3, score: 0 }, { n: 'Craig', lives: 3, score: 0 }, { n: 'Brad', lives: 3, score: 0 }] }),
-        say: say('<b>Solo:</b> turns go around the room and you get 15 seconds. Apple… type <b>Pie</b>.'), word: 'Pie' },
+        say: say('<b>Free-for-all · Lives:</b> turns go around the room and you get 15 seconds. Apple… type <b>Pie</b>.'), word: 'Pie' },
       { set: (s) => { s.players[0].score = 1; s.turn = 'Craig'; },
         say: say('Every new word pops up on all the phones for 5 seconds so anyone can challenge it. Nobody did: <b>+1</b> for you! Now it\'s Craig\'s turn…'),
         auto: 2200, run: (s) => { s.chain.push({ txt: 'Chart', who: 'Craig' }); s.players[1].score = 1; } },
@@ -59,7 +59,7 @@
     ],
     duel: [
       { set: (s) => Object.assign(s, { mode: 'duel', start: 'Snow', chain: [], clocks: [{ n: 'You', ms: 10000, run: true }, { n: 'Craig', ms: 10000, run: false }] }),
-        say: say('<b>1v1:</b> each of you gets a chess clock for the whole game (10, 20 or 30 seconds). Yours is running! Type <b>Man</b> (snowman).'), word: 'Man' },
+        say: say('<b>1v1 · Clock:</b> you take turns, and each of you gets a chess clock for the whole game (10, 20 or 30 seconds). Yours is running! Type <b>Man</b> (snowman).'), word: 'Man' },
       { set: (s) => { s.clocks[0].run = false; s.clocks[1].run = true; },
         say: say('Your clock stops and Craig\'s starts…'),
         auto: 2200, run: (s) => { s.chain.push({ txt: 'Hole', who: 'Craig' }); s.clocks[1].run = false; } },
@@ -70,7 +70,7 @@
     ],
     bridge: [
       { set: (s) => Object.assign(s, { mode: 'bridge', start: 'Snow', finish: 'Ball', chain: [], timer: 90 }),
-        say: say('<b>Bridge:</b> race from the start word to the finish word on your own phone. Get from <b>Snow</b> to <b>Ball</b>! Type <b>Board</b> (snowboard).'), word: 'Board' },
+        say: say('<b>1v1 · Bridge:</b> race from the start word to the finish word on your own phone. Get from <b>Snow</b> to <b>Ball</b>! Type <b>Board</b> (snowboard).'), word: 'Board' },
       { say: say('Boardroom? Type <b>Room</b>.'), word: 'Room' },
       { say: say('Hmm… Room → Ball doesn\'t work (ballroom is backwards). Dead end! Tap <b>Undo</b>.'), tap: 'undo',
         onTap: (s) => { s.chain.pop(); tone(440); } },
@@ -81,7 +81,7 @@
     ],
     team: [
       { set: (s) => Object.assign(s, { mode: 'team', start: 'Back', chain: [], turn: 'You', timer: 60 }),
-        say: say('<b>Teams:</b> your team passes one chain around for 60 seconds. You\'re on <b>Red</b> with Brad. Type <b>Pack</b> (backpack).'), word: 'Pack' },
+        say: say('<b>Teams · Race:</b> your team passes one chain around for 60 seconds. You\'re on <b>Red</b> with Brad. Type <b>Pack</b> (backpack).'), word: 'Pack' },
       { set: (s) => { s.turn = 'Brad'; },
         say: say('Now it\'s Brad\'s turn…'), auto: 2000, run: (s) => { s.chain.push({ txt: 'Animal', who: 'Brad' }); s.turn = 'You'; } },
       { set: (s) => { s.showPass = true; },
@@ -95,7 +95,7 @@
       { say: say('Busted links don\'t count. Red has 3 good links and Blue has 2, so <b>Red wins the round!</b>'), btn: 'Done' },
     ],
   };
-  const MODES = [['solo', 'Solo', 'Take turns around the room'], ['duel', '1v1', 'Chess clocks, two players'], ['bridge', 'Bridge', 'Race to a finish word'], ['team', 'Teams', '60-second team race']];
+  const MODES = [['duel', '1v1 · Clock', 'Take turns, chess clocks'], ['bridge', '1v1 · Bridge', 'Race to a finish word'], ['solo', 'Free-for-all · Lives', 'Turns around the room'], ['team', 'Teams · Race', '60-second team race']];
 
   // ------------------------------------------------------------------ state
   let root = null; let script = null; let idx = 0; let st = {}; let timer = 0; let clockTick = 0;

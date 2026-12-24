@@ -1,6 +1,6 @@
 /* Word Link: game client.
    Rules live in the database (supabase/link-up/schema.sql). Each new word has to come after the last
-   one and make a real phrase with it. Solo: turns around the room. Team: race your own chain. */
+   one and make a real phrase with it. The lobby picks who's playing (1v1, Free-for-all, Teams), then the match type. */
 (() => {
   'use strict';
 
@@ -216,10 +216,10 @@
           <li>Everyone starts from the same word.</li>
           <li>Each new word has to come <b>after</b> the last one and make a real phrase or compound: <b>Merry → Christmas</b> (merry Christmas) <b>→ Break</b> (Christmas break) <b>→ Out</b> (breakout).</li>
           <li>No repeating a word already in the chain.</li>
-          <li><b>Solo:</b> turns go around the room, 15 seconds each, 3 lives. Every link pops up for 5 seconds so anyone can <b>challenge</b> it, then everyone votes. A good link is +1. A fake link or running out of time costs a life. Last one standing gets +3, and the link with the most ⭐ gets +2.</li>
-          <li><b>1v1:</b> two players, each with a chess clock (10, 20 or 30 seconds for the whole game). Your clock only runs on your turn and pauses while a word is checked. A busted word costs 5 seconds and you go again. Run out and you lose. Everyone else watches and votes.</li>
-          <li><b>Bridge:</b> two players race from a start word to a finish word (Merry → … → Shoe), each on their own phone. You need at least one word in between. Undo if you hit a dead end, and if you're both stuck, both tap Skip for a new pair. First to the finish wins, but the other player checks the chain. A busted link gets cut (with everything after it) and the race goes on.</li>
-          <li><b>Teams:</b> each team gets 60 seconds to pass its own chain around its players (Pass if you're stuck). At the reveal, other teams challenge links and everyone votes. Only the busted link is lost. Most good links wins the round.</li>
+          <li><b>Free-for-all · Lives:</b> turns go around the room, 15 seconds each, 3 lives. Every link pops up for 5 seconds so anyone can <b>challenge</b> it, then everyone votes. A good link is +1. A fake link or running out of time costs a life. Last one standing gets +3, and the link with the most ⭐ gets +2.</li>
+          <li><b>1v1 · Clock:</b> two players take turns, each with a chess clock (10, 20 or 30 seconds for the whole game). Your clock only runs on your turn and pauses while a word is checked. A busted word costs 5 seconds and you go again. Run out and you lose. Everyone else watches and votes.</li>
+          <li><b>1v1 · Bridge:</b> two players race from a start word to a finish word (Merry → … → Shoe), each on their own phone. You need at least one word in between. Undo if you hit a dead end, and if you're both stuck, both tap Skip for a new pair. First to the finish wins, but the other player checks the chain. A busted link gets cut (with everything after it) and the race goes on.</li>
+          <li><b>Teams · Race:</b> each team gets 60 seconds to pass its own chain around its players (Pass if you're stuck). At the reveal, other teams challenge links and everyone votes. Only the busted link is lost. Most good links wins the round.</li>
         </ol>
       </details>
       <button class="link" data-act="mute">${muted ? 'Sound is off' : 'Sound is on'}</button>
@@ -307,15 +307,31 @@
       ${host ? `<button class="btn primary" data-act="start" ${need ? 'disabled' : ''}>${need || 'Start the game'}</button>`
         : `<p class="dim center">Waiting for <b>${esc(player(r.host_id).nickname)}</b> to start…</p>`}`;
   }
+  const GROUPS = [
+    { k: '1v1', label: '1v1', matches: [['duel', 'Clock'], ['bridge', 'Bridge']] },
+    { k: 'ffa', label: 'Free-for-all', matches: [['solo', 'Lives']] },
+    { k: 'team', label: 'Teams', matches: [['team', 'Race']] },
+  ];
+  const GROUP_OF = { duel: '1v1', bridge: '1v1', solo: 'ffa', team: 'team' };
+  const MATCH_BLURB = {
+    duel: 'Take turns on one chain. Each of you has a chess clock, and whoever runs out first loses.',
+    bridge: 'Race side by side on your own phones from a start word to a finish word.',
+    solo: 'Turns go around the room, 15 seconds each. 3 lives, and the last one standing wins the round.',
+    team: 'Each team passes its own chain around for 60 seconds. Most good links wins the round.',
+  };
   function settingsHtml(host) {
     const r = S.room; const dis = host ? '' : 'disabled';
     if (!host) {
-      const mode = { solo: 'Solo', duel: '1v1', bridge: 'Bridge', team: 'Teams' }[r.mode];
+      const mode = { solo: 'Free-for-all · Lives', duel: '1v1 · Clock', bridge: '1v1 · Bridge', team: 'Teams · Race' }[r.mode];
       const extra = r.mode === 'duel' ? ` · ${r.clock}s clocks` : r.mode === 'team' ? ` · ${r.teams} teams` : '';
       const n = ['duel', 'bridge'].includes(r.mode) ? `best of ${r.rounds}` : `${r.rounds} round${r.rounds === 1 ? '' : 's'}`;
       return `<div class="settings-ro"><span><b>${mode}</b>${extra} · ${n}</span><small>The host picks the settings</small></div>`;
     }
-    return `<div class="seg"><span>Mode</span>${[['solo', 'Solo'], ['duel', '1v1'], ['bridge', 'Bridge'], ['team', 'Teams']].map(([m, l]) => `<button class="${r.mode === m ? 'on' : ''}" data-mode="${m}" ${dis}>${l}</button>`).join('')}</div>
+    // who's playing first, then the match type for that group (each button just picks one of the game's modes)
+    const group = GROUP_OF[r.mode];
+    return `<div class="seg"><span>Players</span>${GROUPS.map((g) => `<button class="${group === g.k ? 'on' : ''}" data-mode="${group === g.k ? r.mode : g.matches[0][0]}" ${dis}>${g.label}</button>`).join('')}</div>
+      <div class="seg"><span>Match</span>${GROUPS.find((g) => g.k === group).matches.map(([m, l]) => `<button class="${r.mode === m ? 'on' : ''}" data-mode="${m}" ${dis}>${l}</button>`).join('')}</div>
+      <p class="match-blurb">${MATCH_BLURB[r.mode]}</p>
       ${r.mode === 'team' ? `<div class="seg"><span>Teams</span>${[2, 3, 4].map((k) => `<button class="${r.teams === k ? 'on' : ''}" data-teams="${k}" ${dis}>${k}</button>`).join('')}</div>` : ''}
       ${r.mode === 'duel' ? `<div class="seg"><span>Clock</span>${[10, 20, 30].map((k) => `<button class="${r.clock === k ? 'on' : ''}" data-clockset="${k}" ${dis}>${k}s</button>`).join('')}</div>` : ''}
       ${['duel', 'bridge'].includes(r.mode) ? `<div class="seg"><span>Best of</span>${[1, 3, 5, 7].map((k) => `<button class="${r.rounds === k ? 'on' : ''}" data-rounds="${k}">${k}</button>`).join('')}</div>` : `<div class="seg"><span>Rounds</span><button data-rounds="${r.rounds - 1}" ${host && r.rounds > 1 ? '' : 'disabled'} aria-label="Fewer rounds">−</button><b class="num">${r.rounds}</b><button data-rounds="${r.rounds + 1}" ${host && r.rounds < 9 ? '' : 'disabled'} aria-label="More rounds">+</button></div>`}`;
