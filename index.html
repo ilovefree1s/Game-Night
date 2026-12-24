@@ -86,7 +86,11 @@
     .panel .not-here { font-size: 13px; margin-top: -6px; }
     .faces .plus i { border-style: dashed; font-size: 30px; color: #2de2ff; border-color: rgba(45, 226, 255, 0.6); }
     .add-face { display: grid; gap: 10px; justify-items: stretch; padding: 14px; border-radius: 16px; border: 2px dashed rgba(45, 226, 255, 0.5); }
-    .add-face[hidden], #remove-face[hidden], #edit-face[hidden] { display: none; }
+    .add-face[hidden], #remove-face[hidden], #edit-face[hidden], .admin-box[hidden], .admin-box [hidden], #admin-claim[hidden] { display: none; }
+    .admin-box { display: grid; gap: 8px; padding: 12px; border-radius: 16px; border: 2px solid rgba(255, 128, 149, 0.55); }
+    .admin-h { margin: 0; font: 700 12px 'Outfit', sans-serif; letter-spacing: 0.12em; text-transform: uppercase; color: #ff8095; }
+    .ghost-btn.danger { color: #ff8095; border-color: rgba(255, 128, 149, 0.6); }
+    .add-face input[readonly] { opacity: 0.7; }
     .add-face .shot { display: grid; justify-items: center; gap: 8px; font-size: 15px; color: #fff; text-align: center; }
     #add-crop { width: 200px; height: 200px; border-radius: 50%; border: 3px dashed rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.06); touch-action: none; cursor: pointer; }
     #add-crop.has { border-style: solid; border-color: #ff4fa3; box-shadow: 0 0 16px #ff2d92; cursor: grab; }
@@ -141,7 +145,7 @@
       <li><a class="it" href="games/football/" style="--c:#22c55e" data-game="17-0 Auction" aria-label="17-0 Auction, 2 to 4 players"><span class="no" aria-hidden="true">13</span><span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#ffd400" stroke="#ffe27a" stroke-width="3.4"><path d="M118 104V70M98 70H138M98 70V34M138 70V34"/></g><g class="g" style="--g:#c8742c" stroke="#f0b27a" stroke-width="3.2"><g transform="rotate(-30 66 58)"><ellipse cx="66" cy="58" rx="44" ry="26" fill="rgba(200,116,44,.28)"/><path d="M30 46Q24 58 30 70M102 46Q108 58 102 70"/></g></g><g class="g" style="--g:#ffffff" stroke="#ffffff" stroke-width="3"><g transform="rotate(-30 66 58)"><path d="M48 58H84M54 52V64M62 52V64M70 52V64M78 52V64"/></g></g><g class="g" style="--g:#22c55e" stroke="#8cffb4" stroke-width="3"><rect x="8" y="10" width="26" height="34" rx="4" fill="rgba(34,197,94,.2)"/><path d="M21 19v16M17 23q4-4 8 0t-8 4q4 4 8 0"/></g></svg></span><span class="tx"><b>17-0 Auction</b><small>2–4 players</small></span></a></li>
     </ul></section>
     <!-- Version: bump this number by 0.01 every time the site changes, so everyone can tell they have the latest. -->
-    <p class="ver"><span class="version" aria-label="Version 1.83">v1.83</span></p>
+    <p class="ver"><span class="version" aria-label="Version 1.84">v1.84</span></p>
   </main>
   <div class="modal" id="settings" hidden>
     <form class="panel" id="settings-form" autocomplete="off">
@@ -163,6 +167,14 @@
       </div>
       <button class="ghost-btn" type="button" id="edit-face" hidden>Change my name or picture</button>
       <button class="ghost-btn" type="button" id="remove-face" hidden>Remove my picture</button>
+      <div class="admin-box" id="admin-box" hidden>
+        <p class="admin-h">Admin</p>
+        <button class="ghost-btn danger" type="button" id="admin-del" hidden></button>
+        <button class="ghost-btn" type="button" id="admin-reset" hidden></button>
+        <button class="ghost-btn" type="button" id="admin-restore" hidden></button>
+        <p class="err" id="admin-err"></p>
+      </div>
+      <button class="ghost-btn" type="button" id="admin-claim" hidden>Make this phone the admin</button>
       <input id="name-in" type="hidden">
       <label class="vol"><span>Sound effects</span><input id="sfx-vol" type="range" min="0" max="100" step="5"><output id="sfx-out"></output></label>
       <label class="vol"><span>Music</span><input id="music-vol" type="range" min="0" max="100" step="5"><output id="music-out"></output></label>
@@ -190,16 +202,34 @@
         $('settings-title').textContent = first ? 'Welcome to Game Night' : 'Settings';
         $('settings-sub').textContent = first ? 'Tap your picture. You only do this once.' : 'Tap your picture.';
         $('close-settings').hidden = first;      // first time through, a name is required
-        $('name-in').value = get(); $('settings').hidden = false; adding(false); markFace();
+        $('name-in').value = get(); $('settings').hidden = false; adding(false); markFace(); checkAdmin();
         $('not-here').textContent = 'Not here? Tap + to add yourself.';
         if (!window.GNFaces) $('name-in').focus();
       };
       // Profile pictures: tap your face and your name fills in. Anyone without a picture just types a name.
+      // Admin: one phone (the first to claim it from the ?admin=1 link) can delete any profile.
+      let isAdmin = false; let canClaim = false;
+      const wantAdmin = new URLSearchParams(location.search).has('admin');
+      const checkAdmin = () => {
+        if (!window.GNFaces) return;
+        window.GNFaces.adminStatus().then((st) => { isAdmin = !!st.me; canClaim = wantAdmin && !st.me && !st.exists; markFace(); }).catch(() => {});
+      };
       const markFace = () => {
         const cur = $('name-in').value.trim().toLowerCase(); let any = false;
-        let mine = false;
-        for (const b of $('faces').children) { const on = !!cur && b.dataset.name.toLowerCase() === cur; b.classList.toggle('on', on); any = any || on; if (on && b.dataset.mine) mine = true; }
-        $('faces').classList.toggle('chosen', any); $('remove-face').hidden = !mine; $('edit-face').hidden = !mine;
+        for (const b of $('faces').children) { const on = !!cur && b.dataset.name.toLowerCase() === cur; b.classList.toggle('on', on); any = any || on; }
+        $('faces').classList.toggle('chosen', any);
+        const f = any && window.GNFaces ? window.GNFaces.find(cur) : null;
+        const change = !!f && window.GNFaces.canChange(f) && (f.mine || f.name.toLowerCase() === get().toLowerCase());          // only your own picture
+        $('edit-face').hidden = !change;
+        $('edit-face').textContent = f && f.builtIn ? 'Change my picture' : 'Change my name or picture';
+        $('remove-face').hidden = !(f && f.mine);
+        if (!$('remove-face').dataset.sure) $('remove-face').textContent = f && f.builtIn ? 'Go back to my old picture' : 'Remove my picture';
+        const hid = window.GNFaces ? window.GNFaces.hidden : [];
+        $('admin-box').hidden = !isAdmin || (!f && !hid.length);
+        $('admin-del').hidden = !f; if (f && !$('admin-del').dataset.sure) $('admin-del').textContent = `Delete ${f.name}'s profile`;
+        $('admin-reset').hidden = !(f && f.swapped); if (f) $('admin-reset').textContent = `Put back ${f.name}'s original picture`;
+        $('admin-restore').hidden = !hid.length; $('admin-restore').textContent = `Bring back deleted family pictures (${hid.join(', ')})`;
+        $('admin-claim').hidden = !canClaim;
       };
       const F = window.GNFaces;
       const blank = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
@@ -293,8 +323,9 @@
           $('add-go').textContent = face ? 'Save changes' : 'Add me';
           if (face) loadCrop(face.src);
         }
+        $('add-name').readOnly = !!(on && face && face.builtIn);          // family pictures keep their name
       };
-      $('edit-face').addEventListener('click', () => { const f = F.find($('name-in').value); if (f && f.mine) adding(true, f); });
+      $('edit-face').addEventListener('click', () => { const f = F.find($('name-in').value); if (F.canChange(f) && (f.mine || f.name.toLowerCase() === get().toLowerCase())) adding(true, f); });
       $('add-cancel').addEventListener('click', () => adding(false));
       $('add-file').addEventListener('change', () => {
         const file = $('add-file').files[0]; if (!file) return;
@@ -307,7 +338,9 @@
         const shot = cropResult();
         if (!name) { $('add-err').textContent = 'Type your name.'; $('add-name').focus(); return; }
         const renamed = editing && editing.toLowerCase() !== name.toLowerCase();
-        if (F.find(name) && (!F.find(name).mine || renamed)) { $('add-err').textContent = name + ' is already here. Pick a different name.'; return; }
+        const ex = F.find(name);
+        const swapping = ex && editing && !renamed && F.canChange(ex);
+        if (ex && !swapping && (!ex.mine || renamed)) { $('add-err').textContent = name + ' is already here. Pick a different name.'; return; }
         $('add-go').disabled = true; $('add-err').textContent = '';
         try {
           await F.add(name, shot);
@@ -322,12 +355,28 @@
       $('add-name').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); addMe(); } });
       $('remove-face').addEventListener('click', async () => {
         const b = $('remove-face'); const name = $('name-in').value;
-        if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Really remove ' + name + '?'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'Remove my picture'; }, 3000); return; }
+        const fam = F.find(name) && F.find(name).builtIn;
+        if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = fam ? 'Really go back to the old picture?' : 'Really remove ' + name + '?'; setTimeout(() => { delete b.dataset.sure; markFace(); }, 3000); return; }
+        delete b.dataset.sure;
         try {
           await F.remove(name);
+          if (fam) { drawFaces(); return; }                    // a family picture just goes back to the original
           if (get().toLowerCase() === name.toLowerCase()) { try { localStorage.removeItem(KEY); } catch { /* private mode */ } }
           $('name-in').value = ''; drawFaces(); paint(); $('close-settings').hidden = true;
         } catch (e) { $('not-here').textContent = e.message; }
+      });
+      const adminDo = async (fn, after) => { $('admin-err').textContent = ''; try { await fn(); if (after) after(); drawFaces(); } catch (e) { $('admin-err').textContent = /Could not find the function|schema cache/i.test(e.message) ? 'Run the new profiles SQL first.' : e.message; } };
+      $('admin-del').addEventListener('click', () => {
+        const b = $('admin-del'); const f = F.find($('name-in').value); if (!f) return;
+        if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = `Really delete ${f.name}? ${f.builtIn ? 'You can bring family pictures back.' : "This can't be undone."}`; setTimeout(() => { delete b.dataset.sure; markFace(); }, 3500); return; }
+        delete b.dataset.sure;
+        adminDo(() => F.adminDelete(f.name), () => { if (get().toLowerCase() === f.name.toLowerCase()) { try { localStorage.removeItem(KEY); } catch { /* private mode */ } paint(); } $('name-in').value = ''; });
+      });
+      $('admin-reset').addEventListener('click', () => { const f = F.find($('name-in').value); if (f) adminDo(() => F.adminReset(f.name)); });
+      $('admin-restore').addEventListener('click', () => adminDo(() => F.adminRestore()));
+      $('admin-claim').addEventListener('click', async () => {
+        try { const st = await F.claimAdmin(); isAdmin = !!st.me; canClaim = false; markFace(); $('admin-err').textContent = ''; $('not-here').textContent = 'This phone is now the admin.'; }
+        catch (e) { $('not-here').textContent = /Could not find the function|schema cache/i.test(e.message) ? 'Run the new profiles SQL first.' : e.message; }
       });
       if (F) { F.onChange(drawFaces); }
       drawFaces();

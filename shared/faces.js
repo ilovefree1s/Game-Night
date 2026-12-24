@@ -3,7 +3,8 @@
    shows the picture next to that name, on everyone's phone.
 
    The family below is built in (photos in shared/faces/). Anyone else can add themselves from the picker:
-   those are kept in the database (supabase/faces/install.sql) so every phone sees them. */
+   those are kept in the database (supabase/faces/install.sql) so every phone sees them. A family picture can
+   be swapped for a new photo (kept in the database too), and the admin phone can take any profile down. */
 (() => {
   'use strict';
   const base = (document.currentScript && document.currentScript.src || '').replace(/faces\.js.*$/, '');
@@ -25,6 +26,7 @@
   ];
   const builtIn = PEOPLE.map((p) => ({ name: p.name, src: p.file ? base + 'faces/' + p.file : '', builtIn: true }));
   let list = builtIn.slice();
+  let hiddenNames = [];
   let byName = {};
   const index = () => { byName = {}; for (const p of list) byName[p.name.toLowerCase()] = p; };
   index();
@@ -62,9 +64,15 @@
     if (!Array.isArray(rows)) return;
     const json = JSON.stringify(rows); if (json === lastJson) return;
     lastJson = json;
-    const taken = new Set(builtIn.map((p) => p.name.toLowerCase()));
-    list = builtIn.concat(rows.filter((r) => r && r.name && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(r.image || '') && !taken.has(r.name.toLowerCase()))
-      .map((r) => ({ name: r.name, src: r.image, mine: !!r.mine })));
+    const good = (r) => r && r.name && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(r.image || '');
+    const hidden = new Set(rows.filter((r) => r && r.hidden).map((r) => String(r.name).toLowerCase()));
+    const swaps = {}; for (const r of rows) if (good(r)) swaps[r.name.toLowerCase()] = r;
+    const family = new Set(builtIn.map((p) => p.name.toLowerCase()));
+    hiddenNames = builtIn.filter((p) => hidden.has(p.name.toLowerCase())).map((p) => p.name);
+    list = builtIn.filter((p) => !hidden.has(p.name.toLowerCase())).map((p) => {
+      const sw = swaps[p.name.toLowerCase()];
+      return sw ? { ...p, src: sw.image, swapped: true, mine: !!sw.mine } : p;          // a swapped family picture
+    }).concat(rows.filter((r) => good(r) && !family.has(r.name.toLowerCase())).map((r) => ({ name: r.name, src: r.image, mine: !!r.mine })));
     index();
     if (save) { try { localStorage.setItem('gn_faces_cache', json); } catch { /* full or private */ } }
     if (document.body) decorate(document.body);
@@ -137,5 +145,13 @@
     refresh,
     async add(name, image) { take(await call('gnface_add', { p_name: name, p_image: image, p_token: token }), true); },
     async remove(name) { take(await call('gnface_remove', { p_name: name, p_token: token }), true); },
+    // can this phone put a new picture on this face? Its own faces, and family pictures nobody else has swapped
+    canChange(p) { return !!p && (p.mine || (p.builtIn && !p.swapped)); },
+    get hidden() { return hiddenNames; },
+    adminStatus() { return call('gnface_admin_status', { p_token: token }); },
+    claimAdmin() { return call('gnface_claim_admin', { p_token: token }); },
+    async adminDelete(name) { take(await call('gnface_admin_delete', { p_name: name, p_token: token }), true); },
+    async adminReset(name) { take(await call('gnface_admin_reset', { p_name: name, p_token: token }), true); },
+    async adminRestore() { take(await call('gnface_admin_restore', { p_token: token }), true); },
   };
 })();

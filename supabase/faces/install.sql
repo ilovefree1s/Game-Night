@@ -1,8 +1,11 @@
--- Hamilton Game Night: profile pictures people add themselves. For Supabase (Postgres).
+-- Game Night: profile pictures people add themselves. For Supabase (Postgres).
 -- Safe to re-run: it never deletes pictures that have already been added.
 --
 -- Anyone can add a face: a name and a small square photo (the phone shrinks it before sending).
 -- The phone that added a face is the only one that can replace or remove it.
+-- The family pictures built into the site can be swapped too: the first phone to change one owns that swap.
+-- One phone can be the admin (the first to claim it). The admin can delete any profile, family ones included,
+-- and bring deleted family pictures back. To move admin to another phone: delete from gnface.admins;
 
 create schema if not exists gnface;
 
@@ -15,11 +18,23 @@ create table if not exists gnface.faces (
   updated_at timestamptz not null default now()
 );
 
+-- family pictures the admin took down, and the admin phone
+create table if not exists gnface.hidden (name_key text primary key, hidden_at timestamptz not null default now());
+create table if not exists gnface.admins (token uuid primary key, created_at timestamptz not null default now());
+
+create or replace function gnface.builtin(k text) returns boolean language sql immutable as $$
+  select k = any (array['justin', 'craig', 'brad', 'jeff', 'ally', 'derek', 'monica', 'sandy', 'kevin', 'tracy', 'som', 'bun', 'chelsea', 'richard'])
+$$;
+create or replace function gnface.is_admin(p_token uuid) returns boolean language sql stable as $$
+  select p_token is not null and exists (select 1 from gnface.admins where token = p_token)
+$$;
+
 -- Everyone's added faces. `mine` marks the ones this phone added.
+-- Rows with hidden = true are family pictures the admin took down.
 create or replace function public.gnface_list(p_token uuid default null) returns jsonb
 language sql stable security definer set search_path = gnface, public, pg_temp as $$
-  select coalesce(jsonb_agg(jsonb_build_object('name', name, 'image', image, 'mine', owner = p_token) order by created_at), '[]'::jsonb)
-  from gnface.faces
+  select coalesce((select jsonb_agg(jsonb_build_object('name', name, 'image', image, 'mine', owner = p_token) order by created_at) from gnface.faces), '[]'::jsonb)
+      || coalesce((select jsonb_agg(jsonb_build_object('name', name_key, 'hidden', true)) from gnface.hidden), '[]'::jsonb)
 $$;
 
 -- Add yourself, or replace your own picture.
@@ -34,18 +49,16 @@ begin
   if nm = '' then raise exception 'Type your name first.'; end if;
   if nm !~ '^[[:alnum:] .''-]+$' then raise exception 'Names can only use letters, numbers and spaces.'; end if;
   k := lower(nm);
-  -- the family pictures built into the site
-  if k = any (array['justin', 'craig', 'brad', 'jeff', 'ally', 'derek', 'monica', 'sandy', 'kevin', 'tracy', 'som', 'bun', 'chelsea', 'richard']) then
-    raise exception '% already has a picture. Pick a different name.', nm;
-  end if;
+  -- a family picture the admin took down can't be taken over
+  if exists (select 1 from gnface.hidden where name_key = k) then raise exception 'Pick a different name.'; end if;
   if p_image is null or p_image !~ '^data:image/jpeg;base64,[A-Za-z0-9+/=]+$' or length(p_image) > 60000 then
     raise exception 'That photo didn''t work. Try another one.';
   end if;
   select * into cur from gnface.faces where name_key = k;
   if found and cur.owner <> p_token then
-    raise exception 'Someone else is already %. Pick a different name.', cur.name;
+    raise exception '%', case when gnface.builtin(k) then 'Someone else already changed ' || cur.name || '''s picture.' else 'Someone else is already ' || cur.name || '. Pick a different name.' end;
   end if;
-  if not found then
+  if not found and not gnface.builtin(k) then
     if (select count(*) from gnface.faces) >= 80 then raise exception 'The picture wall is full. Ask Justin to clear some out.'; end if;
     if (select count(*) from gnface.faces where owner = p_token) >= 6 then raise exception 'This phone has added enough faces. Remove one first.'; end if;
   end if;
@@ -63,6 +76,51 @@ begin
   return public.gnface_list(p_token);
 end $$;
 
+-- Admin: the first phone to ask becomes the admin.
+create or replace function public.gnface_admin_status(p_token uuid) returns jsonb
+language sql stable security definer set search_path = gnface, public, pg_temp as $$
+  select jsonb_build_object('exists', exists (select 1 from gnface.admins), 'me', gnface.is_admin(p_token))
+$$;
+
+create or replace function public.gnface_claim_admin(p_token uuid) returns jsonb
+language plpgsql security definer set search_path = gnface, public, pg_temp as $$
+begin
+  if p_token is null then raise exception 'Missing device token.'; end if;
+  if exists (select 1 from gnface.admins) and not gnface.is_admin(p_token) then raise exception 'Another phone is already the admin.'; end if;
+  insert into gnface.admins (token) values (p_token) on conflict do nothing;
+  return public.gnface_admin_status(p_token);
+end $$;
+
+-- Admin: delete any profile. A family picture is taken down (it can be brought back); an added one is gone.
+create or replace function public.gnface_admin_delete(p_name text, p_token uuid) returns jsonb
+language plpgsql security definer set search_path = gnface, public, pg_temp as $$
+declare k text := lower(btrim(coalesce(p_name, '')));
+begin
+  if not gnface.is_admin(p_token) then raise exception 'Only the admin phone can do that.'; end if;
+  delete from gnface.faces where name_key = k;
+  if gnface.builtin(k) then insert into gnface.hidden (name_key) values (k) on conflict do nothing; end if;
+  return public.gnface_list(p_token);
+end $$;
+
+-- Admin: put a swapped family picture back to the original.
+create or replace function public.gnface_admin_reset(p_name text, p_token uuid) returns jsonb
+language plpgsql security definer set search_path = gnface, public, pg_temp as $$
+declare k text := lower(btrim(coalesce(p_name, '')));
+begin
+  if not gnface.is_admin(p_token) then raise exception 'Only the admin phone can do that.'; end if;
+  if gnface.builtin(k) then delete from gnface.faces where name_key = k; end if;
+  return public.gnface_list(p_token);
+end $$;
+
+-- Admin: bring back every family picture that was taken down.
+create or replace function public.gnface_admin_restore(p_token uuid) returns jsonb
+language plpgsql security definer set search_path = gnface, public, pg_temp as $$
+begin
+  if not gnface.is_admin(p_token) then raise exception 'Only the admin phone can do that.'; end if;
+  delete from gnface.hidden;
+  return public.gnface_list(p_token);
+end $$;
+
 do $$
 declare f text;
 begin
@@ -77,3 +135,5 @@ begin
     end loop;
   end if;
 end $$;
+
+notify pgrst, 'reload schema';
