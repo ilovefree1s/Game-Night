@@ -49,7 +49,14 @@ createServer(async (req, res) => {
   if (path.endsWith('/')) path += 'index.html';
   try {
     const data = await readFile(join(root, path));
-    res.writeHead(200, { 'content-type': types[extname(path)] || 'application/octet-stream', 'cache-control': 'no-store' });
+    const type = types[extname(path)] || (extname(path) === '.mp3' ? 'audio/mpeg' : 'application/octet-stream');
+    const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    if (m) {                                     // byte ranges, like GitHub Pages, so audio can be skipped ahead
+      const start = m[1] ? +m[1] : Math.max(0, data.length - +m[2]); const end = m[1] && m[2] ? Math.min(+m[2], data.length - 1) : data.length - 1;
+      res.writeHead(206, { 'content-type': type, 'cache-control': 'no-store', 'accept-ranges': 'bytes', 'content-range': `bytes ${start}-${end}/${data.length}`, 'content-length': end - start + 1 });
+      res.end(data.subarray(start, end + 1)); return;
+    }
+    res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store', 'accept-ranges': 'bytes' });
     res.end(data);
   } catch {
     res.writeHead(404); res.end('Not found');

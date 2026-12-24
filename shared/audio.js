@@ -119,7 +119,7 @@
     try { t.node = ctx.createMediaElementSource(t.el); t.gain = ctx.createGain(); t.gain.gain.value = 0.0001; t.node.connect(t.gain).connect(ctx.destination); } catch { t.node = null; }
   }
   const track = {
-    // play(url, {vol, restart}): vol 0..1 on top of the music slider; restart jumps to the start of the song.
+    // play(url, {vol, restart, from}): vol 0..1 on top of the music slider; restart jumps to `from` seconds (default 0).
     play(url, opt = {}) {
       const t = trkGet(url); trkOn = true; tapped = true;
       if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); master = ctx.createGain(); master.gain.value = 0.0001; master.connect(ctx.destination); } catch { ctx = null; } }
@@ -128,7 +128,11 @@
       trkWire(t);
       const vol = opt.vol == null ? 1 : Math.max(0, Math.min(1, opt.vol));
       const changed = trkCur !== url || t.vol !== vol; t.vol = vol; trkCur = url;
-      if (opt.restart) { try { t.el.currentTime = 0; } catch { /* not loaded yet */ } }
+      if (opt.restart) {
+        const at = Math.max(0, Number(opt.from) || 0);
+        if (t.el.readyState >= 1) { try { t.el.currentTime = at; } catch { /* not seekable yet */ } }
+        else t.el.addEventListener('loadedmetadata', () => { try { t.el.currentTime = at; } catch { /* not seekable */ } }, { once: true });
+      }
       if (t.gain && changed) t.gain.gain.setValueAtTime(Math.max(0.0001, (muted ? 0 : music) * 0.9 * vol), ctx.currentTime);
       if (changed) apply();
       if (Math.abs(t.el.playbackRate - trkRate) > 0.01) t.el.playbackRate = trkRate;

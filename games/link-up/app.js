@@ -119,6 +119,7 @@
   const bestOf = () => ['duel', 'bridge'].includes(S.room.mode);
   const needWins = () => Math.floor(S.room.rounds / 2) + 1;
   const POTATO_SONG = 'hot-potato.mp3';            // the intense song: loud, from the top, speeding up, on the holder's phone
+  const POTATO_FROM = 7.8;                         // skip the soft intro: each catch starts just before the song hits
   const POTATO_CALM = 'hot-potato-calm.mp3';       // the bouncy song: very quiet, normal speed, for everyone else
   const alive = () => inGame().filter((p) => p.lives > 0);
   const matchOver = () => (S.room.mode === 'potato' ? alive().length <= 1 : bestOf() ? Math.max(0, ...duelists().map((p) => p.score)) >= needWins() : S.room.round >= S.room.rounds);
@@ -211,7 +212,7 @@
     const holding = S.room.turn_pid === S.me;
     if (holding) {
       A.rate(1 + 0.6 * frac * frac);
-      A.play(POTATO_SONG, { vol: 1, restart: wasHolding !== true });
+      A.play(POTATO_SONG, { vol: 1, restart: wasHolding !== true, from: POTATO_FROM });
     } else {
       A.rate(1);
       A.play(POTATO_CALM, { vol: 0.1 });
