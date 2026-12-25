@@ -206,17 +206,3 @@ input{font:inherit;font-size:16px;padding:12px 14px;border-radius:12px;border:2p
 #toast.show{transform:translate(-50%,0);visibility:visible}
 body.offline::before{content:'Reconnecting…';position:fixed;top:0;left:0;right:0;background:var(--r);color:#fff;text-align:center;font-weight:800;font-size:13px;padding:4px;z-index:22}
 .gn-face{border-color:#fff}
-/* Super Blind: a classified file */
-.pc.secret{position:relative;overflow:hidden}
-.stamp{position:absolute;right:-8px;top:58px;z-index:2;transform:rotate(-14deg);font-family:var(--px);font-size:15px;color:#ff2b2b;border:3px solid #ff2b2b;padding:6px 8px 4px;opacity:.85;letter-spacing:.06em;pointer-events:none;text-shadow:0 0 6px #ff000066;box-shadow:0 0 10px #ff000044 inset}
-.redact{display:inline-block;width:100%;vertical-align:middle}
-.redact .bar{display:block;height:1em;min-height:12px;background:#000;border:1px solid #2a2a2a;box-shadow:inset 0 0 0 2px #0b0b0b}
-.pc h2.x{flex:1;min-width:0}.pc h2.x .bar{height:22px}
-.yr .redact{width:66px}
-.sr.x{display:block}.sr.x .bar{height:17px;background:repeating-linear-gradient(90deg,#000 0 92%,#151515 92% 100%)}
-.pos.x{background:#000!important;color:#ff2b2b!important;border:1px solid #333}
-.pk strong .redact,.bd span > .redact{width:70%}.pk strong .bar,.bd .bar{height:14px}
-/* Super Blind: the height, small, right after the blacked-out name */
-.pc h2.x{display:flex;align-items:center;gap:8px}.pc h2.x .redact{flex:1}
-.sht{flex:none;font-family:var(--px);font-size:11px;font-weight:400;color:#fff;letter-spacing:0;text-shadow:2px 2px 0 #2b0a3d}
-.xn{display:flex!important;align-items:center;gap:8px}.xn .redact{width:auto!important;flex:0 1 70%}
