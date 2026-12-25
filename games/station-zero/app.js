@@ -366,7 +366,7 @@
   }
   const howHtml = () => `<ol>
     <li>The virus hides in one room. Beat it before the hidden clock runs out, or <b>everyone loses</b>.</li>
-    <li>On your turn, <b>move up to 3 spaces</b>, then press a button: <b>2 + the room's code</b> to explore it, or <b>0</b> to pass.</li>
+    <li>On your turn, <b>move up to 3 spaces</b>, then tap <b>Search room</b> (or type the room's number) to see what's inside, or tap <b>Pass</b>.</li>
     <li>Rooms hide <b>access cards</b> (to open red, blue and yellow rooms), your <b>probe</b> (a second piece that searches for you) and three <b>devices</b>: the Negatron in a red room, the Disruptor in a blue room, the Decoder in a yellow room.</li>
     <li>After every search the station reads out a code. If it's <b>your secret code</b>, the virus is in that room.</li>
     <li>Share a space with another player? Key in their <b>command code</b>, then a secret button, to attack. They energize shields to block.</li>
@@ -518,13 +518,15 @@
     } else if (mine) {
       screenTxt = keys ? `${keys.split('').join(' ')} _` : '_';
       if (teleporting) hint = 'Tap a bay, or 0 to stay';
-      else if (!keys) hint = here && here.kind === 'room' ? '2 + room code = explore · 0 = pass' : here && here.kind === 'bay' ? '0 = pass or teleport' : '0 = pass';
-      else if (keys[0] === '2') hint = 'Now the room code';
+      else if (!keys) hint = here && here.kind === 'room' ? 'Search, or pass' : here && here.kind === 'bay' ? '0 = pass or teleport' : '0 = pass';
+      else if (keys[0] === '2' || keys[0] === '0') hint = 'Room number…';
       else if (keys[0] === '1' && keys.length < 3) hint = 'Command code…';
       else if (keys[0] === '1') hint = 'Now your secret attack button';
     }
     const off = !(alarm || mine);
-    return `<div class="keypad ${alarm ? 'alarm' : ''} ${off ? 'off' : ''}">
+    const quick = mine && !alarm && !keys && !teleporting && here ? `<div class="quick">${here.kind === 'room' ? `<button class="go" data-act="explore">Search room ${here.code}</button><button data-act="pass">Pass</button>`
+      : here.kind === 'bay' ? '<button data-key="0">Pass or teleport</button>' : '<button data-act="pass">Pass</button>'}</div>` : '';
+    return `<div class="keypad ${alarm ? 'alarm' : ''} ${off ? 'off' : ''}">${quick}
       <div class="lcd"><span class="typed">${screenTxt}</span><span class="hint">${hint}</span></div>
       <div class="keys">${BTN.map((b, i) => `<button data-key="${i}" class="${alarm && shields.includes(i) ? 'on' : ''}" ${off ? 'disabled' : ''}>${b}</button>`).join('')}
         <button class="clr" data-act="clear" ${mine && (keys || teleporting) ? '' : 'disabled'}>Clear</button></div>
@@ -644,9 +646,21 @@
       if (i === 3) { if (lastSaid) { if (synth) synth.cancel(); say(lastSaid); } return; }
       if (i === 0) {
         if (here && here.kind === 'bay' && MAP.nodes.some((n) => n.kind === 'bay' && n.id !== here.id && !shut(n))) { teleporting = true; render(); return; }
-        await act('szero_pass', {}); return;
+        // In a room, 0 can be the start of the room's number, so it never passes by itself. The Pass button does that.
+        if (!here || here.kind !== 'room') { await act('szero_pass', {}); return; }
       }
       keys = BTN[i]; render(); return;
+    }
+    // Typing just the number of the room you're in searches it. (Some room numbers are also attack codes; if that
+    // player is standing here, it's an attack.)
+    if (i !== 3 && keys.length === 2 && here && here.kind === 'room' && keys + BTN[i] === here.code && !targetHere(here.code)) {
+      keys = ''; await act('szero_explore', { p_room_code: here.code }); render(); return;
+    }
+    if (keys[0] === '0') {
+      if (i === 3) return;
+      keys += BTN[i]; render();
+      if (keys.length === 3) { const rc = keys; keys = ''; await act('szero_explore', { p_room_code: rc }); render(); }
+      return;
     }
     if (keys[0] === '2') {
       if (i === 3) return;
@@ -658,6 +672,12 @@
     if (keys.length < 3) { if (i === 3) return; keys += BTN[i]; render(); return; }
     const target = keys; keys = '';
     await act('szero_attack', { p_target: target, p_button: i }); render();
+  }
+
+  // Is the piece with this command code on my space?
+  function targetHere(code) {
+    const at = turnPos();
+    return crew().some((p) => p.id !== S.me && !allies(me(), p) && ((CMD.commando[p.slot] === code && p.pos === at) || (p.has_probe && CMD.probe[p.slot] === code && p.probe_pos === at)));
   }
 
   app.addEventListener('click', async (ev) => {
@@ -681,6 +701,8 @@
     if (ds.mode) { sfx.tap(); act('szero_set_mode', { p_mode: ds.mode }, b); return; }
     if (ds.give) { sfx.tap(); act('szero_give', { p_item: ds.give, p_to: ds.to }, b); return; }
     switch (ds.act) {
+      case 'explore': { const h = MAP && NODE[turnPos()]; if (myTurn() && h) { sfx.tap(); await act('szero_explore', { p_room_code: h.code }, b); } break; }
+      case 'pass': if (myTurn()) { sfx.tap(); await act('szero_pass', {}, b); } break;
       case 'clear': keys = ''; teleporting = false; sfx.tap(); render(); break;
       case 'secret': showSecret = !showSecret; render(); break;
       case 'start': sfx.tap(); keys = ''; act('szero_start_game', {}, b); break;

@@ -106,3 +106,8 @@ body.offline::after { content: 'Reconnecting…'; position: fixed; top: calc(8px
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* what you can do right now, above the number keys */
+.quick { display: flex; gap: 8px; }
+.quick button { flex: 1; padding: 13px 10px; border-radius: 12px; font-size: 16px; font-weight: 700; }
+.quick .go { flex: 2.4; font-size: 18px; font-weight: 800; }

@@ -100,3 +100,6 @@
 #secret-in { background: #05070c; border: 2px solid var(--neon); color: #fff; font-family: var(--tube); box-shadow: 0 0 12px var(--neon), inset 0 0 10px rgba(61, 155, 255, 0.35); outline: none; }
 .secret-msg { color: var(--muted); }
 .secret-msg.bad { color: #ff8095; }
+
+.quick button { background: var(--glass); border: 2px solid #3a4468; color: #fff; }
+.quick .go { background: #3dff8b; border-color: #3dff8b; color: #04210f; box-shadow: 0 0 16px rgba(61, 255, 139, 0.55); }
