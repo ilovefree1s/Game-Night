@@ -113,3 +113,27 @@ button.clue.out i { background: var(--neon); color: #1a0f02; }
 .potato[data-heat="3"] { box-shadow: 0 0 36px #ff3b5c, 0 0 70px rgba(255, 59, 92, 0.6); }
 .tbtn { background: var(--glass); border: 2.5px solid var(--neon); color: #fff; box-shadow: 0 0 12px rgba(255, 159, 28, 0.45); }
 .btn.fake { background: rgba(255, 59, 92, 0.15); border: 2.5px solid #ff3b5c; color: #fff; }
+
+/* the billboard: block letters for the last word, pink neon for the new one */
+.bb { background: var(--glass); border: 2px solid var(--glass-line); }
+.bb-old { color: rgba(255, 255, 255, 0.45); }
+.bb-chip { background: rgba(255, 255, 255, 0.06); }
+.bb-chip b { color: rgba(255, 255, 255, 0.8); font-weight: 700; }
+.bb-a { color: rgba(255, 255, 255, 0.42); }
+.bb-tag { color: #ff9ef0; text-shadow: 0 0 8px #ff3dd0; }
+.bb-b { color: #fff; text-shadow: 0 0 10px #ff3dd0, 0 0 32px #ff3dd0; }
+.bb-by { color: rgba(255, 255, 255, 0.6); }
+.bb-goal { border: 1.5px dashed #46e08a; color: #c9ffe0; } .bb-goal b { color: #7dffb0; text-shadow: 0 0 10px #46e08a; }
+.hud-l b { color: #fff; font-family: 'Outfit', sans-serif; }
+.hud.mine .hud-l b { color: #ffd23f; text-shadow: 0 0 10px #ffb000; }
+.hud-l small { color: var(--muted); }
+.hud-n b { color: #ffd23f; text-shadow: 0 0 18px #ffb000; }
+.hud-n.low b { color: #ff4d6d; text-shadow: 0 0 18px #ff3b5c; }
+.wfield { background: rgba(255, 61, 208, 0.08); border: 2px solid #ff3dd0; box-shadow: 0 0 14px rgba(255, 61, 208, 0.35); }
+.wfield:focus-within { box-shadow: 0 0 22px #ff3dd0; }
+.wfield .pre { color: #ff9ef0; text-shadow: 0 0 8px #ff3dd0; }
+.wfield input, .wfield input:focus { color: #fff; border: 0; box-shadow: none; outline: none; background: none; }
+.wgo { background: #ff3dd0; color: #1a0316; box-shadow: 0 0 14px #ff3dd0; }
+.wgo:disabled { opacity: 0.5; }
+.pchip { background: rgba(255, 255, 255, 0.06); border: 1px solid var(--glass-line); color: #fff; }
+.pchip.turn { border-color: #ffd23f; box-shadow: 0 0 12px rgba(255, 210, 63, 0.55); }

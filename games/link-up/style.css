@@ -283,3 +283,46 @@ body.tut-open { overflow: hidden; }
 .btn.fake small { font-size: 13px; font-weight: 600; opacity: 0.8; }
 .verdict.boom h1 { font-size: 52px; }
 .tag.hot { background: none; font-size: 18px; padding: 0 2px; }
+
+/* ---------------------------------------------------------------- the billboard play screen */
+.hud { display: flex; align-items: center; gap: 12px; padding: 0 2px; }
+.hud-l { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.hud-l b { font-size: 15px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; }
+.hud-l small { font-size: 14px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.hud-n b { display: block; font-family: var(--tube); font-weight: 400; font-size: 52px; line-height: 1; min-width: 1.2em; text-align: right; }
+.bb { position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; padding: 16px 18px 16px; border-radius: 22px; min-height: 240px; overflow: hidden; }
+.bb-old { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: auto; padding-bottom: 10px; font-size: 14px; }
+.bb-old .more { font-size: 12px; font-weight: 800; align-self: center; }
+.bb-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; }
+.bb-chip .star { padding: 0 6px; font-size: 11px; }
+.bb-a { font-weight: 800; text-transform: uppercase; line-height: 0.95; letter-spacing: -0.01em; overflow-wrap: anywhere;
+  font-size: min(56px, calc((min(100vw, 520px) - 80px) / (var(--len, 6) * 0.74))); }
+.bb-b { font-family: var(--tube); font-weight: 400; line-height: 1.02; overflow-wrap: anywhere;
+  font-size: min(78px, calc((min(100vw, 520px) - 76px) / (var(--len, 6) * 0.54))); }
+.bb-tag { font-size: 12px; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; }
+.bb-by { display: flex; justify-content: flex-end; align-items: center; gap: 8px; font-size: 13px; min-height: 22px; }
+.bb-goal { align-self: flex-start; margin-top: 8px; padding: 4px 14px; border-radius: 999px; font-size: 15px; font-weight: 700; }
+.bb.lift .bb-b { animation: swnew 0.42s cubic-bezier(.2, .8, .3, 1); }
+.bb.lift .bb-a { animation: swlift 0.38s cubic-bezier(.2, .8, .3, 1); }
+.wf { display: flex; flex-direction: row; gap: 8px; align-items: stretch; }
+.wfield { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 16px; border-radius: 18px; cursor: text; }
+.wfield .pre { font-family: var(--tube); font-size: 26px; white-space: nowrap; max-width: 46%; overflow: hidden; text-overflow: ellipsis; }
+.wfield input { flex: 1; min-width: 0; width: 100%; border: 0; background: none; padding: 14px 0; text-align: left; font-size: 26px; font-weight: 800; border-radius: 0; }
+.wgo { padding: 0 18px; border-radius: 18px; font-weight: 800; font-size: 17px; }
+.pchips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.pchip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 999px; font-size: 13px; }
+.pchip .face { width: 26px; height: 26px; font-size: 12px; border-width: 1.5px; }
+.pchip i { font-style: normal; font-weight: 800; margin-left: 2px; }
+.pchip.out { opacity: 0.35; }
+
+/* While typing on a phone: pin the screen to the space above the keyboard and drop the extras. */
+body.kb #app { position: fixed; left: 0; right: 0; top: var(--vvt, 0px); height: var(--vvh, 100dvh); min-height: 0; overflow: hidden; padding: 8px 14px 10px; }
+body.kb section, body.kb #r-main { min-height: 0; gap: 10px; }
+body.kb .topbar { margin-bottom: 6px; }
+body.kb .kb-hide, body.kb .bb-old, body.kb .clocks small, body.kb .potato small { display: none !important; }
+body.kb .bb { flex: 1 1 auto; min-height: 0; padding: 10px 16px 10px; }
+body.kb .bb-a { font-size: min(48px, calc(var(--vvh, 500px) * 0.085), calc((min(100vw, 520px) - 80px) / (var(--len, 6) * 0.74))); }
+body.kb .bb-b { font-size: min(72px, calc(var(--vvh, 500px) * 0.13), calc((min(100vw, 520px) - 76px) / (var(--len, 6) * 0.54))); }
+body.kb .hud-n b { font-size: 42px; }
+body.kb .wfield input, body.kb .wfield .pre { font-size: 24px; }
+body.kb .wfield input { padding: 11px 0; }

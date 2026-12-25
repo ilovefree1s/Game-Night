@@ -185,6 +185,7 @@
     const ms = left(); const sec = Math.ceil(ms / 1000);
     document.querySelectorAll('[data-timer]').forEach((el) => {
       el.textContent = sec;
+      const hn = el.closest('.hud-n'); if (hn) hn.classList.toggle('low', sec <= 5);
       const bar = el.closest('.timer'); if (bar) { bar.style.setProperty('--p', Math.min(1, ms / Number(el.dataset.timer))); bar.classList.toggle('low', sec <= 5); }
     });
     document.querySelectorAll('[data-clock]').forEach((el) => {
@@ -421,7 +422,8 @@
       ${host ? '<button class="link" data-act="shuffle">Shuffle teams</button>' : ''}`;
   }
 
-  // ----- the word stack: newest word big at the bottom, older ones shrink and fade above it
+  // ----- the billboard: the newest link fills the screen as a phrase (last word in block letters, new word in neon).
+  // Older links sit above it in small print. Starring works the same as before.
   const stackSeen = {};
   function stackHtml(t, opts = {}) {
     const ch = chainOf(t).filter((l) => l.status !== 'bad' && l.id !== S.room.pending_id);
@@ -429,17 +431,32 @@
     const key = `${S.room.round}:${t}`;
     const lift = stackSeen[key] !== undefined && words.length > stackSeen[key];
     stackSeen[key] = words.length;
-    const shown = words.slice(-5); const hidden = words.length - shown.length;
-    return `<div class="stack ${lift ? 'lift' : ''}">
-        ${hidden ? `<div class="sw more">+${hidden} earlier</div>` : ''}
-        ${shown.map((w, i) => {
-          const age = shown.length - 1 - i;
-          const star = opts.star && !w.start && w.player_id !== S.me;
-          const by = !w.start && age < 3 && !isBridge() ? `<small>${esc(player(w.player_id).nickname)}</small>` : '';
-          return `<div class="sw a${age} ${w.start ? 'first' : ''}"><span>${esc(w.txt)}</span>${by}${star ? `<button class="star ${w.my_star ? 'on' : ''}" data-star="${w.id}" aria-label="Star ${esc(w.txt)}">★${w.stars || ''}</button>` : (w.stars ? `<small class="stars">★${w.stars}</small>` : '')}</div>`;
-        }).join('')}
-        ${opts.goal ? `<div class="sw goal">↓ get to <b>${esc(opts.goal)}</b></div>` : ''}
+    const last = words[words.length - 1]; const prev = words.length > 1 ? words[words.length - 2] : null;
+    const starBtn = (w) => (opts.star && !w.start && w.player_id !== S.me
+      ? `<button class="star ${w.my_star ? 'on' : ''}" data-star="${w.id}" aria-label="Star ${esc(w.txt)}">★${w.stars || ''}</button>`
+      : (w.stars ? `<small class="stars">★${w.stars}</small>` : ''));
+    const olderIx = []; for (let i = words.length - 2; i >= 1 && olderIx.length < 3; i--) olderIx.unshift(i);
+    const hidden = Math.max(0, words.length - 2 - olderIx.length);
+    const older = olderIx.map((i) => `<span class="bb-chip">${esc(words[i - 1].txt)} <b>${esc(words[i].txt)}</b>${starBtn(words[i])}</span>`).join('');
+    const fit = (w, k) => `style="--len:${Math.max(4, [...w].length)}"`;
+    const by = !last.start && !isBridge() ? esc(player(last.player_id).nickname) : '';
+    return `<div class="bb ${lift ? 'lift' : ''}">
+        ${older || hidden ? `<div class="bb-old">${hidden ? `<span class="more">+${hidden}</span>` : ''}${older}</div>` : ''}
+        ${prev ? `<div class="bb-a" ${fit(prev.txt)}>${esc(prev.txt)}</div>` : '<div class="bb-tag">Start word</div>'}
+        <div class="bb-b" ${fit(last.txt)}>${esc(last.txt)}</div>
+        ${by || last.stars || (opts.star && !last.start) ? `<div class="bb-by">${by}${starBtn(last)}</div>` : ''}
+        ${opts.goal ? `<div class="bb-goal">↓ get to <b>${esc(opts.goal)}</b></div>` : ''}
       </div>`;
+  }
+  // The typing box: the word you're linking from sits inside it, in neon.
+  const wordForm = (t) => `<form id="word-form" class="wf" autocomplete="off">
+      <label class="wfield"><span class="pre">${esc(tail(t))}</span><input id="word-in" maxlength="20" placeholder="next word…" aria-label="Next word after ${esc(tail(t))}" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send"></label>
+      <button class="wgo" type="submit" aria-label="Link it">Link</button></form>`;
+  // Whose turn, a line under it, and a big countdown number.
+  const hud = (total, label, sub, cls = '') => `<div class="hud ${cls}"><div class="hud-l"><b>${label}</b>${sub ? `<small>${sub}</small>` : ''}</div>${total ? `<div class="hud-n"><b data-timer="${total}"></b></div>` : ''}</div>`;
+  // Small faces with hearts, in turn order (FFA Lives).
+  function chipsHtml(list) {
+    return `<div class="pchips kb-hide">${list.map((p) => `<span class="pchip ${p.id === S.room.turn_pid ? 'turn' : ''} ${p.lives <= 0 ? 'out' : ''}">${face(p)}<b>${p.id === S.me ? 'You' : esc(p.nickname)}</b>${hearts(p)}<i>${p.score}</i></span>`).join('')}</div>`;
   }
 
   // ----- 3-2-1 before every round
@@ -468,9 +485,7 @@
     return `${clocksHtml()}
       <p class="eyebrow">${mine ? 'Your clock is running!' : `${esc(t.nickname)}'s clock is running`}</p>
       ${stackHtml(0)}
-      ${mine ? `<form id="word-form" class="clueform" autocomplete="off">
-          <input id="word-in" maxlength="20" placeholder="${esc(tail(0))} ____" aria-label="Next word" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send">
-          <button class="btn primary" type="submit">Link it</button></form>` : ''}
+      ${mine ? `${wordForm(0)}` : ''}
       ${me().duelist ? '' : '<p class="dim center">You\'re watching. Be ready to challenge!</p>'}`;
   }
 
@@ -478,13 +493,12 @@
   function soloPlayHtml() {
     const r = S.room; const t = player(r.turn_pid); const mine = myTurn();
     const list = inGame();
-    return `${timer(15000)}
-      <p class="eyebrow">${mine ? 'Your turn' : `${esc(t.nickname)}'s turn`}</p>
+    const al = alive(); const nx = al.length > 1 ? al[(al.findIndex((p) => p.id === r.turn_pid) + 1) % al.length] : null;
+    const sub = nx ? (nx.id === S.me ? 'You\'re next!' : `${esc(nx.nickname)} next`) : '';
+    return `${hud(15000, mine ? 'Your turn' : `${esc(t.nickname)}'s turn`, `${me().in_game ? hearts(me()) + ' · ' : ''}${sub}`, mine ? 'mine' : '')}
       ${stackHtml(0, { star: true })}
-      ${mine && me().lives > 0 ? `<form id="word-form" class="clueform" autocomplete="off">
-          <input id="word-in" maxlength="20" placeholder="${esc(tail(0))} ____" aria-label="Next word" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send">
-          <button class="btn primary" type="submit">Link it</button></form>` : ''}
-      <h3>Players</h3>${roster(list, { cls: (p) => `${p.id === r.turn_pid ? 'turn' : ''} ${p.lives <= 0 ? 'out' : ''}`, mark: (p) => `${hearts(p)}<span class="count">${p.score}</span>` })}`;
+      ${mine && me().lives > 0 ? `${wordForm(0)}` : ''}
+      ${chipsHtml(list)}`;
   }
   function soloCheckHtml() {
     const l = S.links.find((x) => x.id === S.room.pending_id); if (!l) return soloPlayHtml();
@@ -515,14 +529,11 @@
   function teamPlayHtml() {
     const r = S.room; const t = me().team; const tm = team(t); const mine = myTurn();
     if (!me().in_game) return `${timer(60000)}<h1>Teams are racing</h1><p class="dim">You joined mid-game, so you're watching this one.</p>${scoreboard(true)}`;
-    return `${timer(60000)}
-      <p class="eyebrow">${teamChip(t)} ${mine ? 'Your turn!' : `${esc(player(tm.turn_pid).nickname)}'s turn`}</p>
+    return `${hud(60000, mine ? 'Your turn!' : `${esc(player(tm.turn_pid).nickname)}'s turn`, `${teamChip(t)} · ${tm.count} link${tm.count === 1 ? '' : 's'}`, mine ? 'mine' : '')}
       ${stackHtml(t)}
-      ${mine ? `<form id="word-form" class="clueform" autocomplete="off">
-          <input id="word-in" maxlength="20" placeholder="${esc(tail(t))} ____" aria-label="Next word" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send">
-          <button class="btn primary" type="submit">Link it</button></form>
-          <button class="link" data-act="pass">Stuck? Pass to a teammate</button>` : ''}
-      ${scoreboard(true)}`;
+      ${mine ? `${wordForm(t)}
+          <button class="link kb-hide" data-act="pass">Stuck? Pass to a teammate</button>` : ''}
+      <div class="kb-hide">${scoreboard(true)}</div>`;
   }
   function scoreboard(live) {
     return `<ul class="tboard">${S.teams.map((tm) => `<li style="--t:${TEAMS[tm.t].c}" class="${tm.t === me().team && me().in_game ? 'mine' : ''}"><b>${TEAMS[tm.t].name}</b><span>${live ? `${tm.count} link${tm.count === 1 ? '' : 's'}` : `${tm.wins} win${tm.wins === 1 ? '' : 's'}`}</span></li>`).join('')}</ul>`;
@@ -543,14 +554,11 @@
         <p class="dim center">Chains stay hidden until someone finishes. Then you can challenge.</p>`;
     }
     const skipMine = me().ready; const wantSkip = others.filter((p) => p.ready).length;
-    return `${timer(90000)}
-      ${bridgeEnds()}
+    return `${hud(90000, 'Race to the finish!', `${chainOf(mine).filter((l) => l.status !== 'bad').length} links so far`, 'mine')}
       ${stackHtml(mine, { goal: S.room.finish })}
-      <form id="word-form" class="clueform" autocomplete="off">
-        <input id="word-in" maxlength="20" placeholder="${esc(tail(mine))} ____" aria-label="Next word" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send">
-        <button class="btn primary" type="submit">Link it</button></form>
-      <div class="row2"><button class="btn" data-act="undo" ${chainOf(mine).length ? '' : 'disabled'}>↩ Undo</button><button class="btn ${skipMine ? 'danger' : ''}" data-act="skip">${skipMine ? 'Skip asked…' : wantSkip ? `Skip? (${others.length === 1 ? 'they want to' : `${wantSkip} want${wantSkip === 1 ? 's' : ''} to`})` : 'Skip pair'}</button></div>
-      ${others.length ? `<p class="dim center">${others.map((p) => `${esc(p.nickname)} <b>${p.chain_len}</b>`).join(' · ')} link${others.length === 1 && others[0].chain_len === 1 ? '' : 's'} so far</p>` : ''}`;
+      ${wordForm(mine)}
+      <div class="row2 kb-hide"><button class="btn" data-act="undo" ${chainOf(mine).length ? '' : 'disabled'}>↩ Undo</button><button class="btn ${skipMine ? 'danger' : ''}" data-act="skip">${skipMine ? 'Skip asked…' : wantSkip ? `Skip? (${others.length === 1 ? 'they want to' : `${wantSkip} want${wantSkip === 1 ? 's' : ''} to`})` : 'Skip pair'}</button></div>
+      ${others.length ? `<p class="dim center kb-hide">${others.map((p) => `${esc(p.nickname)} <b>${p.chain_len}</b>`).join(' · ')} link${others.length === 1 && others[0].chain_len === 1 ? '' : 's'} so far</p>` : ''}`;
   }
   function bridgeReviewHtml() {
     const r = S.room; const f = player(r.finisher); const fl = f.lane; const ig = me().in_game;
@@ -587,9 +595,7 @@
     const newest = [...chainOf(0)].reverse().find((l) => l.status !== 'bad');
     let action = '';
     if (mine && !r.held_link) {
-      action = `<form id="word-form" class="clueform" autocomplete="off">
-          <input id="word-in" maxlength="20" placeholder="${esc(tail(0))} ____" aria-label="Next word" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send">
-          <button class="btn primary" type="submit">Link it</button></form>`;
+      action = `${wordForm(0)}`;
     } else if (mine) {
       const targets = alive().filter((p) => p.id !== S.me);
       const others = targets.filter((p) => p.id !== r.passer);
@@ -602,7 +608,7 @@
         ${r.passer ? `<small>from ${esc(player(r.passer).nickname)}</small>` : ''}</div>
       ${stackHtml(0)}
       ${action}
-      ${potatoRoster()}`;
+      <div class="kb-hide">${potatoRoster()}</div>`;
   }
   function potatoAccuseHtml() {
     const r = S.room; const l = S.links.find((x) => x.id === r.pending_id); if (!l) return potatoPlayHtml();
@@ -633,16 +639,12 @@
     const t = me().team; const tm = team(t); const mine = myTurn();
     if (!me().in_game) return `${timer(90000)}${bridgeEnds()}<h1>Teams are racing</h1><p class="dim">You joined mid-game, so you're watching this one.</p>${scoreboard(true)}`;
     const others = inGame().filter((p) => p.id !== S.me); const wantSkip = others.filter((p) => p.ready).length;
-    return `${timer(90000)}
-      ${bridgeEnds()}
-      <p class="eyebrow">${teamChip(t)} ${mine ? 'Your turn!' : `${esc(player(tm.turn_pid).nickname)}'s turn`}</p>
+    return `${hud(90000, mine ? 'Your turn!' : `${esc(player(tm.turn_pid).nickname)}'s turn`, `${teamChip(t)} · race to the finish`, mine ? 'mine' : '')}
       ${stackHtml(t, { goal: S.room.finish })}
-      ${mine ? `<form id="word-form" class="clueform" autocomplete="off">
-          <input id="word-in" maxlength="20" placeholder="${esc(tail(t))} ____" aria-label="Next word" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send">
-          <button class="btn primary" type="submit">Link it</button></form>` : ''}
-      <div class="row2">${mine ? `<button class="btn" data-act="undo" ${chainOf(t).length ? '' : 'disabled'}>↩ Undo</button>` : '<span></span>'}<button class="btn ${me().ready ? 'danger' : ''}" data-act="skip">${me().ready ? 'Skip asked…' : wantSkip ? `Skip? (${wantSkip} want${wantSkip === 1 ? 's' : ''} to)` : 'Skip pair'}</button></div>
-      ${mine ? '<button class="link" data-act="pass">Stuck? Pass to a teammate</button>' : ''}
-      ${scoreboard(true)}`;
+      ${mine ? `${wordForm(t)}` : ''}
+      <div class="row2 kb-hide">${mine ? `<button class="btn" data-act="undo" ${chainOf(t).length ? '' : 'disabled'}>↩ Undo</button>` : '<span></span>'}<button class="btn ${me().ready ? 'danger' : ''}" data-act="skip">${me().ready ? 'Skip asked…' : wantSkip ? `Skip? (${wantSkip} want${wantSkip === 1 ? 's' : ''} to)` : 'Skip pair'}</button></div>
+      ${mine ? '<button class="link kb-hide" data-act="pass">Stuck? Pass to a teammate</button>' : ''}
+      <div class="kb-hide">${scoreboard(true)}</div>`;
   }
   function teamBridgeReviewHtml() {
     const r = S.room; const ft = player(r.finisher).team; const ig = me().in_game;
@@ -790,6 +792,27 @@
     paintTimers();
     const inp = $('#word-in'); if (inp && document.activeElement !== inp && myTurn()) inp.focus({ preventScroll: true });
   }
+
+  // ------------------------------------------------------------------ keyboard fit
+  // While you're typing on a phone, the game screen is pinned to the part of the screen above the keyboard
+  // (visualViewport), extras hide, and the billboard shrinks to fit, so nothing is covered or scrolled away.
+  // The keyboard counts as up only when the visible area is clearly shorter than the full screen (iPhone shrinks
+  // the visual viewport; Android shrinks the window, so we compare with the tallest height seen).
+  let fullH = window.innerHeight; let fullW = window.innerWidth;
+  function fitKeyboard() {
+    const vv = window.visualViewport;
+    if (window.innerWidth !== fullW) { fullW = window.innerWidth; fullH = window.innerHeight; }
+    const typing = document.activeElement && document.activeElement.id === 'word-in';
+    if (!typing) fullH = Math.max(window.innerHeight, vv ? vv.height : 0);
+    const h = vv ? vv.height : window.innerHeight; const top = vv ? vv.offsetTop : 0;
+    const on = !!(typing && h < fullH - 120);
+    document.body.classList.toggle('kb', on);
+    document.documentElement.style.setProperty('--vvh', h + 'px');
+    document.documentElement.style.setProperty('--vvt', top + 'px');
+  }
+  if (window.visualViewport) { window.visualViewport.addEventListener('resize', fitKeyboard); window.visualViewport.addEventListener('scroll', fitKeyboard); }
+  document.addEventListener('focusin', () => { fitKeyboard(); setTimeout(fitKeyboard, 350); });
+  document.addEventListener('focusout', () => setTimeout(fitKeyboard, 60));
 
   // ------------------------------------------------------------------ touch + typing
   app.addEventListener('submit', (ev) => {
