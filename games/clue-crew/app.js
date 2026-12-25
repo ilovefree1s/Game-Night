@@ -287,11 +287,12 @@
     if (amGuesser()) return `${guesserCard('Your crew is checking the clues for matches.')}${scoreStrip()}<h3>Checking</h3>${ready}`;
     if (!amGiver()) return `<h1>Checking the clues</h1>${ready}`;
     const tossed = S.clues.filter((c) => c.auto).length;
+    const here = givers.filter((p) => p.connected); const need = Math.floor(here.length / 2) + 1; const got = here.filter((p) => p.ready).length;
     return `${wordCard()}
       <p class="dim">${tossed ? `The phone tossed <b>${tossed}</b> clue${tossed === 1 ? '' : 's'} (matches, or too close to the word). ` : 'No matches. '}Tap <b>Toss</b> on any clue that's basically the same as another one.</p>
       ${clueList({ tap: true })}
-      <button class="btn primary" data-act="ready" ${me().ready ? 'disabled' : ''}>${me().ready ? 'Waiting for the others…' : 'Looks good'}</button>
-      <h3>Ready</h3>${ready}`;
+      <button class="btn primary" data-act="ready" ${me().ready ? 'disabled' : ''}>${me().ready ? `Waiting for ${Math.max(1, need - got)} more…` : 'Looks good'}</button>
+      <h3>Ready · ${got} of ${need} needed</h3>${ready}`;
   }
 
   // The server sends the guesser's clues in a new random order every time, so nobody can tell who wrote which.

@@ -213,8 +213,9 @@ begin
        select 1 from crew.givers(rid) g where not g.has_left and crew.connected(g.last_seen)
           and (select count(*) from crew.clues c where c.room_id = rid and c.player_id = g.id) < need) then
     perform crew.to_check(rid); changed := true;
-  elsif rm.phase = 'check' and not exists (
-       select 1 from crew.givers(rid) g where not g.has_left and crew.connected(g.last_seen) and not g.ready) then
+  elsif rm.phase = 'check' and (
+       select count(*) = 0 or count(*) filter (where g.ready) * 2 > count(*)       -- more than half is enough
+         from crew.givers(rid) g where not g.has_left and crew.connected(g.last_seen)) then
     update crew.rooms set phase = 'guess' where id = rid; changed := true;
   end if;
   if changed then perform crew.bump(rid); end if;
@@ -396,7 +397,7 @@ begin
   return crew.state(a.rid, a.pid);
 end $$;
 
--- Done checking. Once every clue-giver is ready, the guesser sees the clues.
+-- Done checking. Once more than half of the clue-givers are ready, the guesser sees the clues.
 create or replace function public.crew_ready(p_code text, p_token uuid) returns jsonb
 language plpgsql security definer set search_path = crew, public, pg_temp as $$
 declare a record; rm crew.rooms; me crew.players;
