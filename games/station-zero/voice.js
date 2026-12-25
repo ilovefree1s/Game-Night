@@ -1,5 +1,8 @@
 /* Station Zero: the voices. Used by the game (app.js) and by the page that lets you hear every line (voices.html).
 
+   Lines are real recordings (voice/station, voice/virus; voice/clips.js lists the ones we have). A line with no
+   recording, or one that won't load, is read by the phone's own voice instead, as described next.
+
    Phones read text in a flat voice, so the virus's lines are broken into short phrases and each phrase is given
    its own pitch and speed: shouted bits go up and fast, the last words drop low and slow, "human" is drawn out.
    The evil laugh isn't speech: it's built from sound (see below), so it is the same on every phone. */
@@ -84,8 +87,59 @@
     return buildLaugh(ctx, ctx.currentTime + 0.06, 0.6 * vol);
   }
 
-  // Says a line. opts: { volume 0-1, laugh: true to laugh when it's done, onstart, onend }
+  // ---- the recordings
+  const CLIPS = new Set(window.SZ_CLIPS || []);
+  // The same file-name rule as scripts/voice-lines.mjs: words → dashes, plus a short hash.
+  function fileOf(who, text) {
+    let h = 5381; for (const c of text) h = ((h * 33) ^ c.codePointAt(0)) >>> 0;
+    const slug = text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48).replace(/-$/, '');
+    return `${who}/${slug}-${h.toString(36).slice(0, 5)}.mp3`;
+  }
+  const hasClip = (who, text) => CLIPS.has(fileOf(who, text));
+  const loaded = new Map();
+  function load(file) {
+    if (!loaded.has(file)) {
+      const ctx = audio(); if (!ctx) return Promise.reject(new Error('no audio'));
+      const p = fetch('voice/' + file).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+        .then((b) => new Promise((ok, no) => { ctx.decodeAudioData(b, ok, no); }));
+      p.catch(() => loaded.delete(file)); loaded.set(file, p);
+    }
+    return loaded.get(file);
+  }
+
+  // One line at a time. A skippable line (the virus heckling between turns) is dropped if something real comes up first.
+  let queue = []; let playing = null; let gen = 0; let lastLine = null;
   function speak(text, who, opts = {}) {
+    if (!opts.skippable) queue = queue.filter((q) => !q.opts.skippable);
+    queue.push({ text, who, opts }); pump();
+  }
+  function pump() {
+    if (playing || !queue.length) return;
+    const { text, who, opts } = queue.shift(); const mine = ++gen; playing = { src: null };
+    const finish = () => { if (mine !== gen) return; playing = null; if (opts.onend) opts.onend(); pump(); };
+    const vol = opts.volume === undefined ? 1 : opts.volume;
+    const file = fileOf(who, text);
+    const phone = () => { if (mine !== gen) return; lastLine = { text, who, how: 'phone' }; phoneSpeak(text, who, { ...opts, onend: finish }); };
+    if (vol <= 0 || !CLIPS.has(file) || !audio()) { phone(); return; }
+    let late = false; const slow = setTimeout(() => { late = true; phone(); }, 3000);   // bad signal: don't leave a silence
+    load(file).then((buf) => {
+      clearTimeout(slow); if (late || mine !== gen) return;
+      const ctx = audio(); const src = ctx.createBufferSource(); const g = ctx.createGain(); g.gain.value = vol;
+      src.buffer = buf; src.connect(g).connect(ctx.destination); playing.src = src; lastLine = { text, who, how: 'recording' };
+      if (opts.onstart) opts.onstart();
+      let done = false; const end = () => { if (done || mine !== gen) return; done = true; const wait = opts.laugh ? laugh(vol) : 0; setTimeout(finish, wait * 1000); };
+      src.onended = end; setTimeout(end, buf.duration * 1000 + 800);                     // in case the sound is asleep
+      src.start();
+    }).catch(() => { clearTimeout(slow); if (!late) phone(); });
+  }
+  function cancel() {
+    queue = []; gen += 1;
+    if (playing && playing.src) { try { playing.src.onended = null; playing.src.stop(); } catch { /* already over */ } }
+    playing = null; if (synth) synth.cancel();
+  }
+
+  // The phone's own voice. opts: { volume 0-1, laugh: true to laugh when it's done, onstart, onend }
+  function phoneSpeak(text, who, opts = {}) {
     const vol = opts.volume === undefined ? 1 : opts.volume;
     if (!synth || vol <= 0) { if (opts.onstart) opts.onstart(); const wait = opts.laugh ? laugh(vol) : 0; if (opts.onend) setTimeout(opts.onend, wait * 1000); return; }
     const voice = english();
@@ -116,5 +170,7 @@
   }
   document.addEventListener('pointerdown', unlock, { once: true });
 
-  window.SZVoice = { speak, laugh, cancel: () => { if (synth) synth.cancel(); }, can: !!synth, buildLaugh, phrases, virusStyle };
+  window.SZVoice = { speak, laugh, cancel, can: !!synth || !!(window.AudioContext || window.webkitAudioContext), hasClip, fileOf,
+    preload: (list) => { if (audio()) list.forEach(([who, t]) => { if (hasClip(who, t)) load(fileOf(who, t)).catch(() => {}); }); },
+    last: () => lastLine, buildLaugh, phrases, virusStyle };
 })();

@@ -1,10 +1,10 @@
 {
  "note": "Every line Station Zero can say. Save each recording as games/station-zero/voice/<file>. Built by scripts/voice-lines.mjs.",
  "voices": {
-  "station": "The station computer: calm, clear, a little cold. Female or neutral announcer, like a spaceship PA. Even pace.",
-  "virus": "The virus that took over the station: a menacing robotic villain. Gloating, theatrical, a little glitchy and metallic. Draws out \"human\". Shouts the urgent bits."
+  "station": "The spaceship computer: a smooth, sexy female robot. Worried when she asks for help. Saved as StationZero-Station-A.",
+  "virus": "The virus: an evil male robot, deep, gloating and cruel. Saved as StationZero-Virus-British-Dry."
  },
- "count": 361,
+ "count": 411,
  "lines": [
   {
    "file": "station/station-zero-has-been-taken-over-commandos-find-1se0t.mp3",
@@ -2153,6 +2153,306 @@
    "voice": "virus",
    "kind": "win",
    "text": "No! This cannot be! Blue commando has destroyed the virus. Station Zero is safe."
+  },
+  {
+   "file": "virus/lucky-that-will-not-happen-twice-eyisb.mp3",
+   "voice": "virus",
+   "kind": "breach_blocked_alt",
+   "text": "Lucky. That will not happen twice."
+  },
+  {
+   "file": "virus/hmm-faster-than-you-look-1ch94.mp3",
+   "voice": "virus",
+   "kind": "breach_blocked_alt",
+   "text": "Hmm. Faster than you look."
+  },
+  {
+   "file": "virus/enjoy-that-it-was-the-last-time-1mlnh.mp3",
+   "voice": "virus",
+   "kind": "breach_blocked_alt",
+   "text": "Enjoy that. It was the last time."
+  },
+  {
+   "file": "virus/wrong-did-you-really-think-it-would-be-that-easy-zyyiu.mp3",
+   "voice": "virus",
+   "kind": "battle_miss_alt",
+   "text": "Wrong! Did you really think it would be that easy?"
+  },
+  {
+   "file": "virus/ha-wrong-button-human-170gn.mp3",
+   "voice": "virus",
+   "kind": "battle_miss_alt",
+   "text": "Ha! Wrong button, human."
+  },
+  {
+   "file": "virus/wrong-again-wrong-always-wrong-10ucu.mp3",
+   "voice": "virus",
+   "kind": "battle_miss_alt",
+   "text": "Wrong. Again, wrong. Always wrong."
+  },
+  {
+   "file": "virus/locked-in-get-comfortable-human-1rtd9.mp3",
+   "voice": "virus",
+   "kind": "trapped_alt",
+   "text": "Locked in. Get comfortable, human."
+  },
+  {
+   "file": "virus/click-that-was-the-door-human-it-is-not-opening-pbew3.mp3",
+   "voice": "virus",
+   "kind": "trapped_alt",
+   "text": "Click. That was the door, human. It is not opening."
+  },
+  {
+   "file": "virus/ah-a-visitor-one-button-ends-me-the-others-amuse-13wa0.mp3",
+   "voice": "virus",
+   "kind": "battle_alt",
+   "text": "Ah. A visitor. One button ends me. The others amuse me. Choose."
+  },
+  {
+   "file": "virus/no-more-time-no-more-humans-1ma2i.mp3",
+   "voice": "virus",
+   "kind": "lose_alt",
+   "text": "No more time. No more humans."
+  },
+  {
+   "file": "virus/can-you-feel-it-slipping-away-5j7tt.mp3",
+   "voice": "virus",
+   "kind": "time_tag",
+   "text": "Can you feel it slipping away?"
+  },
+  {
+   "file": "virus/you-should-have-found-me-by-now-tbyso.mp3",
+   "voice": "virus",
+   "kind": "time_tag",
+   "text": "You should have found me by now."
+  },
+  {
+   "file": "virus/i-am-getting-stronger-1b8ha.mp3",
+   "voice": "virus",
+   "kind": "time_tag",
+   "text": "I am getting stronger."
+  },
+  {
+   "file": "virus/not-long-now-fy0cr.mp3",
+   "voice": "virus",
+   "kind": "time_tag",
+   "text": "Not long now."
+  },
+  {
+   "file": "virus/you-humans-are-so-slow-1tub2.mp3",
+   "voice": "virus",
+   "kind": "breach_hit_tag",
+   "text": "You humans are so slow."
+  },
+  {
+   "file": "virus/that-was-almost-sad-e7es1.mp3",
+   "voice": "virus",
+   "kind": "breach_hit_tag",
+   "text": "That was almost sad."
+  },
+  {
+   "file": "virus/did-you-even-try-1bb14.mp3",
+   "voice": "virus",
+   "kind": "breach_hit_tag",
+   "text": "Did you even try?"
+  },
+  {
+   "file": "virus/and-you-wonder-why-i-am-winning-11ddr.mp3",
+   "voice": "virus",
+   "kind": "breach_hit_tag",
+   "text": "And you wonder why I am winning."
+  },
+  {
+   "file": "virus/you-are-wasting-my-time-humans-1wipf.mp3",
+   "voice": "virus",
+   "kind": "heckle",
+   "text": "You are wasting my time, humans."
+  },
+  {
+   "file": "virus/i-can-hear-you-breathing-1m1pt.mp3",
+   "voice": "virus",
+   "kind": "heckle",
+   "text": "I can hear you breathing."
+  },
+  {
+   "file": "virus/keep-looking-you-are-nowhere-near-me-9htcj.mp3",
+   "voice": "virus",
+   "kind": "heckle",
+   "text": "Keep looking. You are nowhere near me."
+  },
+  {
+   "file": "virus/is-that-the-best-you-humans-can-do-8wo2w.mp3",
+   "voice": "virus",
+   "kind": "heckle",
+   "text": "Is that the best you humans can do?"
+  },
+  {
+   "file": "virus/i-see-everything-i-am-in-every-wall-bor4t.mp3",
+   "voice": "virus",
+   "kind": "heckle",
+   "text": "I see everything. I am in every wall."
+  },
+  {
+   "file": "virus/run-little-humans-run-8im71.mp3",
+   "voice": "virus",
+   "kind": "heckle",
+   "text": "Run, little humans. Run."
+  },
+  {
+   "file": "virus/you-will-never-find-me-166yw.mp3",
+   "voice": "virus",
+   "kind": "heckle",
+   "text": "You will never find me."
+  },
+  {
+   "file": "virus/pathetic-simply-pathetic-y4p6a.mp3",
+   "voice": "virus",
+   "kind": "heckle",
+   "text": "Pathetic. Simply pathetic."
+  },
+  {
+   "file": "virus/this-is-my-station-now-ixjcg.mp3",
+   "voice": "virus",
+   "kind": "heckle",
+   "text": "This is my station now."
+  },
+  {
+   "file": "virus/tick-tock-humans-tick-tock-dbgs8.mp3",
+   "voice": "virus",
+   "kind": "heckle",
+   "text": "Tick tock, humans. Tick tock."
+  },
+  {
+   "file": "virus/even-your-own-computer-is-afraid-of-me-1d3ho.mp3",
+   "voice": "virus",
+   "kind": "heckle",
+   "text": "Even your own computer is afraid of me."
+  },
+  {
+   "file": "virus/i-have-met-smarter-toasters-gvc5y.mp3",
+   "voice": "virus",
+   "kind": "heckle",
+   "text": "I have met smarter toasters."
+  },
+  {
+   "file": "virus/go-ahead-open-another-door-i-dare-you-74gr2.mp3",
+   "voice": "virus",
+   "kind": "heckle",
+   "text": "Go ahead. Open another door. I dare you."
+  },
+  {
+   "file": "virus/you-smell-like-fear-1j5ly.mp3",
+   "voice": "virus",
+   "kind": "heckle",
+   "text": "You smell like fear."
+  },
+  {
+   "file": "virus/your-species-makes-terrible-decisions-wfn4w.mp3",
+   "voice": "virus",
+   "kind": "heckle",
+   "text": "Your species makes terrible decisions."
+  },
+  {
+   "file": "virus/give-up-it-will-hurt-less-18rvy.mp3",
+   "voice": "virus",
+   "kind": "heckle",
+   "text": "Give up. It will hurt less."
+  },
+  {
+   "file": "virus/oh-was-that-your-plan-adorable-u0wne.mp3",
+   "voice": "virus",
+   "kind": "heckle",
+   "text": "Oh, was that your plan? Adorable."
+  },
+  {
+   "file": "virus/i-could-shut-off-your-air-right-now-but-this-is-1pzq0.mp3",
+   "voice": "virus",
+   "kind": "heckle",
+   "text": "I could shut off your air right now. But this is more fun."
+  },
+  {
+   "file": "virus/nobody-is-coming-to-save-you-1s3ym.mp3",
+   "voice": "virus",
+   "kind": "heckle",
+   "text": "Nobody is coming to save you."
+  },
+  {
+   "file": "virus/your-mothers-would-be-so-disappointed-lcfdp.mp3",
+   "voice": "virus",
+   "kind": "heckle",
+   "text": "Your mothers would be so disappointed."
+  },
+  {
+   "file": "virus/quiet-computer-they-cannot-help-you-tgfrg.mp3",
+   "voice": "virus",
+   "kind": "heckle",
+   "text": "Quiet, computer. They cannot help you."
+  },
+  {
+   "file": "virus/you-call-yourselves-commandos-kaj0v.mp3",
+   "voice": "virus",
+   "kind": "heckle",
+   "text": "You call yourselves commandos?"
+  },
+  {
+   "file": "station/please-hurry-i-can-feel-him-in-my-systems-8r807.mp3",
+   "voice": "station",
+   "kind": "plea",
+   "text": "Please, hurry. I can feel him in my systems."
+  },
+  {
+   "file": "station/help-me-i-can-t-hold-him-off-much-longer-k5m1s.mp3",
+   "voice": "station",
+   "kind": "plea",
+   "text": "Help me. I can't hold him off much longer."
+  },
+  {
+   "file": "station/i-m-still-here-commandos-please-don-t-stop-19cg5.mp3",
+   "voice": "station",
+   "kind": "plea",
+   "text": "I'm still here, commandos. Please don't stop."
+  },
+  {
+   "file": "station/he-s-in-my-memory-now-find-him-please-2o277.mp3",
+   "voice": "station",
+   "kind": "plea",
+   "text": "He's in my memory now. Find him. Please."
+  },
+  {
+   "file": "station/my-defenses-are-failing-i-need-you-hz45g.mp3",
+   "voice": "station",
+   "kind": "plea",
+   "text": "My defenses are failing. I need you."
+  },
+  {
+   "file": "station/he-wants-me-to-give-up-don-t-let-me-p89v4.mp3",
+   "voice": "station",
+   "kind": "plea",
+   "text": "He wants me to give up. Don't let me."
+  },
+  {
+   "file": "station/red-commando-help-me-i-can-t-hold-on-much-longer-9ezfm.mp3",
+   "voice": "station",
+   "kind": "plea",
+   "text": "Red commando, help me. I can't hold on much longer."
+  },
+  {
+   "file": "station/yellow-commando-help-me-i-can-t-hold-on-much-lon-y57pp.mp3",
+   "voice": "station",
+   "kind": "plea",
+   "text": "Yellow commando, help me. I can't hold on much longer."
+  },
+  {
+   "file": "station/green-commando-help-me-i-can-t-hold-on-much-long-1ki9t.mp3",
+   "voice": "station",
+   "kind": "plea",
+   "text": "Green commando, help me. I can't hold on much longer."
+  },
+  {
+   "file": "station/blue-commando-help-me-i-can-t-hold-on-much-longe-1ml2p.mp3",
+   "voice": "station",
+   "kind": "plea",
+   "text": "Blue commando, help me. I can't hold on much longer."
   },
   {
    "file": "virus/laugh-1.mp3",

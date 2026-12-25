@@ -161,7 +161,30 @@
     win: (d) => `No! This cannot be! ${cap(d.color)} commando has destroyed the virus. Station Zero is safe.`,
     lose: () => 'Time is up. Station Zero belongs to me now. Goodbye, humans.',
   };
-  const lineOf = (e) => (LINES[e.kind] ? LINES[e.kind](e.data || {}) : '');
+  // Other ways the virus says the same thing. The game picks one each time.
+  const ALTS = {
+    breach_blocked: ['Lucky. That will not happen twice.', 'Hmm. Faster than you look.', 'Enjoy that. It was the last time.'],
+    battle_miss: ['Wrong! Did you really think it would be that easy?', 'Ha! Wrong button, human.', 'Wrong. Again, wrong. Always wrong.'],
+    trapped: ['Locked in. Get comfortable, human.', 'Click. That was the door, human. It is not opening.'],
+    battle: ['Ah. A visitor. One button ends me. The others amuse me. Choose.'],
+    lose: ['No more time. No more humans.'],
+  };
+  // Something nasty he sometimes adds after these.
+  const TAGS = {
+    time: ['Can you feel it slipping away?', 'You should have found me by now.', 'I am getting stronger.', 'Not long now.'],
+    breach_hit: ['You humans are so slow.', 'That was almost sad.', 'Did you even try?', 'And you wonder why I am winning.'],
+  };
+  // Between turns: the virus heckles, and the station begs for help.
+  const HECKLES = ['You are wasting my time, humans.', 'I can hear you breathing.', 'Keep looking. You are nowhere near me.',
+    'Is that the best you humans can do?', 'I see everything. I am in every wall.', 'Run, little humans. Run.', 'You will never find me.',
+    'Pathetic. Simply pathetic.', 'This is my station now.', 'Tick tock, humans. Tick tock.', 'Even your own computer is afraid of me.',
+    'I have met smarter toasters.', 'Go ahead. Open another door. I dare you.', 'You smell like fear.', 'Your species makes terrible decisions.',
+    'Give up. It will hurt less.', 'Oh, was that your plan? Adorable.', 'I could shut off your air right now. But this is more fun.',
+    'Nobody is coming to save you.', 'Your mothers would be so disappointed.', 'Quiet, computer. They cannot help you.', 'You call yourselves commandos?'];
+  const PLEAS = ['Please, hurry. I can feel him in my systems.', 'Help me. I can\'t hold him off much longer.', 'I\'m still here, commandos. Please don\'t stop.',
+    'He\'s in my memory now. Find him. Please.', 'My defenses are failing. I need you.', 'He wants me to give up. Don\'t let me.'];
+  const PLEA_TO = (color) => `${cap(color)} commando, help me. I can't hold on much longer.`;
+  const lineOf = (e) => pickLine(e);
 
   // The talking itself (the virus's delivery and its laugh) lives in voice.js.
   const V = window.SZVoice;
@@ -169,12 +192,34 @@
   // After these, the virus laughs.
   const LAUGHS = (e) => ['teleport_trap', 'trapped', 'breach_hit', 'shutdown', 'battle_miss', 'lose', 'probe_destroyed'].includes(e.kind)
     || (e.kind === 'time' && e.data && e.data.minutes <= 3);
+  // Every phone makes the same picks, because they come from the room and the line's number. Only lines with a
+  // recording are picked, so new ones join in when their recordings are added.
+  const recorded = (who) => (t) => !!(V && V.hasClip && V.hasClip(who, t));
+  function dice(e, salt) { if (!S || e.seq === undefined) return 0; let h = 5381; for (const c of `${S.room.id}:${e.seq}:${salt}`) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; return (h ^ (h >>> 13)) >>> 0; }
+  function pickLine(e) {
+    if (!LINES[e.kind]) return '';
+    const all = [LINES[e.kind](e.data || {}), ...(ALTS[e.kind] || []).filter(recorded(e.voice))];
+    return all[dice(e, 'line') % all.length];
+  }
+  // What gets added after a line, if anything: { voice, text }
+  function extraOf(e) {
+    if (e.seq === undefined) return null;
+    const from = (voice, list) => { const l = list.filter(recorded(voice)); return l.length ? { voice, text: l[dice(e, 'which') % l.length] } : null; };
+    if (TAGS[e.kind]) return dice(e, 'tag') % 2 ? from('virus', TAGS[e.kind]) : null;
+    if (e.kind !== 'turn') return null;
+    const r = dice(e, 'talk') % 12;                       // about 2 turns in 5 get some chatter
+    return r < 3 ? from('virus', HECKLES) : r < 5 ? from('station', [...PLEAS, PLEA_TO((e.data || {}).color)]) : null;
+  }
   let lastSaid = null;
   function say(e) {
     lastSaid = e;
     if (!V || muted) return;
     const vol = window.GNAudio ? Math.min(1, window.GNAudio.sfx()) : 1; if (vol <= 0) return;
-    try { V.speak(lineOf(e), e.voice, { volume: vol, laugh: e.voice === 'virus' && LAUGHS(e) }); } catch { /* speech is optional */ }
+    const more = extraOf(e); const laughs = e.voice === 'virus' && LAUGHS(e); const tag = more && e.voice === 'virus';
+    try {
+      V.speak(lineOf(e), e.voice, { volume: vol, laugh: laughs && !tag });
+      if (more) V.speak(more.text, more.voice, { volume: vol, laugh: laughs && tag, skippable: !tag });
+    } catch { /* speech is optional */ }
   }
 
   // ------------------------------------------------------------------ state + sync
@@ -458,7 +503,8 @@
   function consoleHtml() {
     const evs = (S.room.events || []).slice(-3);
     if (!evs.length) return '<div class="console"><p class="dim">…</p></div>';
-    return `<div class="console">${evs.map((e, i) => `<p class="${e.voice} ${i === evs.length - 1 ? 'new' : ''}"><i>${e.voice === 'virus' ? 'VIRUS' : 'STATION'}</i> ${esc(lineOf(e))}</p>`).join('')}</div>`;
+    const said = evs.flatMap((e) => { const more = extraOf(e); return [{ voice: e.voice, text: lineOf(e) }, ...(more ? [more] : [])]; }).slice(-3);
+    return `<div class="console">${said.map((l, i) => `<p class="${l.voice} ${i === said.length - 1 ? 'new' : ''}"><i>${l.voice === 'virus' ? 'VIRUS' : 'STATION'}</i> ${esc(l.text)}</p>`).join('')}</div>`;
   }
 
   function keypadHtml() {

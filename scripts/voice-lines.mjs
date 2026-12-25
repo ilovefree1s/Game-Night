@@ -1,11 +1,11 @@
 // Builds games/station-zero/voice/lines.json: every line the Station Zero voices can say, with every color, code,
 // item, bay and number filled in, and the file name each recording should be saved as.
 // Run: node scripts/voice-lines.mjs
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 const app = readFileSync(new URL('../games/station-zero/app.js', import.meta.url), 'utf8');
 const body = app.slice(app.indexOf('  const ITEM = '), app.indexOf('  const lineOf = '));
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
-const { LINES } = new Function('cap', body + '; return { LINES };')(cap);
+const { LINES, ALTS, TAGS, HECKLES, PLEAS, PLEA_TO } = new Function('cap', body + '; return { LINES, ALTS, TAGS, HECKLES, PLEAS, PLEA_TO };')(cap);
 
 // The same file-name rule the game uses (games/station-zero/voice-files.js): words → dashes, plus a short hash.
 export function fileOf(voice, text) {
@@ -48,15 +48,24 @@ for (const [kind, list] of Object.entries(D)) for (const d of list) {
   const voice = VOICE[kind]; const text = LINES[kind](d); const file = fileOf(voice, text);
   if (!seen.has(file)) seen.set(file, { file, voice, kind, text });
 }
+const add = (voice, kind, text) => { const file = fileOf(voice, text); if (seen.has(file)) throw new Error('Twice: ' + text); seen.set(file, { file, voice, kind, text }); };
+for (const [kind, list] of Object.entries(ALTS)) for (const t of list) add('virus', kind + '_alt', t);
+for (const [kind, list] of Object.entries(TAGS)) for (const t of list) add('virus', kind + '_tag', t);
+for (const t of HECKLES) add('virus', 'heckle', t);
+for (const t of [...PLEAS, ...C.map(PLEA_TO)]) add('station', 'plea', t);
 const lines = [...seen.values()];
 for (let i = 1; i <= 3; i++) lines.push({ file: `virus/laugh-${i}.mp3`, voice: 'virus', kind: 'laugh', text: '(evil robot laugh, 2 to 3 seconds, no words)' });
 writeFileSync(new URL('../games/station-zero/voice/lines.json', import.meta.url), JSON.stringify({
   note: 'Every line Station Zero can say. Save each recording as games/station-zero/voice/<file>. Built by scripts/voice-lines.mjs.',
   voices: {
-    station: 'The station computer: calm, clear, a little cold. Female or neutral announcer, like a spaceship PA. Even pace.',
-    virus: 'The virus that took over the station: a menacing robotic villain. Gloating, theatrical, a little glitchy and metallic. Draws out "human". Shouts the urgent bits.',
+    station: 'The spaceship computer: a smooth, sexy female robot. Worried when she asks for help. Saved as StationZero-Station-A.',
+    virus: 'The virus: an evil male robot, deep, gloating and cruel. Saved as StationZero-Virus-British-Dry.',
   },
   count: lines.length, lines,
 }, null, 1));
 const by = lines.reduce((m, l) => ((m[l.voice] = (m[l.voice] || 0) + 1), m), {});
 console.log('lines:', lines.length, by);
+// The recordings we actually have, for the game to load.
+const have = lines.map((l) => l.file).filter((f) => existsSync(new URL('../games/station-zero/voice/' + f, import.meta.url)));
+writeFileSync(new URL('../games/station-zero/voice/clips.js', import.meta.url), '// Built by scripts/voice-lines.mjs: every recording in this folder.\nwindow.SZ_CLIPS = ' + JSON.stringify(have, null, 0).replace(/","/g, '",\n"') + ';\n');
+console.log('recorded:', have.length, 'still to record:', lines.length - have.length);
