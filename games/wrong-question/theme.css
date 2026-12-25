@@ -27,3 +27,8 @@ button.row.accused { border-color: var(--odd); background: rgba(40, 4, 18, 0.75)
 .verdict h1 { text-shadow: 0 0 12px var(--c); }
 .versus .theirs { border-color: var(--odd); }
 .versus .theirs small { color: #ffb3cd; }
+
+.voters { background: var(--glass); border: 1px solid var(--glass-line); }
+.voters li { background: rgba(255, 255, 255, 0.05); border: 1.5px dashed rgba(255, 255, 255, 0.28); color: rgba(255, 255, 255, 0.7); }
+.voters li.in { border: 1.5px solid #3ddc84; color: #fff; box-shadow: 0 0 10px rgba(61, 220, 132, 0.4); } .voters li.in i { color: #6dffab; }
+.waiting-on { color: rgba(255, 255, 255, 0.75); } .waiting-on b { color: #ffd23f; } .waiting-on.done { color: #6dffab; }

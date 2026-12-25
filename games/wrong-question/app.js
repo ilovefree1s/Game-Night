@@ -278,6 +278,20 @@
     return roster(inGame(), { pick: () => true, attr: 'ans', cls: (p) => (p.id === cur ? 'on' : '') });
   }
 
+  // "Waiting on Brad and Jeff": the people the round can't move on without. Anyone who's away isn't waited for.
+  function waitingOn(list, isIn, doneText) {
+    const left = list.filter((p) => p.connected && !isIn(p));
+    if (!left.length) return `<p class="waiting-on done">${doneText}</p>`;
+    const names = left.map((p) => `<b>${p.id === S.me ? 'you' : esc(p.nickname)}</b>`);
+    return `<p class="waiting-on">Waiting on ${names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0]}</p>`;
+  }
+  // Who has voted so far. Never who they voted for: that stays secret until the results.
+  function votersHtml(list) {
+    return `<div class="voters"><h3>Votes <span>${list.filter((p) => p.voted).length}/${list.length} in</span></h3>
+      <ul>${list.map((p) => `<li class="${p.voted ? 'in' : ''} ${p.connected ? '' : 'gone'}">${face(p)}<span class="name">${esc(p.nickname)}</span><i>${p.voted ? '✓' : p.connected ? '…' : 'away'}</i></li>`).join('')}</ul>
+      ${waitingOn(list, (p) => p.voted, 'All the votes are in')}</div>`;
+  }
+
   function answerHtml() {
     const r = S.room; const my = S.my; const all = inGame(); const done = all.filter((p) => p.answered).length;
     if (!my.in_game) {
@@ -293,6 +307,7 @@
            ${roster(all, { mark: (p) => (p.answered ? '<span class="tag host">Answered</span>' : '<span class="tag wait">thinking</span>') })}`
         : answerInput()}
       <p class="dim center">${done} of ${all.length} have answered</p>
+      ${waitingOn(all, (p) => p.answered, 'All the answers are in')}
       ${isHost() && done >= 2 && done < all.length ? '<button class="link" data-act="advance">Stop waiting and show the answers</button>' : ''}`;
   }
 
@@ -302,12 +317,13 @@
     const oddMe = my.in_game && my.question !== r.question;
     return `<div class="q-card small"><p class="eyebrow">The question was</p><h2>${esc(r.question)}</h2></div>
       ${oddMe ? '<p class="whisper">🤫 That\'s not what you were asked. Act natural and explain your answer.</p>' : ''}
-      <h3>${my.in_game ? 'Who had a different question?' : 'The answers'} <span>${done}/${all.length} voted</span></h3>
+      <h3>${my.in_game ? 'Who had a different question?' : 'The answers'}</h3>
       ${roster(all, {
         pick: (p) => my.in_game && p.id !== S.me, attr: 'vote',
         cls: (p) => (p.id === my.vote ? 'accused' : ''),
         mark: (p) => `${p.id === my.vote ? '<span class="tag bad">Your vote</span>' : ''}<span class="ans ${num ? 'num' : ''}">${shown(p.answer)}</span>` })}
       <p class="dim center">${!my.in_game ? "You're watching this round." : my.vote ? 'Vote locked. Tap someone else to change it.' : 'Talk it over, then tap the player you suspect.'}</p>
+      ${votersHtml(all)}
       ${isHost() && done >= 1 && done < all.length ? '<button class="link" data-act="advance">Stop waiting and count the votes</button>' : ''}`;
   }
 
