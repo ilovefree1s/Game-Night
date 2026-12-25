@@ -230,7 +230,8 @@
     return `<ul class="roster">${list.map((p) => `<li class="row ${opts.cls ? opts.cls(p) : ''}">${face(p)}<span class="who">${esc(p.nickname)}${p.id === S.me ? ' <em>(you)</em>' : ''}</span>${opts.mark ? opts.mark(p) : ''}${p.connected ? '' : '<span class="tag">away</span>'}</li>`).join('')}</ul>`;
   }
   const scoreStrip = () => `<ul class="scores">${inGame().map((p) => `<li class="${p.id === S.room.guesser_id ? 'g' : ''}">${face(p)}<b>${p.score}</b></li>`).join('')}</ul>`;
-  const wordCard = () => `<div class="wordcard"><p class="eyebrow">The secret word</p><h2>${esc(S.room.word)}</h2><p class="small">Keep it away from <b>${esc(player(S.room.guesser_id).nickname)}</b>.</p></div>`;
+  const catChip = (big) => (S.room.cat ? `<p class="category ${big ? 'big' : ''}"><small>Category</small><b>${esc(S.room.cat)}</b></p>` : '');
+  const wordCard = () => `<div class="wordcard"><p class="eyebrow">The secret word</p><h2>${esc(S.room.word)}</h2>${S.room.cat ? `<p class="small">${esc(player(S.room.guesser_id).nickname)} will see the category: <b>${esc(S.room.cat)}</b></p>` : ''}<p class="small">Keep it away from <b>${esc(player(S.room.guesser_id).nickname)}</b>.</p></div>`;
   const guesserCard = (msg) => `<div class="wordcard me-guess"><p class="eyebrow">You're guessing</p><h2>?</h2><p class="small">${msg}</p></div>`;
   const why = (c) => (c.auto ? 'tossed' : c.cancelled ? `tossed by ${esc(player(c.cancel_by).nickname)}` : '');
   function clueList(opts = {}) {
@@ -296,7 +297,7 @@
   function guessHtml() {
     const r = S.room; const g = player(r.guesser_id);
     if (amGuesser()) {
-      return `<p class="eyebrow">Your clues</p>
+      return `${catChip(true)}<p class="eyebrow">Your clues</p>
         ${S.clues.length ? `<ul class="clues big">${S.clues.map((c) => `<li class="clue"><span class="txt">${esc(c.txt)}</span></li>`).join('')}</ul>` : '<div class="note">Every clue got tossed. Guess anyway, or pass.</div>'}
         <form id="guess-form" class="clueform" autocomplete="off">
           <input id="guess-in" maxlength="40" placeholder="Your guess" aria-label="Your guess" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">

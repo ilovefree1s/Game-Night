@@ -13,6 +13,7 @@ create schema crew;
 create table crew.words (
   id   int primary key,
   word text not null,
+  cat  text,                                       -- the category the guesser is shown
   pop  boolean not null default false              -- pop culture & sports (only when the host turns it on)
 );
 
@@ -221,11 +222,11 @@ end $$;
 
 -- What one player may see. The guesser never gets the word, and only gets the clues that survived once it's time to guess.
 create function crew.state(rid uuid, pid uuid) returns jsonb language plpgsql stable as $$
-declare rm crew.rooms; me crew.players; w text; guesser boolean; open_all boolean;
+declare rm crew.rooms; me crew.players; w text; ct text; guesser boolean; open_all boolean;
 begin
   select * into rm from crew.rooms where id = rid;
   select * into me from crew.players where id = pid;
-  select word into w from crew.words where id = rm.word_id;
+  select word, cat into w, ct from crew.words where id = rm.word_id;
   guesser := me.id = rm.guesser_id;
   open_all := rm.phase in ('result', 'done') or (me.in_game and not guesser and rm.phase in ('check', 'guess'));
   return jsonb_build_object(
@@ -233,7 +234,8 @@ begin
     'room', jsonb_build_object('id', rm.id, 'code', rm.code, 'phase', rm.phase, 'version', rm.version, 'host_id', rm.host_id,
       'pop', rm.pop, 'rounds_each', rm.rounds_each, 'turn', rm.turn, 'turns', rm.turns, 'guesser_id', rm.guesser_id,
       'per_giver', crew.per_giver(rid), 'result', rm.result,
-      'word', case when rm.phase in ('result', 'done') or (me.in_game and not guesser and rm.phase in ('clue', 'check', 'guess')) then w end),
+      'word', case when rm.phase in ('result', 'done') or (me.in_game and not guesser and rm.phase in ('clue', 'check', 'guess')) then w end,
+      'cat', case when rm.phase in ('guess', 'result', 'done') or (me.in_game and not guesser and rm.phase in ('clue', 'check')) then ct end),
     'clues', case
       when open_all then (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'player_id', c.player_id, 'txt', c.txt, 'auto', c.auto,
                             'cancelled', c.cancelled, 'cancel_by', c.cancel_by) order by c.id), '[]'::jsonb) from crew.clues c where c.room_id = rid)

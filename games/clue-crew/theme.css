@@ -56,3 +56,6 @@ button.clue.out i { background: var(--neon); color: #08140f; }
 .seg button.on { background: var(--neon); color: #08140f; box-shadow: 0 0 12px var(--neon); }
 .row.winner { box-shadow: 0 0 14px var(--sun); }
 .settings-ro { background: var(--glass); border: 1.5px solid var(--glass-line); color: #fff; }
+
+.category { background: rgba(255, 210, 63, 0.08); border: 2px solid #ffd23f; box-shadow: 0 0 16px rgba(255, 210, 63, 0.4); }
+.category small { color: #ffe08a; } .category b { color: #fff; text-shadow: 0 0 12px #ffb000; }
