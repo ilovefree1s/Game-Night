@@ -294,11 +294,14 @@
       <h3>Ready</h3>${ready}`;
   }
 
+  // The server sends the guesser's clues in a new random order every time, so nobody can tell who wrote which.
+  // Mix them up by their id instead: still not the order they were written in, but it stays put all turn.
+  const mixed = (list) => { const h = (id) => { let x = Math.imul(Number(id) + 1, 2654435761) >>> 0; x ^= x >>> 15; return Math.imul(x, 2246822519) >>> 0; }; return [...list].sort((a, b) => h(a.id) - h(b.id)); };
   function guessHtml() {
     const r = S.room; const g = player(r.guesser_id);
     if (amGuesser()) {
       return `${catChip(true)}<p class="eyebrow">Your clues</p>
-        ${S.clues.length ? `<ul class="clues big">${S.clues.map((c) => `<li class="clue"><span class="txt">${esc(c.txt)}</span></li>`).join('')}</ul>` : '<div class="note">Every clue got tossed. Guess anyway, or pass.</div>'}
+        ${S.clues.length ? `<ul class="clues big">${mixed(S.clues).map((c) => `<li class="clue"><span class="txt">${esc(c.txt)}</span></li>`).join('')}</ul>` : '<div class="note">Every clue got tossed. Guess anyway, or pass.</div>'}
         <form id="guess-form" class="clueform" autocomplete="off">
           <input id="guess-in" maxlength="40" placeholder="Your guess" aria-label="Your guess" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
           <button class="btn primary" type="submit">Guess</button>
