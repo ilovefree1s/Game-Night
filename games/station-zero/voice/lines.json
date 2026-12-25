@@ -1,0 +1,2176 @@
+{
+ "note": "Every line Station Zero can say. Save each recording as games/station-zero/voice/<file>. Built by scripts/voice-lines.mjs.",
+ "voices": {
+  "station": "The station computer: calm, clear, a little cold. Female or neutral announcer, like a spaceship PA. Even pace.",
+  "virus": "The virus that took over the station: a menacing robotic villain. Gloating, theatrical, a little glitchy and metallic. Draws out \"human\". Shouts the urgent bits."
+ },
+ "count": 361,
+ "lines": [
+  {
+   "file": "station/station-zero-has-been-taken-over-commandos-find-1se0t.mp3",
+   "voice": "station",
+   "kind": "start",
+   "text": "Station Zero has been taken over. Commandos, find the virus and destroy it before time runs out. Red goes first."
+  },
+  {
+   "file": "station/station-zero-has-been-taken-over-commandos-find-5ibqk.mp3",
+   "voice": "station",
+   "kind": "start",
+   "text": "Station Zero has been taken over. Commandos, find the virus and destroy it before time runs out. Yellow goes first."
+  },
+  {
+   "file": "station/station-zero-has-been-taken-over-commandos-find-1fiup.mp3",
+   "voice": "station",
+   "kind": "start",
+   "text": "Station Zero has been taken over. Commandos, find the virus and destroy it before time runs out. Green goes first."
+  },
+  {
+   "file": "station/station-zero-has-been-taken-over-commandos-find-12s54.mp3",
+   "voice": "station",
+   "kind": "start",
+   "text": "Station Zero has been taken over. Commandos, find the virus and destroy it before time runs out. Blue goes first."
+  },
+  {
+   "file": "station/red-commando-1pbqs.mp3",
+   "voice": "station",
+   "kind": "turn",
+   "text": "Red commando."
+  },
+  {
+   "file": "station/yellow-commando-1l7oh.mp3",
+   "voice": "station",
+   "kind": "turn",
+   "text": "Yellow commando."
+  },
+  {
+   "file": "station/green-commando-1hnz5.mp3",
+   "voice": "station",
+   "kind": "turn",
+   "text": "Green commando."
+  },
+  {
+   "file": "station/blue-commando-f14tz.mp3",
+   "voice": "station",
+   "kind": "turn",
+   "text": "Blue commando."
+  },
+  {
+   "file": "station/access-denied-1wog1.mp3",
+   "voice": "station",
+   "kind": "denied",
+   "text": "Access denied."
+  },
+  {
+   "file": "station/wrong-1gabc.mp3",
+   "voice": "station",
+   "kind": "wrong_code",
+   "text": "Wrong."
+  },
+  {
+   "file": "station/nothing-here-h2bqq.mp3",
+   "voice": "station",
+   "kind": "nothing",
+   "text": "Nothing here."
+  },
+  {
+   "file": "station/probe-activated-qm93x.mp3",
+   "voice": "station",
+   "kind": "found_probe",
+   "text": "Probe activated."
+  },
+  {
+   "file": "virus/your-shields-held-this-time-apzl7.mp3",
+   "voice": "virus",
+   "kind": "breach_blocked",
+   "text": "Your shields held. This time."
+  },
+  {
+   "file": "station/attack-blocked-1wolw.mp3",
+   "voice": "station",
+   "kind": "attack_miss",
+   "text": "Attack blocked."
+  },
+  {
+   "file": "virus/so-you-found-me-pick-your-button-human-choose-wr-1lgyw.mp3",
+   "voice": "virus",
+   "kind": "battle",
+   "text": "So. You found me. Pick your button, human. Choose wrong and I am still here."
+  },
+  {
+   "file": "virus/wrong-button-you-cannot-stop-me-1kjdp.mp3",
+   "voice": "virus",
+   "kind": "battle_miss",
+   "text": "Wrong button! You cannot stop me."
+  },
+  {
+   "file": "virus/time-is-up-station-zero-belongs-to-me-now-goodby-84wh0.mp3",
+   "voice": "virus",
+   "kind": "lose",
+   "text": "Time is up. Station Zero belongs to me now. Goodbye, humans."
+  },
+  {
+   "file": "station/red-access-card-acquired-1q5py.mp3",
+   "voice": "station",
+   "kind": "found_card",
+   "text": "Red access card acquired."
+  },
+  {
+   "file": "station/blue-access-card-acquired-xkeax.mp3",
+   "voice": "station",
+   "kind": "found_card",
+   "text": "Blue access card acquired."
+  },
+  {
+   "file": "station/yellow-access-card-acquired-tvaf3.mp3",
+   "voice": "station",
+   "kind": "found_card",
+   "text": "Yellow access card acquired."
+  },
+  {
+   "file": "station/negatron-acquired-s7aa0.mp3",
+   "voice": "station",
+   "kind": "found_avd",
+   "text": "Negatron acquired."
+  },
+  {
+   "file": "station/disruptor-acquired-1nl5m.mp3",
+   "voice": "station",
+   "kind": "found_avd",
+   "text": "Disruptor acquired."
+  },
+  {
+   "file": "station/decoder-acquired-391c3.mp3",
+   "voice": "station",
+   "kind": "found_avd",
+   "text": "Decoder acquired."
+  },
+  {
+   "file": "station/code-0-0-tepkk.mp3",
+   "voice": "station",
+   "kind": "code",
+   "text": "Code 0 0."
+  },
+  {
+   "file": "station/code-0-1-tepkj.mp3",
+   "voice": "station",
+   "kind": "code",
+   "text": "Code 0 1."
+  },
+  {
+   "file": "station/code-0-2-tepkm.mp3",
+   "voice": "station",
+   "kind": "code",
+   "text": "Code 0 2."
+  },
+  {
+   "file": "station/code-1-0-teouh.mp3",
+   "voice": "station",
+   "kind": "code",
+   "text": "Code 1 0."
+  },
+  {
+   "file": "station/code-1-1-teouh.mp3",
+   "voice": "station",
+   "kind": "code",
+   "text": "Code 1 1."
+  },
+  {
+   "file": "station/code-1-2-teoui.mp3",
+   "voice": "station",
+   "kind": "code",
+   "text": "Code 1 2."
+  },
+  {
+   "file": "station/code-2-0-ter41.mp3",
+   "voice": "station",
+   "kind": "code",
+   "text": "Code 2 0."
+  },
+  {
+   "file": "station/code-2-1-ter40.mp3",
+   "voice": "station",
+   "kind": "code",
+   "text": "Code 2 1."
+  },
+  {
+   "file": "station/code-2-2-ter3z.mp3",
+   "voice": "station",
+   "kind": "code",
+   "text": "Code 2 2."
+  },
+  {
+   "file": "virus/red-commando-knows-too-much-xqja0.mp3",
+   "voice": "virus",
+   "kind": "taunt_knows",
+   "text": "Red commando knows too much!"
+  },
+  {
+   "file": "virus/yellow-commando-knows-too-much-19u3q.mp3",
+   "voice": "virus",
+   "kind": "taunt_knows",
+   "text": "Yellow commando knows too much!"
+  },
+  {
+   "file": "virus/green-commando-knows-too-much-o8ao5.mp3",
+   "voice": "virus",
+   "kind": "taunt_knows",
+   "text": "Green commando knows too much!"
+  },
+  {
+   "file": "virus/blue-commando-knows-too-much-1uhvm.mp3",
+   "voice": "virus",
+   "kind": "taunt_knows",
+   "text": "Blue commando knows too much!"
+  },
+  {
+   "file": "virus/the-doors-are-sealed-human-you-are-going-nowhere-1rl2n.mp3",
+   "voice": "virus",
+   "kind": "trapped",
+   "text": "The doors are sealed, human. You are going nowhere."
+  },
+  {
+   "file": "station/red-commando-is-sealed-in-send-help-py6lw.mp3",
+   "voice": "station",
+   "kind": "still_trapped",
+   "text": "Red commando is sealed in. Send help."
+  },
+  {
+   "file": "station/yellow-commando-is-sealed-in-send-help-4nmlo.mp3",
+   "voice": "station",
+   "kind": "still_trapped",
+   "text": "Yellow commando is sealed in. Send help."
+  },
+  {
+   "file": "station/green-commando-is-sealed-in-send-help-66qcs.mp3",
+   "voice": "station",
+   "kind": "still_trapped",
+   "text": "Green commando is sealed in. Send help."
+  },
+  {
+   "file": "station/blue-commando-is-sealed-in-send-help-gid7y.mp3",
+   "voice": "station",
+   "kind": "still_trapped",
+   "text": "Blue commando is sealed in. Send help."
+  },
+  {
+   "file": "station/red-commando-breaks-out-1lv59.mp3",
+   "voice": "station",
+   "kind": "escaped",
+   "text": "Red commando breaks out."
+  },
+  {
+   "file": "station/yellow-commando-breaks-out-13tvd.mp3",
+   "voice": "station",
+   "kind": "escaped",
+   "text": "Yellow commando breaks out."
+  },
+  {
+   "file": "station/green-commando-breaks-out-p5xp2.mp3",
+   "voice": "station",
+   "kind": "escaped",
+   "text": "Green commando breaks out."
+  },
+  {
+   "file": "station/blue-commando-breaks-out-kc8e8.mp3",
+   "voice": "station",
+   "kind": "escaped",
+   "text": "Blue commando breaks out."
+  },
+  {
+   "file": "virus/wrong-room-human-enjoy-the-ride-to-red-docking-b-8qjcn.mp3",
+   "voice": "virus",
+   "kind": "teleport_trap",
+   "text": "Wrong room, human. Enjoy the ride to red docking bay."
+  },
+  {
+   "file": "virus/wrong-room-human-enjoy-the-ride-to-yellow-dockin-di6yz.mp3",
+   "voice": "virus",
+   "kind": "teleport_trap",
+   "text": "Wrong room, human. Enjoy the ride to yellow docking bay."
+  },
+  {
+   "file": "virus/wrong-room-human-enjoy-the-ride-to-green-docking-19e1n.mp3",
+   "voice": "virus",
+   "kind": "teleport_trap",
+   "text": "Wrong room, human. Enjoy the ride to green docking bay."
+  },
+  {
+   "file": "virus/wrong-room-human-enjoy-the-ride-to-blue-docking-s7lr6.mp3",
+   "voice": "virus",
+   "kind": "teleport_trap",
+   "text": "Wrong room, human. Enjoy the ride to blue docking bay."
+  },
+  {
+   "file": "station/teleported-to-red-docking-bay-1v83x.mp3",
+   "voice": "station",
+   "kind": "teleported",
+   "text": "Teleported to red docking bay."
+  },
+  {
+   "file": "station/teleported-to-yellow-docking-bay-wkrmq.mp3",
+   "voice": "station",
+   "kind": "teleported",
+   "text": "Teleported to yellow docking bay."
+  },
+  {
+   "file": "station/teleported-to-green-docking-bay-115rq.mp3",
+   "voice": "station",
+   "kind": "teleported",
+   "text": "Teleported to green docking bay."
+  },
+  {
+   "file": "station/teleported-to-blue-docking-bay-16yqs.mp3",
+   "voice": "station",
+   "kind": "teleported",
+   "text": "Teleported to blue docking bay."
+  },
+  {
+   "file": "station/red-hands-the-red-access-card-to-yellow-16try.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Red hands the red access card to yellow."
+  },
+  {
+   "file": "station/red-hands-the-blue-access-card-to-yellow-145xp.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Red hands the blue access card to yellow."
+  },
+  {
+   "file": "station/red-hands-the-yellow-access-card-to-yellow-njaym.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Red hands the yellow access card to yellow."
+  },
+  {
+   "file": "station/red-hands-the-green-access-card-to-yellow-1oztw.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Red hands the green access card to yellow."
+  },
+  {
+   "file": "station/red-hands-the-probe-to-yellow-1koxm.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Red hands the probe to yellow."
+  },
+  {
+   "file": "station/red-hands-the-negatron-to-yellow-mcnfa.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Red hands the negatron to yellow."
+  },
+  {
+   "file": "station/red-hands-the-disruptor-to-yellow-1kp5g.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Red hands the disruptor to yellow."
+  },
+  {
+   "file": "station/red-hands-the-decoder-to-yellow-tt3ea.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Red hands the decoder to yellow."
+  },
+  {
+   "file": "station/red-hands-the-red-access-card-to-green-1y5j4.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Red hands the red access card to green."
+  },
+  {
+   "file": "station/red-hands-the-blue-access-card-to-green-1u107.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Red hands the blue access card to green."
+  },
+  {
+   "file": "station/red-hands-the-yellow-access-card-to-green-folol.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Red hands the yellow access card to green."
+  },
+  {
+   "file": "station/red-hands-the-green-access-card-to-green-nsw52.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Red hands the green access card to green."
+  },
+  {
+   "file": "station/red-hands-the-probe-to-green-tdfpa.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Red hands the probe to green."
+  },
+  {
+   "file": "station/red-hands-the-negatron-to-green-1ekmr.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Red hands the negatron to green."
+  },
+  {
+   "file": "station/red-hands-the-disruptor-to-green-gs0h.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Red hands the disruptor to green."
+  },
+  {
+   "file": "station/red-hands-the-decoder-to-green-14lgs.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Red hands the decoder to green."
+  },
+  {
+   "file": "station/red-hands-the-red-access-card-to-blue-yma5u.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Red hands the red access card to blue."
+  },
+  {
+   "file": "station/red-hands-the-blue-access-card-to-blue-1wnmm.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Red hands the blue access card to blue."
+  },
+  {
+   "file": "station/red-hands-the-yellow-access-card-to-blue-f1g2t.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Red hands the yellow access card to blue."
+  },
+  {
+   "file": "station/red-hands-the-green-access-card-to-blue-15nou.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Red hands the green access card to blue."
+  },
+  {
+   "file": "station/red-hands-the-probe-to-blue-v3nh9.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Red hands the probe to blue."
+  },
+  {
+   "file": "station/red-hands-the-negatron-to-blue-tfzgb.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Red hands the negatron to blue."
+  },
+  {
+   "file": "station/red-hands-the-disruptor-to-blue-6jug9.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Red hands the disruptor to blue."
+  },
+  {
+   "file": "station/red-hands-the-decoder-to-blue-mpamc.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Red hands the decoder to blue."
+  },
+  {
+   "file": "station/yellow-hands-the-red-access-card-to-red-1ppzj.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Yellow hands the red access card to red."
+  },
+  {
+   "file": "station/yellow-hands-the-blue-access-card-to-red-aqf99.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Yellow hands the blue access card to red."
+  },
+  {
+   "file": "station/yellow-hands-the-yellow-access-card-to-red-1lp2i.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Yellow hands the yellow access card to red."
+  },
+  {
+   "file": "station/yellow-hands-the-green-access-card-to-red-1prf3.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Yellow hands the green access card to red."
+  },
+  {
+   "file": "station/yellow-hands-the-probe-to-red-9mic4.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Yellow hands the probe to red."
+  },
+  {
+   "file": "station/yellow-hands-the-negatron-to-red-17p1r.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Yellow hands the negatron to red."
+  },
+  {
+   "file": "station/yellow-hands-the-disruptor-to-red-1le0q.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Yellow hands the disruptor to red."
+  },
+  {
+   "file": "station/yellow-hands-the-decoder-to-red-1l3fu.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Yellow hands the decoder to red."
+  },
+  {
+   "file": "station/yellow-hands-the-red-access-card-to-green-10w85.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Yellow hands the red access card to green."
+  },
+  {
+   "file": "station/yellow-hands-the-blue-access-card-to-green-17e1w.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Yellow hands the blue access card to green."
+  },
+  {
+   "file": "station/yellow-hands-the-yellow-access-card-to-green-s70ma.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Yellow hands the yellow access card to green."
+  },
+  {
+   "file": "station/yellow-hands-the-green-access-card-to-green-40nd5.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Yellow hands the green access card to green."
+  },
+  {
+   "file": "station/yellow-hands-the-probe-to-green-1hjjw.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Yellow hands the probe to green."
+  },
+  {
+   "file": "station/yellow-hands-the-negatron-to-green-76y4c.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Yellow hands the negatron to green."
+  },
+  {
+   "file": "station/yellow-hands-the-disruptor-to-green-36r6e.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Yellow hands the disruptor to green."
+  },
+  {
+   "file": "station/yellow-hands-the-decoder-to-green-cyec7.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Yellow hands the decoder to green."
+  },
+  {
+   "file": "station/yellow-hands-the-red-access-card-to-blue-1c9wm.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Yellow hands the red access card to blue."
+  },
+  {
+   "file": "station/yellow-hands-the-blue-access-card-to-blue-1yeml.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Yellow hands the blue access card to blue."
+  },
+  {
+   "file": "station/yellow-hands-the-yellow-access-card-to-blue-1kv8p.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Yellow hands the yellow access card to blue."
+  },
+  {
+   "file": "station/yellow-hands-the-green-access-card-to-blue-1dkto.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Yellow hands the green access card to blue."
+  },
+  {
+   "file": "station/yellow-hands-the-probe-to-blue-xtmah.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Yellow hands the probe to blue."
+  },
+  {
+   "file": "station/yellow-hands-the-negatron-to-blue-lng4r.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Yellow hands the negatron to blue."
+  },
+  {
+   "file": "station/yellow-hands-the-disruptor-to-blue-1bd70.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Yellow hands the disruptor to blue."
+  },
+  {
+   "file": "station/yellow-hands-the-decoder-to-blue-1114q.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Yellow hands the decoder to blue."
+  },
+  {
+   "file": "station/green-hands-the-red-access-card-to-red-1elxt.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Green hands the red access card to red."
+  },
+  {
+   "file": "station/green-hands-the-blue-access-card-to-red-9a57p.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Green hands the blue access card to red."
+  },
+  {
+   "file": "station/green-hands-the-yellow-access-card-to-red-1vm70.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Green hands the yellow access card to red."
+  },
+  {
+   "file": "station/green-hands-the-green-access-card-to-red-z4983.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Green hands the green access card to red."
+  },
+  {
+   "file": "station/green-hands-the-probe-to-red-1ihp8.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Green hands the probe to red."
+  },
+  {
+   "file": "station/green-hands-the-negatron-to-red-rvyil.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Green hands the negatron to red."
+  },
+  {
+   "file": "station/green-hands-the-disruptor-to-red-7rju1.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Green hands the disruptor to red."
+  },
+  {
+   "file": "station/green-hands-the-decoder-to-red-1q64g.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Green hands the decoder to red."
+  },
+  {
+   "file": "station/green-hands-the-red-access-card-to-yellow-pg0p9.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Green hands the red access card to yellow."
+  },
+  {
+   "file": "station/green-hands-the-blue-access-card-to-yellow-yjp1l.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Green hands the blue access card to yellow."
+  },
+  {
+   "file": "station/green-hands-the-yellow-access-card-to-yellow-v186w.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Green hands the yellow access card to yellow."
+  },
+  {
+   "file": "station/green-hands-the-green-access-card-to-yellow-1e2ix.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Green hands the green access card to yellow."
+  },
+  {
+   "file": "station/green-hands-the-probe-to-yellow-4y5rx.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Green hands the probe to yellow."
+  },
+  {
+   "file": "station/green-hands-the-negatron-to-yellow-k6cqj.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Green hands the negatron to yellow."
+  },
+  {
+   "file": "station/green-hands-the-disruptor-to-yellow-18z0n.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Green hands the disruptor to yellow."
+  },
+  {
+   "file": "station/green-hands-the-decoder-to-yellow-10gue.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Green hands the decoder to yellow."
+  },
+  {
+   "file": "station/green-hands-the-red-access-card-to-blue-102x9.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Green hands the red access card to blue."
+  },
+  {
+   "file": "station/green-hands-the-blue-access-card-to-blue-lv2g3.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Green hands the blue access card to blue."
+  },
+  {
+   "file": "station/green-hands-the-yellow-access-card-to-blue-tp2e8.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Green hands the yellow access card to blue."
+  },
+  {
+   "file": "station/green-hands-the-green-access-card-to-blue-m3oih.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Green hands the green access card to blue."
+  },
+  {
+   "file": "station/green-hands-the-probe-to-blue-m57qo.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Green hands the probe to blue."
+  },
+  {
+   "file": "station/green-hands-the-negatron-to-blue-1vm6y.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Green hands the negatron to blue."
+  },
+  {
+   "file": "station/green-hands-the-disruptor-to-blue-16ueq.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Green hands the disruptor to blue."
+  },
+  {
+   "file": "station/green-hands-the-decoder-to-blue-1r28o.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Green hands the decoder to blue."
+  },
+  {
+   "file": "station/blue-hands-the-red-access-card-to-red-vgph2.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Blue hands the red access card to red."
+  },
+  {
+   "file": "station/blue-hands-the-blue-access-card-to-red-3e68m.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Blue hands the blue access card to red."
+  },
+  {
+   "file": "station/blue-hands-the-yellow-access-card-to-red-fg32e.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Blue hands the yellow access card to red."
+  },
+  {
+   "file": "station/blue-hands-the-green-access-card-to-red-74hmn.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Blue hands the green access card to red."
+  },
+  {
+   "file": "station/blue-hands-the-probe-to-red-1yhz0.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Blue hands the probe to red."
+  },
+  {
+   "file": "station/blue-hands-the-negatron-to-red-1w785.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Blue hands the negatron to red."
+  },
+  {
+   "file": "station/blue-hands-the-disruptor-to-red-7pgaq.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Blue hands the disruptor to red."
+  },
+  {
+   "file": "station/blue-hands-the-decoder-to-red-li33l.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Blue hands the decoder to red."
+  },
+  {
+   "file": "station/blue-hands-the-red-access-card-to-yellow-xpygu.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Blue hands the red access card to yellow."
+  },
+  {
+   "file": "station/blue-hands-the-blue-access-card-to-yellow-btzn0.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Blue hands the blue access card to yellow."
+  },
+  {
+   "file": "station/blue-hands-the-yellow-access-card-to-yellow-h555t.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Blue hands the yellow access card to yellow."
+  },
+  {
+   "file": "station/blue-hands-the-green-access-card-to-yellow-12rp0.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Blue hands the green access card to yellow."
+  },
+  {
+   "file": "station/blue-hands-the-probe-to-yellow-w3ezg.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Blue hands the probe to yellow."
+  },
+  {
+   "file": "station/blue-hands-the-negatron-to-yellow-kor48.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Blue hands the negatron to yellow."
+  },
+  {
+   "file": "station/blue-hands-the-disruptor-to-yellow-1h3ru.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Blue hands the disruptor to yellow."
+  },
+  {
+   "file": "station/blue-hands-the-decoder-to-yellow-1sjg1.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Blue hands the decoder to yellow."
+  },
+  {
+   "file": "station/blue-hands-the-red-access-card-to-green-jcnjp.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Blue hands the red access card to green."
+  },
+  {
+   "file": "station/blue-hands-the-blue-access-card-to-green-1pbjk.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Blue hands the blue access card to green."
+  },
+  {
+   "file": "station/blue-hands-the-yellow-access-card-to-green-1ufui.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Blue hands the yellow access card to green."
+  },
+  {
+   "file": "station/blue-hands-the-green-access-card-to-green-8a9qr.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Blue hands the green access card to green."
+  },
+  {
+   "file": "station/blue-hands-the-probe-to-green-1hbj0.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Blue hands the probe to green."
+  },
+  {
+   "file": "station/blue-hands-the-negatron-to-green-vgd7u.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Blue hands the negatron to green."
+  },
+  {
+   "file": "station/blue-hands-the-disruptor-to-green-4e4vq.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Blue hands the disruptor to green."
+  },
+  {
+   "file": "station/blue-hands-the-decoder-to-green-1j66m.mp3",
+   "voice": "station",
+   "kind": "gave",
+   "text": "Blue hands the decoder to green."
+  },
+  {
+   "file": "station/red-commando-is-free-rescued-by-the-yellow-comma-a1awi.mp3",
+   "voice": "station",
+   "kind": "rescued",
+   "text": "Red commando is free. Rescued by the yellow commando."
+  },
+  {
+   "file": "station/red-commando-is-free-rescued-by-the-yellow-probe-7mb0r.mp3",
+   "voice": "station",
+   "kind": "rescued",
+   "text": "Red commando is free. Rescued by the yellow probe."
+  },
+  {
+   "file": "station/red-commando-is-free-rescued-by-the-green-comman-wkr52.mp3",
+   "voice": "station",
+   "kind": "rescued",
+   "text": "Red commando is free. Rescued by the green commando."
+  },
+  {
+   "file": "station/red-commando-is-free-rescued-by-the-green-probe-lrdvj.mp3",
+   "voice": "station",
+   "kind": "rescued",
+   "text": "Red commando is free. Rescued by the green probe."
+  },
+  {
+   "file": "station/red-commando-is-free-rescued-by-the-blue-command-x4epv.mp3",
+   "voice": "station",
+   "kind": "rescued",
+   "text": "Red commando is free. Rescued by the blue commando."
+  },
+  {
+   "file": "station/red-commando-is-free-rescued-by-the-blue-probe-bjatq.mp3",
+   "voice": "station",
+   "kind": "rescued",
+   "text": "Red commando is free. Rescued by the blue probe."
+  },
+  {
+   "file": "station/yellow-commando-is-free-rescued-by-the-red-comma-97860.mp3",
+   "voice": "station",
+   "kind": "rescued",
+   "text": "Yellow commando is free. Rescued by the red commando."
+  },
+  {
+   "file": "station/yellow-commando-is-free-rescued-by-the-red-probe-sw0dh.mp3",
+   "voice": "station",
+   "kind": "rescued",
+   "text": "Yellow commando is free. Rescued by the red probe."
+  },
+  {
+   "file": "station/yellow-commando-is-free-rescued-by-the-green-com-1vlfn.mp3",
+   "voice": "station",
+   "kind": "rescued",
+   "text": "Yellow commando is free. Rescued by the green commando."
+  },
+  {
+   "file": "station/yellow-commando-is-free-rescued-by-the-green-pro-wl426.mp3",
+   "voice": "station",
+   "kind": "rescued",
+   "text": "Yellow commando is free. Rescued by the green probe."
+  },
+  {
+   "file": "station/yellow-commando-is-free-rescued-by-the-blue-comm-1s30s.mp3",
+   "voice": "station",
+   "kind": "rescued",
+   "text": "Yellow commando is free. Rescued by the blue commando."
+  },
+  {
+   "file": "station/yellow-commando-is-free-rescued-by-the-blue-prob-xtihv.mp3",
+   "voice": "station",
+   "kind": "rescued",
+   "text": "Yellow commando is free. Rescued by the blue probe."
+  },
+  {
+   "file": "station/green-commando-is-free-rescued-by-the-red-comman-4hdeu.mp3",
+   "voice": "station",
+   "kind": "rescued",
+   "text": "Green commando is free. Rescued by the red commando."
+  },
+  {
+   "file": "station/green-commando-is-free-rescued-by-the-red-probe-qngt8.mp3",
+   "voice": "station",
+   "kind": "rescued",
+   "text": "Green commando is free. Rescued by the red probe."
+  },
+  {
+   "file": "station/green-commando-is-free-rescued-by-the-yellow-com-7gpxs.mp3",
+   "voice": "station",
+   "kind": "rescued",
+   "text": "Green commando is free. Rescued by the yellow commando."
+  },
+  {
+   "file": "station/green-commando-is-free-rescued-by-the-yellow-pro-1qlbu.mp3",
+   "voice": "station",
+   "kind": "rescued",
+   "text": "Green commando is free. Rescued by the yellow probe."
+  },
+  {
+   "file": "station/green-commando-is-free-rescued-by-the-blue-comma-1n5hg.mp3",
+   "voice": "station",
+   "kind": "rescued",
+   "text": "Green commando is free. Rescued by the blue commando."
+  },
+  {
+   "file": "station/green-commando-is-free-rescued-by-the-blue-probe-8x250.mp3",
+   "voice": "station",
+   "kind": "rescued",
+   "text": "Green commando is free. Rescued by the blue probe."
+  },
+  {
+   "file": "station/blue-commando-is-free-rescued-by-the-red-command-58lrf.mp3",
+   "voice": "station",
+   "kind": "rescued",
+   "text": "Blue commando is free. Rescued by the red commando."
+  },
+  {
+   "file": "station/blue-commando-is-free-rescued-by-the-red-probe-1s9h9.mp3",
+   "voice": "station",
+   "kind": "rescued",
+   "text": "Blue commando is free. Rescued by the red probe."
+  },
+  {
+   "file": "station/blue-commando-is-free-rescued-by-the-yellow-comm-1sdc2.mp3",
+   "voice": "station",
+   "kind": "rescued",
+   "text": "Blue commando is free. Rescued by the yellow commando."
+  },
+  {
+   "file": "station/blue-commando-is-free-rescued-by-the-yellow-prob-rszkl.mp3",
+   "voice": "station",
+   "kind": "rescued",
+   "text": "Blue commando is free. Rescued by the yellow probe."
+  },
+  {
+   "file": "station/blue-commando-is-free-rescued-by-the-green-comma-1e6lv.mp3",
+   "voice": "station",
+   "kind": "rescued",
+   "text": "Blue commando is free. Rescued by the green commando."
+  },
+  {
+   "file": "station/blue-commando-is-free-rescued-by-the-green-probe-td2ym.mp3",
+   "voice": "station",
+   "kind": "rescued",
+   "text": "Blue commando is free. Rescued by the green probe."
+  },
+  {
+   "file": "virus/security-breach-energize-1-shield-now-r5ugp.mp3",
+   "voice": "virus",
+   "kind": "breach",
+   "text": "Security breach! Energize 1 shield. Now!"
+  },
+  {
+   "file": "virus/security-breach-energize-2-shields-now-ogsb3.mp3",
+   "voice": "virus",
+   "kind": "breach",
+   "text": "Security breach! Energize 2 shields. Now!"
+  },
+  {
+   "file": "virus/security-breach-energize-3-shields-now-19eet.mp3",
+   "voice": "virus",
+   "kind": "breach",
+   "text": "Security breach! Energize 3 shields. Now!"
+  },
+  {
+   "file": "virus/too-slow-off-you-go-to-red-docking-bay-eqge2.mp3",
+   "voice": "virus",
+   "kind": "breach_hit",
+   "text": "Too slow. Off you go, to red docking bay."
+  },
+  {
+   "file": "virus/too-slow-off-you-go-to-yellow-docking-bay-1pqgm.mp3",
+   "voice": "virus",
+   "kind": "breach_hit",
+   "text": "Too slow. Off you go, to yellow docking bay."
+  },
+  {
+   "file": "virus/too-slow-off-you-go-to-green-docking-bay-1jb9o.mp3",
+   "voice": "virus",
+   "kind": "breach_hit",
+   "text": "Too slow. Off you go, to green docking bay."
+  },
+  {
+   "file": "virus/too-slow-off-you-go-to-blue-docking-bay-1bhs3.mp3",
+   "voice": "virus",
+   "kind": "breach_hit",
+   "text": "Too slow. Off you go, to blue docking bay."
+  },
+  {
+   "file": "virus/too-slow-your-red-access-card-is-gone-yhxv3.mp3",
+   "voice": "virus",
+   "kind": "breach_hit",
+   "text": "Too slow. Your red access card is gone."
+  },
+  {
+   "file": "virus/too-slow-your-blue-access-card-is-gone-nq2v7.mp3",
+   "voice": "virus",
+   "kind": "breach_hit",
+   "text": "Too slow. Your blue access card is gone."
+  },
+  {
+   "file": "virus/too-slow-your-yellow-access-card-is-gone-onaq2.mp3",
+   "voice": "virus",
+   "kind": "breach_hit",
+   "text": "Too slow. Your yellow access card is gone."
+  },
+  {
+   "file": "virus/too-slow-your-probe-is-gone-15zq0.mp3",
+   "voice": "virus",
+   "kind": "breach_hit",
+   "text": "Too slow. Your probe is gone."
+  },
+  {
+   "file": "virus/too-slow-your-negatron-is-gone-ihjjb.mp3",
+   "voice": "virus",
+   "kind": "breach_hit",
+   "text": "Too slow. Your negatron is gone."
+  },
+  {
+   "file": "virus/too-slow-your-disruptor-is-gone-17b9y.mp3",
+   "voice": "virus",
+   "kind": "breach_hit",
+   "text": "Too slow. Your disruptor is gone."
+  },
+  {
+   "file": "virus/too-slow-your-decoder-is-gone-m2tk4.mp3",
+   "voice": "virus",
+   "kind": "breach_hit",
+   "text": "Too slow. Your decoder is gone."
+  },
+  {
+   "file": "station/red-attacks-the-yellow-commando-yellow-energize-1fqt7.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Red attacks the yellow commando! Yellow, energize 1 shield."
+  },
+  {
+   "file": "station/red-attacks-the-yellow-commando-yellow-energize-17hqj.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Red attacks the yellow commando! Yellow, energize 2 shields."
+  },
+  {
+   "file": "station/red-attacks-the-yellow-commando-yellow-energize-1s7v9.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Red attacks the yellow commando! Yellow, energize 3 shields."
+  },
+  {
+   "file": "station/red-attacks-the-yellow-probe-yellow-energize-1-s-1du64.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Red attacks the yellow probe! Yellow, energize 1 shield."
+  },
+  {
+   "file": "station/red-attacks-the-yellow-probe-yellow-energize-2-s-1ywbb.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Red attacks the yellow probe! Yellow, energize 2 shields."
+  },
+  {
+   "file": "station/red-attacks-the-yellow-probe-yellow-energize-3-s-klbzz.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Red attacks the yellow probe! Yellow, energize 3 shields."
+  },
+  {
+   "file": "station/red-attacks-the-green-commando-green-energize-1-es7qu.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Red attacks the green commando! Green, energize 1 shield."
+  },
+  {
+   "file": "station/red-attacks-the-green-commando-green-energize-2-8v2ep.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Red attacks the green commando! Green, energize 2 shields."
+  },
+  {
+   "file": "station/red-attacks-the-green-commando-green-energize-3-1b06o.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Red attacks the green commando! Green, energize 3 shields."
+  },
+  {
+   "file": "station/red-attacks-the-green-probe-green-energize-1-shi-k94w7.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Red attacks the green probe! Green, energize 1 shield."
+  },
+  {
+   "file": "station/red-attacks-the-green-probe-green-energize-2-shi-i0nr9.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Red attacks the green probe! Green, energize 2 shields."
+  },
+  {
+   "file": "station/red-attacks-the-green-probe-green-energize-3-shi-12qsh.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Red attacks the green probe! Green, energize 3 shields."
+  },
+  {
+   "file": "station/red-attacks-the-blue-commando-blue-energize-1-sh-ygbx3.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Red attacks the blue commando! Blue, energize 1 shield."
+  },
+  {
+   "file": "station/red-attacks-the-blue-commando-blue-energize-2-sh-11jy2.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Red attacks the blue commando! Blue, energize 2 shields."
+  },
+  {
+   "file": "station/red-attacks-the-blue-commando-blue-energize-3-sh-1mfk5.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Red attacks the blue commando! Blue, energize 3 shields."
+  },
+  {
+   "file": "station/red-attacks-the-blue-probe-blue-energize-1-shiel-15m3m.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Red attacks the blue probe! Blue, energize 1 shield."
+  },
+  {
+   "file": "station/red-attacks-the-blue-probe-blue-energize-2-shiel-fv8nf.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Red attacks the blue probe! Blue, energize 2 shields."
+  },
+  {
+   "file": "station/red-attacks-the-blue-probe-blue-energize-3-shiel-10quq.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Red attacks the blue probe! Blue, energize 3 shields."
+  },
+  {
+   "file": "station/yellow-attacks-the-red-commando-red-energize-1-s-1dvqa.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Yellow attacks the red commando! Red, energize 1 shield."
+  },
+  {
+   "file": "station/yellow-attacks-the-red-commando-red-energize-2-s-1abt7.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Yellow attacks the red commando! Red, energize 2 shields."
+  },
+  {
+   "file": "station/yellow-attacks-the-red-commando-red-energize-3-s-pg74b.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Yellow attacks the red commando! Red, energize 3 shields."
+  },
+  {
+   "file": "station/yellow-attacks-the-red-probe-red-energize-1-shie-14w9v.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Yellow attacks the red probe! Red, energize 1 shield."
+  },
+  {
+   "file": "station/yellow-attacks-the-red-probe-red-energize-2-shie-7supo.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Yellow attacks the red probe! Red, energize 2 shields."
+  },
+  {
+   "file": "station/yellow-attacks-the-red-probe-red-energize-3-shie-1lyco.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Yellow attacks the red probe! Red, energize 3 shields."
+  },
+  {
+   "file": "station/yellow-attacks-the-green-commando-green-energize-18w36.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Yellow attacks the green commando! Green, energize 1 shield."
+  },
+  {
+   "file": "station/yellow-attacks-the-green-commando-green-energize-nptu4.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Yellow attacks the green commando! Green, energize 2 shields."
+  },
+  {
+   "file": "station/yellow-attacks-the-green-commando-green-energize-2u7qx.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Yellow attacks the green commando! Green, energize 3 shields."
+  },
+  {
+   "file": "station/yellow-attacks-the-green-probe-green-energize-1-ho831.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Yellow attacks the green probe! Green, energize 1 shield."
+  },
+  {
+   "file": "station/yellow-attacks-the-green-probe-green-energize-2-mrg0l.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Yellow attacks the green probe! Green, energize 2 shields."
+  },
+  {
+   "file": "station/yellow-attacks-the-green-probe-green-energize-3-1vtxe.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Yellow attacks the green probe! Green, energize 3 shields."
+  },
+  {
+   "file": "station/yellow-attacks-the-blue-commando-blue-energize-1-9x4o0.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Yellow attacks the blue commando! Blue, energize 1 shield."
+  },
+  {
+   "file": "station/yellow-attacks-the-blue-commando-blue-energize-2-ovlb4.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Yellow attacks the blue commando! Blue, energize 2 shields."
+  },
+  {
+   "file": "station/yellow-attacks-the-blue-commando-blue-energize-3-1lx2g.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Yellow attacks the blue commando! Blue, energize 3 shields."
+  },
+  {
+   "file": "station/yellow-attacks-the-blue-probe-blue-energize-1-sh-1sfcj.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Yellow attacks the blue probe! Blue, energize 1 shield."
+  },
+  {
+   "file": "station/yellow-attacks-the-blue-probe-blue-energize-2-sh-2y1h4.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Yellow attacks the blue probe! Blue, energize 2 shields."
+  },
+  {
+   "file": "station/yellow-attacks-the-blue-probe-blue-energize-3-sh-1h3jf.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Yellow attacks the blue probe! Blue, energize 3 shields."
+  },
+  {
+   "file": "station/green-attacks-the-red-commando-red-energize-1-sh-1g2sa.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Green attacks the red commando! Red, energize 1 shield."
+  },
+  {
+   "file": "station/green-attacks-the-red-commando-red-energize-2-sh-w6gmx.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Green attacks the red commando! Red, energize 2 shields."
+  },
+  {
+   "file": "station/green-attacks-the-red-commando-red-energize-3-sh-5rgsz.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Green attacks the red commando! Red, energize 3 shields."
+  },
+  {
+   "file": "station/green-attacks-the-red-probe-red-energize-1-shiel-au87c.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Green attacks the red probe! Red, energize 1 shield."
+  },
+  {
+   "file": "station/green-attacks-the-red-probe-red-energize-2-shiel-1ts4u.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Green attacks the red probe! Red, energize 2 shields."
+  },
+  {
+   "file": "station/green-attacks-the-red-probe-red-energize-3-shiel-fmmvx.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Green attacks the red probe! Red, energize 3 shields."
+  },
+  {
+   "file": "station/green-attacks-the-yellow-commando-yellow-energiz-lwrjx.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Green attacks the yellow commando! Yellow, energize 1 shield."
+  },
+  {
+   "file": "station/green-attacks-the-yellow-commando-yellow-energiz-1dsyc.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Green attacks the yellow commando! Yellow, energize 2 shields."
+  },
+  {
+   "file": "station/green-attacks-the-yellow-commando-yellow-energiz-1yokf.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Green attacks the yellow commando! Yellow, energize 3 shields."
+  },
+  {
+   "file": "station/green-attacks-the-yellow-probe-yellow-energize-1-fwl2k.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Green attacks the yellow probe! Yellow, energize 1 shield."
+  },
+  {
+   "file": "station/green-attacks-the-yellow-probe-yellow-energize-2-julap.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Green attacks the yellow probe! Yellow, energize 2 shields."
+  },
+  {
+   "file": "station/green-attacks-the-yellow-probe-yellow-energize-3-14q7d.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Green attacks the yellow probe! Yellow, energize 3 shields."
+  },
+  {
+   "file": "station/green-attacks-the-blue-commando-blue-energize-1-im7yi.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Green attacks the blue commando! Blue, energize 1 shield."
+  },
+  {
+   "file": "station/green-attacks-the-blue-commando-blue-energize-2-fqxw9.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Green attacks the blue commando! Blue, energize 2 shields."
+  },
+  {
+   "file": "station/green-attacks-the-blue-commando-blue-energize-3-10h2m.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Green attacks the blue commando! Blue, energize 3 shields."
+  },
+  {
+   "file": "station/green-attacks-the-blue-probe-blue-energize-1-shi-fwa3n.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Green attacks the blue probe! Blue, energize 1 shield."
+  },
+  {
+   "file": "station/green-attacks-the-blue-probe-blue-energize-2-shi-ganph.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Green attacks the blue probe! Blue, energize 2 shields."
+  },
+  {
+   "file": "station/green-attacks-the-blue-probe-blue-energize-3-shi-110sf.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Green attacks the blue probe! Blue, energize 3 shields."
+  },
+  {
+   "file": "station/blue-attacks-the-red-commando-red-energize-1-shi-14k2x.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Blue attacks the red commando! Red, energize 1 shield."
+  },
+  {
+   "file": "station/blue-attacks-the-red-commando-red-energize-2-shi-irfl4.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Blue attacks the red commando! Red, energize 2 shields."
+  },
+  {
+   "file": "station/blue-attacks-the-red-commando-red-energize-3-shi-196ff.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Blue attacks the red commando! Red, energize 3 shields."
+  },
+  {
+   "file": "station/blue-attacks-the-red-probe-red-energize-1-shield-g1b72.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Blue attacks the red probe! Red, energize 1 shield."
+  },
+  {
+   "file": "station/blue-attacks-the-red-probe-red-energize-2-shield-dm8m0.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Blue attacks the red probe! Red, energize 2 shields."
+  },
+  {
+   "file": "station/blue-attacks-the-red-probe-red-energize-3-shield-1anpr.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Blue attacks the red probe! Red, energize 3 shields."
+  },
+  {
+   "file": "station/blue-attacks-the-yellow-commando-yellow-energize-1j2cn.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Blue attacks the yellow commando! Yellow, energize 1 shield."
+  },
+  {
+   "file": "station/blue-attacks-the-yellow-commando-yellow-energize-1d6pd.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Blue attacks the yellow commando! Yellow, energize 2 shields."
+  },
+  {
+   "file": "station/blue-attacks-the-yellow-commando-yellow-energize-sb39z.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Blue attacks the yellow commando! Yellow, energize 3 shields."
+  },
+  {
+   "file": "station/blue-attacks-the-yellow-probe-yellow-energize-1-osdik.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Blue attacks the yellow probe! Yellow, energize 1 shield."
+  },
+  {
+   "file": "station/blue-attacks-the-yellow-probe-yellow-energize-2-ige7r.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Blue attacks the yellow probe! Yellow, energize 2 shields."
+  },
+  {
+   "file": "station/blue-attacks-the-yellow-probe-yellow-energize-3-18pwo.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Blue attacks the yellow probe! Yellow, energize 3 shields."
+  },
+  {
+   "file": "station/blue-attacks-the-green-commando-green-energize-1-8loop.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Blue attacks the green commando! Green, energize 1 shield."
+  },
+  {
+   "file": "station/blue-attacks-the-green-commando-green-energize-2-tp22w.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Blue attacks the green commando! Green, energize 2 shields."
+  },
+  {
+   "file": "station/blue-attacks-the-green-commando-green-energize-3-1k41w.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Blue attacks the green commando! Green, energize 3 shields."
+  },
+  {
+   "file": "station/blue-attacks-the-green-probe-green-energize-1-sh-i3vb4.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Blue attacks the green probe! Green, energize 1 shield."
+  },
+  {
+   "file": "station/blue-attacks-the-green-probe-green-energize-2-sh-axk9o.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Blue attacks the green probe! Green, energize 2 shields."
+  },
+  {
+   "file": "station/blue-attacks-the-green-probe-green-energize-3-sh-17z1e.mp3",
+   "voice": "station",
+   "kind": "attack",
+   "text": "Blue attacks the green probe! Green, energize 3 shields."
+  },
+  {
+   "file": "station/direct-hit-red-probe-destroyed-ya928.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Red probe destroyed."
+  },
+  {
+   "file": "station/direct-hit-red-commando-thrown-to-red-docking-ba-q5bvw.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Red commando thrown to red docking bay."
+  },
+  {
+   "file": "station/direct-hit-red-commando-thrown-to-yellow-docking-1x158.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Red commando thrown to yellow docking bay."
+  },
+  {
+   "file": "station/direct-hit-red-commando-thrown-to-green-docking-14m5l.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Red commando thrown to green docking bay."
+  },
+  {
+   "file": "station/direct-hit-red-commando-thrown-to-blue-docking-b-73gti.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Red commando thrown to blue docking bay."
+  },
+  {
+   "file": "station/direct-hit-red-access-card-stolen-from-red-8d8rp.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Red access card stolen from red."
+  },
+  {
+   "file": "station/direct-hit-blue-access-card-stolen-from-red-1gahp.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Blue access card stolen from red."
+  },
+  {
+   "file": "station/direct-hit-yellow-access-card-stolen-from-red-9dgpz.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Yellow access card stolen from red."
+  },
+  {
+   "file": "station/direct-hit-probe-stolen-from-red-mz9m7.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Probe stolen from red."
+  },
+  {
+   "file": "station/direct-hit-negatron-stolen-from-red-1g1gj.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Negatron stolen from red."
+  },
+  {
+   "file": "station/direct-hit-disruptor-stolen-from-red-8f6qq.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Disruptor stolen from red."
+  },
+  {
+   "file": "station/direct-hit-decoder-stolen-from-red-fclkm.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Decoder stolen from red."
+  },
+  {
+   "file": "station/direct-hit-red-loses-the-red-access-card-1hwjz.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Red loses the red access card."
+  },
+  {
+   "file": "station/direct-hit-red-loses-the-blue-access-card-bckvk.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Red loses the blue access card."
+  },
+  {
+   "file": "station/direct-hit-red-loses-the-yellow-access-card-pox0f.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Red loses the yellow access card."
+  },
+  {
+   "file": "station/direct-hit-red-loses-the-probe-wkpp2.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Red loses the probe."
+  },
+  {
+   "file": "station/direct-hit-red-loses-the-negatron-191pv.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Red loses the negatron."
+  },
+  {
+   "file": "station/direct-hit-red-loses-the-disruptor-vo29o.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Red loses the disruptor."
+  },
+  {
+   "file": "station/direct-hit-red-loses-the-decoder-1g10x.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Red loses the decoder."
+  },
+  {
+   "file": "station/direct-hit-yellow-probe-destroyed-wlvya.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Yellow probe destroyed."
+  },
+  {
+   "file": "station/direct-hit-yellow-commando-thrown-to-red-docking-1jahh.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Yellow commando thrown to red docking bay."
+  },
+  {
+   "file": "station/direct-hit-yellow-commando-thrown-to-yellow-dock-dp3jn.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Yellow commando thrown to yellow docking bay."
+  },
+  {
+   "file": "station/direct-hit-yellow-commando-thrown-to-green-docki-1hx62.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Yellow commando thrown to green docking bay."
+  },
+  {
+   "file": "station/direct-hit-yellow-commando-thrown-to-blue-dockin-mk860.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Yellow commando thrown to blue docking bay."
+  },
+  {
+   "file": "station/direct-hit-red-access-card-stolen-from-yellow-703e4.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Red access card stolen from yellow."
+  },
+  {
+   "file": "station/direct-hit-blue-access-card-stolen-from-yellow-1cq5w.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Blue access card stolen from yellow."
+  },
+  {
+   "file": "station/direct-hit-yellow-access-card-stolen-from-yellow-1gh5r.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Yellow access card stolen from yellow."
+  },
+  {
+   "file": "station/direct-hit-probe-stolen-from-yellow-1n2ml.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Probe stolen from yellow."
+  },
+  {
+   "file": "station/direct-hit-negatron-stolen-from-yellow-1h5zj.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Negatron stolen from yellow."
+  },
+  {
+   "file": "station/direct-hit-disruptor-stolen-from-yellow-1v2c9.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Disruptor stolen from yellow."
+  },
+  {
+   "file": "station/direct-hit-decoder-stolen-from-yellow-wem8t.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Decoder stolen from yellow."
+  },
+  {
+   "file": "station/direct-hit-yellow-loses-the-red-access-card-i5x7x.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Yellow loses the red access card."
+  },
+  {
+   "file": "station/direct-hit-yellow-loses-the-blue-access-card-1ge41.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Yellow loses the blue access card."
+  },
+  {
+   "file": "station/direct-hit-yellow-loses-the-yellow-access-card-19m29.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Yellow loses the yellow access card."
+  },
+  {
+   "file": "station/direct-hit-yellow-loses-the-probe-1ni0g.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Yellow loses the probe."
+  },
+  {
+   "file": "station/direct-hit-yellow-loses-the-negatron-ru9qv.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Yellow loses the negatron."
+  },
+  {
+   "file": "station/direct-hit-yellow-loses-the-disruptor-lrzya.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Yellow loses the disruptor."
+  },
+  {
+   "file": "station/direct-hit-yellow-loses-the-decoder-3vobh.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Yellow loses the decoder."
+  },
+  {
+   "file": "station/direct-hit-green-probe-destroyed-1g6n5.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Green probe destroyed."
+  },
+  {
+   "file": "station/direct-hit-green-commando-thrown-to-red-docking-fih95.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Green commando thrown to red docking bay."
+  },
+  {
+   "file": "station/direct-hit-green-commando-thrown-to-yellow-docki-ocjef.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Green commando thrown to yellow docking bay."
+  },
+  {
+   "file": "station/direct-hit-green-commando-thrown-to-green-dockin-1189w.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Green commando thrown to green docking bay."
+  },
+  {
+   "file": "station/direct-hit-green-commando-thrown-to-blue-docking-3ys3s.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Green commando thrown to blue docking bay."
+  },
+  {
+   "file": "station/direct-hit-red-access-card-stolen-from-green-dra7j.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Red access card stolen from green."
+  },
+  {
+   "file": "station/direct-hit-blue-access-card-stolen-from-green-10d2i.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Blue access card stolen from green."
+  },
+  {
+   "file": "station/direct-hit-yellow-access-card-stolen-from-green-1lxsv.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Yellow access card stolen from green."
+  },
+  {
+   "file": "station/direct-hit-probe-stolen-from-green-dprg0.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Probe stolen from green."
+  },
+  {
+   "file": "station/direct-hit-negatron-stolen-from-green-1ga3v.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Negatron stolen from green."
+  },
+  {
+   "file": "station/direct-hit-disruptor-stolen-from-green-5ag1b.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Disruptor stolen from green."
+  },
+  {
+   "file": "station/direct-hit-decoder-stolen-from-green-uovtg.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Decoder stolen from green."
+  },
+  {
+   "file": "station/direct-hit-green-loses-the-red-access-card-1x8su.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Green loses the red access card."
+  },
+  {
+   "file": "station/direct-hit-green-loses-the-blue-access-card-1telu.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Green loses the blue access card."
+  },
+  {
+   "file": "station/direct-hit-green-loses-the-yellow-access-card-dju88.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Green loses the yellow access card."
+  },
+  {
+   "file": "station/direct-hit-green-loses-the-probe-paoml.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Green loses the probe."
+  },
+  {
+   "file": "station/direct-hit-green-loses-the-negatron-tvqvn.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Green loses the negatron."
+  },
+  {
+   "file": "station/direct-hit-green-loses-the-disruptor-11v7h.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Green loses the disruptor."
+  },
+  {
+   "file": "station/direct-hit-green-loses-the-decoder-1u0z5.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Green loses the decoder."
+  },
+  {
+   "file": "station/direct-hit-blue-probe-destroyed-bc2ia.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Blue probe destroyed."
+  },
+  {
+   "file": "station/direct-hit-blue-commando-thrown-to-red-docking-b-1dgr8.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Blue commando thrown to red docking bay."
+  },
+  {
+   "file": "station/direct-hit-blue-commando-thrown-to-yellow-dockin-n04e5.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Blue commando thrown to yellow docking bay."
+  },
+  {
+   "file": "station/direct-hit-blue-commando-thrown-to-green-docking-1ye51.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Blue commando thrown to green docking bay."
+  },
+  {
+   "file": "station/direct-hit-blue-commando-thrown-to-blue-docking-auv8i.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Blue commando thrown to blue docking bay."
+  },
+  {
+   "file": "station/direct-hit-red-access-card-stolen-from-blue-1qq80.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Red access card stolen from blue."
+  },
+  {
+   "file": "station/direct-hit-blue-access-card-stolen-from-blue-kk9ib.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Blue access card stolen from blue."
+  },
+  {
+   "file": "station/direct-hit-yellow-access-card-stolen-from-blue-pj0i3.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Yellow access card stolen from blue."
+  },
+  {
+   "file": "station/direct-hit-probe-stolen-from-blue-1bpld.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Probe stolen from blue."
+  },
+  {
+   "file": "station/direct-hit-negatron-stolen-from-blue-cad4c.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Negatron stolen from blue."
+  },
+  {
+   "file": "station/direct-hit-disruptor-stolen-from-blue-1siep.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Disruptor stolen from blue."
+  },
+  {
+   "file": "station/direct-hit-decoder-stolen-from-blue-9ngqw.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Decoder stolen from blue."
+  },
+  {
+   "file": "station/direct-hit-blue-loses-the-red-access-card-15l99.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Blue loses the red access card."
+  },
+  {
+   "file": "station/direct-hit-blue-loses-the-blue-access-card-t0q7g.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Blue loses the blue access card."
+  },
+  {
+   "file": "station/direct-hit-blue-loses-the-yellow-access-card-psyvx.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Blue loses the yellow access card."
+  },
+  {
+   "file": "station/direct-hit-blue-loses-the-probe-1j7uw.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Blue loses the probe."
+  },
+  {
+   "file": "station/direct-hit-blue-loses-the-negatron-uwllt.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Blue loses the negatron."
+  },
+  {
+   "file": "station/direct-hit-blue-loses-the-disruptor-qrsq5.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Blue loses the disruptor."
+  },
+  {
+   "file": "station/direct-hit-blue-loses-the-decoder-336gr.mp3",
+   "voice": "station",
+   "kind": "attack_hit",
+   "text": "Direct hit. Blue loses the decoder."
+  },
+  {
+   "file": "virus/35-minutes-left-humans-then-this-station-is-mine-11bjj.mp3",
+   "voice": "virus",
+   "kind": "time",
+   "text": "35 minutes left, humans. Then this station is mine."
+  },
+  {
+   "file": "virus/30-minutes-left-humans-then-this-station-is-mine-zzq5s.mp3",
+   "voice": "virus",
+   "kind": "time",
+   "text": "30 minutes left, humans. Then this station is mine."
+  },
+  {
+   "file": "virus/25-minutes-left-humans-then-this-station-is-mine-1do8y.mp3",
+   "voice": "virus",
+   "kind": "time",
+   "text": "25 minutes left, humans. Then this station is mine."
+  },
+  {
+   "file": "virus/20-minutes-left-humans-then-this-station-is-mine-18l3o.mp3",
+   "voice": "virus",
+   "kind": "time",
+   "text": "20 minutes left, humans. Then this station is mine."
+  },
+  {
+   "file": "virus/15-minutes-left-humans-then-this-station-is-mine-8ui4f.mp3",
+   "voice": "virus",
+   "kind": "time",
+   "text": "15 minutes left, humans. Then this station is mine."
+  },
+  {
+   "file": "virus/10-minutes-left-humans-then-this-station-is-mine-1pmpg.mp3",
+   "voice": "virus",
+   "kind": "time",
+   "text": "10 minutes left, humans. Then this station is mine."
+  },
+  {
+   "file": "virus/5-minutes-left-humans-then-this-station-is-mine-1heiv.mp3",
+   "voice": "virus",
+   "kind": "time",
+   "text": "5 minutes left, humans. Then this station is mine."
+  },
+  {
+   "file": "virus/4-minutes-left-humans-then-this-station-is-mine-1gxkq.mp3",
+   "voice": "virus",
+   "kind": "time",
+   "text": "4 minutes left, humans. Then this station is mine."
+  },
+  {
+   "file": "virus/3-minutes-left-humans-then-this-station-is-mine-1mqz1.mp3",
+   "voice": "virus",
+   "kind": "time",
+   "text": "3 minutes left, humans. Then this station is mine."
+  },
+  {
+   "file": "virus/2-minutes-left-humans-then-this-station-is-mine-h9s4n.mp3",
+   "voice": "virus",
+   "kind": "time",
+   "text": "2 minutes left, humans. Then this station is mine."
+  },
+  {
+   "file": "virus/1-minute-left-humans-then-this-station-is-mine-rn15f.mp3",
+   "voice": "virus",
+   "kind": "time",
+   "text": "1 minute left, humans. Then this station is mine."
+  },
+  {
+   "file": "virus/i-am-shutting-down-red-sector-get-out-3hfez.mp3",
+   "voice": "virus",
+   "kind": "shutdown",
+   "text": "I am shutting down red sector. Get out."
+  },
+  {
+   "file": "virus/i-am-shutting-down-yellow-sector-get-out-jvsti.mp3",
+   "voice": "virus",
+   "kind": "shutdown",
+   "text": "I am shutting down yellow sector. Get out."
+  },
+  {
+   "file": "virus/i-am-shutting-down-green-sector-get-out-7a0lb.mp3",
+   "voice": "virus",
+   "kind": "shutdown",
+   "text": "I am shutting down green sector. Get out."
+  },
+  {
+   "file": "virus/i-am-shutting-down-blue-sector-get-out-1wq6d.mp3",
+   "voice": "virus",
+   "kind": "shutdown",
+   "text": "I am shutting down blue sector. Get out."
+  },
+  {
+   "file": "virus/red-probe-destroyed-yqmtv.mp3",
+   "voice": "virus",
+   "kind": "probe_destroyed",
+   "text": "Red probe. Destroyed."
+  },
+  {
+   "file": "virus/yellow-probe-destroyed-ay18c.mp3",
+   "voice": "virus",
+   "kind": "probe_destroyed",
+   "text": "Yellow probe. Destroyed."
+  },
+  {
+   "file": "virus/green-probe-destroyed-1ilcp.mp3",
+   "voice": "virus",
+   "kind": "probe_destroyed",
+   "text": "Green probe. Destroyed."
+  },
+  {
+   "file": "virus/blue-probe-destroyed-1v7oj.mp3",
+   "voice": "virus",
+   "kind": "probe_destroyed",
+   "text": "Blue probe. Destroyed."
+  },
+  {
+   "file": "virus/no-this-cannot-be-red-commando-has-destroyed-the-gk20c.mp3",
+   "voice": "virus",
+   "kind": "win",
+   "text": "No! This cannot be! Red commando has destroyed the virus. Station Zero is safe."
+  },
+  {
+   "file": "virus/no-this-cannot-be-yellow-commando-has-destroyed-qu83h.mp3",
+   "voice": "virus",
+   "kind": "win",
+   "text": "No! This cannot be! Yellow commando has destroyed the virus. Station Zero is safe."
+  },
+  {
+   "file": "virus/no-this-cannot-be-green-commando-has-destroyed-t-1ss4o.mp3",
+   "voice": "virus",
+   "kind": "win",
+   "text": "No! This cannot be! Green commando has destroyed the virus. Station Zero is safe."
+  },
+  {
+   "file": "virus/no-this-cannot-be-blue-commando-has-destroyed-th-6tw3m.mp3",
+   "voice": "virus",
+   "kind": "win",
+   "text": "No! This cannot be! Blue commando has destroyed the virus. Station Zero is safe."
+  },
+  {
+   "file": "virus/laugh-1.mp3",
+   "voice": "virus",
+   "kind": "laugh",
+   "text": "(evil robot laugh, 2 to 3 seconds, no words)"
+  },
+  {
+   "file": "virus/laugh-2.mp3",
+   "voice": "virus",
+   "kind": "laugh",
+   "text": "(evil robot laugh, 2 to 3 seconds, no words)"
+  },
+  {
+   "file": "virus/laugh-3.mp3",
+   "voice": "virus",
+   "kind": "laugh",
+   "text": "(evil robot laugh, 2 to 3 seconds, no words)"
+  }
+ ]
+}
