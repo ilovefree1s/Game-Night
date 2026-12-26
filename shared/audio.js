@@ -66,6 +66,7 @@
     if (nextBar < ctx.currentTime) nextBar = ctx.currentTime + 0.1;
     while (nextBar < ctx.currentTime + 1.2) { scheduleBar(nextBar, bar); bar += 1; nextBar += BAR; }
   }
+  const trkLevel = (vol) => Math.max(0.0001, Math.min(1, (muted ? 0 : music) * 0.9 * vol));      // never past full, so it can't crackle
   const level = () => (muted ? 0 : music) * (SONG ? 0.8 : 0.5) * duck;
   function apply() {
     const on = tapped && level() > 0 && !document.hidden;
@@ -75,7 +76,7 @@
     }
     if (!ctx) return;
     master.gain.setTargetAtTime(Math.max(0.0001, trkOn ? 0 : level()), ctx.currentTime, 0.15);
-    for (const t of Object.values(trks)) if (t.gain) t.gain.gain.setTargetAtTime(Math.max(0.0001, (muted ? 0 : music) * 0.9 * t.vol), ctx.currentTime, 0.02);
+    for (const t of Object.values(trks)) if (t.gain) t.gain.gain.setTargetAtTime(trkLevel(t.vol), ctx.currentTime, 0.02);
     if (on) {
       if (ctx.state !== 'running') ctx.resume().then(pump).catch(() => {});
       if (!timer) timer = setInterval(pump, 300);
@@ -119,21 +120,21 @@
     try { t.node = ctx.createMediaElementSource(t.el); t.gain = ctx.createGain(); t.gain.gain.value = 0.0001; t.node.connect(t.gain).connect(ctx.destination); } catch { t.node = null; }
   }
   const track = {
-    // play(url, {vol, restart, from}): vol 0..1 on top of the music slider; restart jumps to `from` seconds (default 0).
+    // play(url, {vol, restart, from}): vol on top of the music slider (over 1 = louder than the background music, up to 5); restart jumps to `from` seconds (default 0).
     play(url, opt = {}) {
       const t = trkGet(url); trkOn = true; tapped = true;
       if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); master = ctx.createGain(); master.gain.value = 0.0001; master.connect(ctx.destination); } catch { ctx = null; } }
       if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
       for (const [u, o] of Object.entries(trks)) if (u !== url && !o.el.paused) o.el.pause();
       trkWire(t);
-      const vol = opt.vol == null ? 1 : Math.max(0, Math.min(1, opt.vol));
+      const vol = opt.vol == null ? 1 : Math.max(0, Math.min(5, opt.vol));
       const changed = trkCur !== url || t.vol !== vol; t.vol = vol; trkCur = url;
       if (opt.restart) {
         const at = Math.max(0, Number(opt.from) || 0);
         if (t.el.readyState >= 1) { try { t.el.currentTime = at; } catch { /* not seekable yet */ } }
         else t.el.addEventListener('loadedmetadata', () => { try { t.el.currentTime = at; } catch { /* not seekable */ } }, { once: true });
       }
-      if (t.gain && changed) t.gain.gain.setValueAtTime(Math.max(0.0001, (muted ? 0 : music) * 0.9 * vol), ctx.currentTime);
+      if (t.gain && changed) t.gain.gain.setValueAtTime(trkLevel(vol), ctx.currentTime);
       if (changed) apply();
       if (Math.abs(t.el.playbackRate - trkRate) > 0.01) t.el.playbackRate = trkRate;
       if (t.el.paused) t.el.play().catch(() => {});

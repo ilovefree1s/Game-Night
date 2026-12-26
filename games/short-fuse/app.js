@@ -496,14 +496,14 @@
     patch('r-main', ({ lobby: lobbyHtml, countdown: countdownHtml, play: playHtml, boom: boomHtml, over: overHtml }[ph])());
   }
 
-  // The song plays only on the phone that has the bomb: from the hit each time it lands, cut dead when it leaves or blows.
+  // The song plays only on the phone that has the bomb: from the top of the file (25 seconds into the song), loud, each time it lands, cut dead when it leaves or blows.
   const SONG = 'bomb-song.mp3'; let songFor = '';
   function bombSong() {
     const A = window.GNAudio && window.GNAudio.track; if (!A) return;
     const held = stage === 'thrown' ? null : S && bombOf(S, S.me);
     if (!held) { if (songFor) { songFor = ''; A.stop(); } return; }
     const key = `${S.room.round_no}:${held.key}:${held.passes}`;
-    A.play(SONG, { vol: 1, restart: key !== songFor }); songFor = key;
+    A.play(SONG, { vol: 4, restart: key !== songFor }); songFor = key;
   }
   const songHeard = () => !!(songFor && !muted && window.GNAudio.music() > 0 && window.GNAudio.track.ok(SONG));
   // Phones only let a page start a song after a tap, so load and unlock it on the first one.
