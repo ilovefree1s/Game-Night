@@ -49,6 +49,7 @@ input { width: 100%; padding: 15px; border-radius: 16px; font-size: 21px; font-w
 /* lobby options */
 .opt { display: grid; gap: 6px; }
 .opt > span { font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); }
+.opt .dim { margin: 2px 0 0; font-size: 14px; line-height: 1.35; }
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; border-radius: 14px; }
 .seg button { padding: 11px 4px; border-radius: 11px; font-size: 16px; }
 

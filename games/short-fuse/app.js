@@ -179,7 +179,7 @@
 
   function leaveLocal() {
     if (channel && sb) { sb.removeChannel(channel); channel = null; }
-    S = null; code = null; store.set('code', null); regions = {}; lastScreen = ''; ch = null; stage = ''; render();
+    S = null; code = null; store.set('code', null); regions = {}; lastScreen = ''; ch = null; stage = ''; LIGHT.off(); render();
   }
 
   // Check in every second while a bomb is live (the fuse only burns down on the server when phones ask), slower otherwise.
@@ -419,9 +419,11 @@
         <div class="opt"><span>Fuse</span>${seg('fuse', r.fuse, [['short', 'Short'], ['medium', 'Medium'], ['long', 'Long']])}</div>
         ${r.bombs ? `<div class="opt"><span>Bombs${r.bombs === 2 ? ' · drops to 1 when 4 or fewer are left' : ''}</span>${seg('bombs', r.bombs, [[1, '1 bomb'], [2, '2 bombs']])}</div>` : ''}
         ${r.wrong_boom !== undefined ? `<div class="opt"><span>Wrong answer</span>${seg('wrong', r.wrong_boom ? 1 : 0, [[0, 'Try again'], [1, 'Blows up']])}</div>` : ''}
+        ${lightHtml()}
         <button class="btn primary" data-act="start" ${n < 2 ? 'disabled' : ''}>${n < 2 ? 'Need 1 more player' : 'Light the fuse'}</button>`
       : `<p class="dim center"><b>${r.mode === 'last' ? 'Last one standing' : `${r.rounds_total} rounds`}</b> · <b>${FUSE[r.fuse]}</b>${r.bombs === 2 ? ' · <b>2 bombs</b>' : ''}${r.wrong_boom ? ' · <b>wrong answer blows up</b>' : ''}</p>
-         <p class="dim center">Waiting for <b>${esc(player(r.host_id).nickname)}</b> to light the fuse…</p>`}`;
+         <p class="dim center">Waiting for <b>${esc(player(r.host_id).nickname)}</b> to light the fuse…</p>
+         ${lightHtml()}`}`;
   }
 
   function countdownHtml() {
@@ -524,12 +526,104 @@
     A.play(SONG, { vol: 0 }); A.stop();
   }, { once: true });
 
+  // Phone light: on while you have the bomb. A web page can only reach the light through the camera, so each player
+  // turns this on for their own phone in the lobby. The picture is never shown, saved or sent anywhere.
+  const LIGHT = (() => {
+    let state = 'off';                 // off | asking | on
+    let track = null; let video = null; let lit = false; let working = false; let testing = 0; let run = 0;
+    const can = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && navigator.maxTouchPoints > 0);
+    const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    const remember = (v) => { try { if (v) sessionStorage.setItem('sf_light', '1'); else sessionStorage.removeItem('sf_light'); } catch { /* private mode */ } };
+    const wanted = () => {
+      if (document.hidden || !track) return false;
+      if (Date.now() < testing) return true;
+      return stage !== 'thrown' && !!(S && bombOf(S, S.me));
+    };
+    // One change at a time, and always finish on what the game wants right now.
+    async function sync() {
+      if (working || !track) return;
+      working = true;
+      let fails = 0;
+      try {
+        while (track && track.readyState === 'live' && wanted() !== lit && fails < 3) {
+          const to = wanted(); const t = track;
+          try { await t.applyConstraints({ advanced: [{ torch: to }] }); if (t === track) lit = to; }
+          catch { fails++; await wait(150); }
+        }
+      } finally { working = false; }
+    }
+    function drop() {
+      if (track) { track.onended = null; track.stop(); }
+      if (video) { video.srcObject = null; video.remove(); }
+      track = null; video = null; lit = false;
+    }
+    // Some phones take a moment to say whether a camera has a light.
+    async function hasLight(t) {
+      for (let i = 0; i < 8; i++) {
+        const c = t.getCapabilities ? t.getCapabilities() : {};
+        if (c.torch === true || (Array.isArray(c.torch) && c.torch.includes(true))) return true;
+        await wait(120);
+      }
+      return false;
+    }
+    const open = (which) => navigator.mediaDevices.getUserMedia({ audio: false, video: { width: { ideal: 640 }, height: { ideal: 480 }, ...which } });
+    async function find(mine) {
+      const first = await open({ facingMode: { ideal: 'environment' } });
+      if (await hasLight(first.getVideoTracks()[0])) return first;
+      const used = first.getVideoTracks()[0].getSettings().deviceId;
+      first.getTracks().forEach((t) => t.stop());
+      const cams = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput' && d.deviceId && d.deviceId !== used && !/front|user/i.test(d.label));
+      for (const cam of cams) {        // phones with several back cameras: only some of them control the light
+        if (mine !== run) return null;
+        try {
+          const st = await open({ deviceId: { exact: cam.deviceId } });
+          if (await hasLight(st.getVideoTracks()[0])) return st;
+          st.getTracks().forEach((t) => t.stop());
+        } catch { /* that camera is busy or gone */ }
+      }
+      return null;
+    }
+    async function on(quiet) {
+      if (state !== 'off') return;
+      const mine = ++run; state = 'asking'; render();
+      let stream = null; let why = "This phone won't let a web page use its light.";
+      try { stream = await find(mine); }
+      catch (e) { if (e && e.name === 'NotAllowedError') why = 'Camera access is blocked, so the light stays off. You can allow it in your browser settings.'; else if (e && e.name === 'NotReadableError') why = 'Another app is using the camera. Close it and try again.'; }
+      if (mine !== run) { if (stream) stream.getTracks().forEach((t) => t.stop()); return; }      // changed their mind, or left
+      if (!stream) { state = 'off'; remember(false); if (!quiet) toast(why); render(); return; }
+      track = stream.getVideoTracks()[0]; lit = false;
+      video = document.createElement('video'); video.muted = true; video.playsInline = true; video.setAttribute('aria-hidden', 'true');
+      video.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
+      video.srcObject = stream; document.body.append(video); video.play().catch(() => {});       // some phones only run the light while the camera is playing
+      const since = Date.now();
+      track.onended = () => { drop(); state = 'off'; if (!document.hidden && Date.now() - since > 5000) on(true); else render(); };   // cut off right after opening: don't keep trying
+      state = 'on'; remember(true); if (!quiet) testing = Date.now() + 500;                        // one blink, so you know it works
+      render(); sync();
+    }
+    function off() { run++; state = 'off'; remember(false); drop(); if (S) render(); }
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && !track) resume();
+      sync();
+    });
+    window.addEventListener('pagehide', () => { run++; state = 'off'; drop(); });
+    // After a refresh, or coming back from another app: pick up where we left off, but only if that won't pop up a question.
+    async function resume() {
+      let was = false; try { was = sessionStorage.getItem('sf_light') === '1'; } catch { /* private mode */ }
+      if (!was || !can || state !== 'off') return;
+      try { if ((await navigator.permissions.query({ name: 'camera' })).state === 'granted') on(true); } catch { /* can't tell, so don't ask */ }
+    }
+    return { can, on, off, sync, resume, state: () => state };
+  })();
+  const lightHtml = () => (LIGHT.can ? `<div class="opt light"><span>Phone light · just your phone</span>
+      <div class="seg" role="group"><button class="${LIGHT.state() === 'off' ? 'on' : ''}" data-light="0" aria-pressed="${LIGHT.state() === 'off'}">Off</button><button class="${LIGHT.state() !== 'off' ? 'on' : ''}" data-light="1" aria-pressed="${LIGHT.state() !== 'off'}">${LIGHT.state() === 'asking' ? 'Turning on…' : '🔦 On'}</button></div>
+      <p class="dim">${LIGHT.state() === 'on' ? 'Your light comes on when you have the bomb.' : 'Lights up when you have the bomb. Your phone will ask to use the camera, because that\'s how a web page reaches the light. No picture is shown or saved.'}</p></div>` : '');
+
   // Clock work: the 3-2-1, and the tick. The tick speeds up with time since the bomb was lit, on a schedule
   // that is the same for every fuse, so it raises the pressure without giving away when it will blow.
   let lastCount = 0; let nextTick = 0;
   const FUSE_MAX = { short: 25, medium: 45, long: 70 };
   setInterval(() => {
-    bombSong();
+    bombSong(); LIGHT.sync();
     if (!S) return;
     const r = S.room;
     if (r.phase === 'countdown' && r.phase_ends_at) {
@@ -581,6 +675,7 @@
   app.addEventListener('click', async (ev) => {
     const b = ev.target.closest('button'); if (!b || b.disabled) return;
     const d = b.dataset;
+    if (d.light) { sfx.tap(); if (d.light === '1') LIGHT.on(); else LIGHT.off(); return; }
     if (d.opt) {
       sfx.tap();
       const v = d.val;
@@ -615,6 +710,7 @@
   // ------------------------------------------------------------------ boot
   render();
   if (code) {
+    LIGHT.resume();
     checkLobby().then((lobby) => {
       if (lobby && lobby.code !== code) { code = null; store.set('code', null); return; }
       refresh();
