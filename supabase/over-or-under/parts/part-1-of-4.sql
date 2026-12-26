@@ -261,6 +261,7 @@ declare
   mult int := 1;
   wagering boolean;
   exact boolean := false;
+  is_year boolean;
   err numeric;
   bonus int := 0;
   correct text;
@@ -271,6 +272,7 @@ declare
 begin
   select * into r from ou.rooms where id = rid;
   select * into q from ou.questions where id = r.question_id;
+  is_year := q.question ~* '^(in what|which) year';
   wagering := coalesce((r.settings->>'wagering')::boolean, false);
   if coalesce((r.settings->>'double_final')::boolean, false) and r.round_no >= (r.settings->>'rounds')::int then
     mult := 2;
@@ -280,7 +282,11 @@ begin
 
   if r.guess is not null then
     exact := (r.guess = q.answer);
-    if q.answer <> 0 then
+    -- Years go by how many years off, not percent (40 years out of 1990 is only 2%).
+    -- 50 years counts as 100% off, so within 2 years is "within 5%" and within 5 years is "within 10%".
+    if is_year then
+      err := abs(r.guess - q.answer) / 50;
+    elsif q.answer <> 0 then
       err := abs(r.guess - q.answer) / abs(q.answer);
     elsif exact then
       err := 0;
@@ -340,6 +346,7 @@ begin
       'no_guess', r.guess is null,
       'exact', exact,
       'pct_off', case when err is null then null else round(err * 100, 1) end,
+      'years_off', case when is_year then abs(r.guess - q.answer) end,
       'correct_choice', correct,
       'hot_seat_bonus', bonus,
       'multiplier', mult,

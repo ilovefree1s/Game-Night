@@ -272,7 +272,7 @@
         <details class="how"><summary>How to play</summary>
           <ol><li>Each round one player sits in the <b>Hot Seat</b> and guesses a number.</li>
           <li>Everyone else votes: is the real answer <b>OVER</b> or <b>UNDER</b> that guess? Or is it <b>SPOT ON</b>, exactly right?</li>
-          <li>Right calls score 100. A close Hot Seat guess scores up to 500.</li></ol>
+          <li>Right calls score 100. A close Hot Seat guess scores too: 500 for exact, 300 within 5%, 200 within 10%. For years, it's 300 within 2 years and 200 within 5.</li></ol>
         </details>
         <button class="chip sound-toggle" data-act="mute">${muted ? '🔇 Sound off' : '🔊 Sound on'}</button>
       </section>`,
@@ -450,6 +450,10 @@
         </div>${progress}</section>` };
   }
 
+  // How close the Hot Seat was, in words: years for "in what year" questions, percent for everything else.
+  const isYear = (res) => res.years_off !== undefined && res.years_off !== null;
+  const within = (res) => (isYear(res) ? `${res.pct_off <= 5 ? 2 : 5} years` : `${res.pct_off <= 5 ? 5 : 10}%`);
+  const offBy = (res) => (isYear(res) ? `${fmt(res.years_off, 'years')} year${Number(res.years_off) === 1 ? '' : 's'}` : res.pct_off === null ? 'way' : fmt(res.pct_off) + '%');
   function revealScreen() {
     const r = S.room; const res = S.result; const hs = player(r.hot_seat_id); const unit = res.unit;
     const mine = res.votes.find((v) => v.player_id === S.me);
@@ -460,8 +464,8 @@
 
     let you = '';
     if (inHotSeat() && !res.no_guess && !res.exact) {
-      you = res.hot_seat_bonus ? `<div class="you good">Within ${res.pct_off <= 5 ? 5 : 10}%! +${res.hot_seat_bonus}</div>`
-        : `<div class="you meh">You were ${res.pct_off === null ? 'way' : fmt(res.pct_off) + '%'} off. No bonus.</div>`;
+      you = res.hot_seat_bonus ? `<div class="you good">Within ${within(res)}! +${res.hot_seat_bonus}</div>`
+        : `<div class="you meh">You were ${offBy(res)} off. No bonus.</div>`;
     } else if (mine) {
       you = mine.correct ? `<div class="you good">You called it! +${mine.delta}</div>`
         : `<div class="you bad">Wrong call${mine.delta < 0 ? ` · ${mine.delta}` : ''}</div>`;
@@ -472,7 +476,7 @@
           <span class="pick ${v.choice}">${CALL[v.choice][0]} ${CALL[v.choice][1]}</span>
           <span class="delta">${v.delta > 0 ? '+' + v.delta : v.delta < 0 ? v.delta : '0'}</span></li>`; }).join('')}</ul>` : '';
     const hsBonus = !res.no_guess && !res.exact && res.hot_seat_bonus && !inHotSeat()
-      ? `<p class="hs-bonus">${esc(hs.nickname)} was within ${res.pct_off <= 5 ? 5 : 10}% and earns +${res.hot_seat_bonus}</p>` : '';
+      ? `<p class="hs-bonus">${esc(hs.nickname)} was within ${within(res)} and earns +${res.hot_seat_bonus}</p>` : '';
 
     return { key: `reveal|${r.match_no}|${r.round_no}|${isHost()}`, html: `${topbar()}
       <section class="round reveal">
