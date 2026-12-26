@@ -8,4 +8,4 @@ Saved December 26, 2026. Names are placeholders.
 - **Who Said It**: Everyone secretly answers a question like "What's your worst purchase ever?" Then guess who wrote each answer.
 - **Inkception** (already built, 2 to 6 players): draw a word, the next person guesses it, the next draws that guess. Not on the home page right now; can be added back.
 
-Picked to build first: **Dial It In**.
+Built already: **Dial It In** (December 26, 2026).
