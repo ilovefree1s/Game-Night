@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#151019">
+  <meta name="theme-color" content="#fdf6e3">
   <title>Game Night</title>
   <meta name="description" content="Party, board and card games to play together on your phones.">
   <!-- App icon: lets phones "Add to Home Screen" and open Game Night full screen -->
@@ -17,47 +17,29 @@
   <meta name="apple-mobile-web-app-title" content="Game Night">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Abril+Fatface&family=DM+Sans:wght@400;500;700&family=Barlow+Condensed:wght@600&family=Tilt+Neon&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Tilt+Neon&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preload" as="image" href="images/home-comic.webp">
   <style>
     * { box-sizing: border-box; margin: 0; }
-    body {
-      min-height: 100dvh; color: #f3e9d7; font-family: 'DM Sans', 'Outfit', system-ui, sans-serif; background: #151019;
-      background-image: radial-gradient(circle at 50% 0, #3a1d2c, #151019 55%);
-      background-repeat: no-repeat; padding: calc(14px + env(safe-area-inset-top)) 0 calc(28px + env(safe-area-inset-bottom));
-    }
-    main { max-width: 620px; margin: 0 auto; }
+    body { min-height: 100dvh; color: #111; font-family: 'Outfit', system-ui, sans-serif; background: #fdf6e3; padding: env(safe-area-inset-top) 0 calc(6px + env(safe-area-inset-bottom)); }
+    main { max-width: 470px; margin: 0 auto; }
     a { color: inherit; text-decoration: none; }
-    .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 16px; min-height: 44px; }
+    .top { display: flex; align-items: center; gap: 10px; padding: 0 12px; height: 52px; border-bottom: 3px solid #111; }
+    .version { flex: 1; font: 800 14px 'Outfit', sans-serif; color: #111; }
 
-    /* the title, set like the top of a menu */
-    .hd { text-align: center; margin: 20px 16px 6px; }
-    .hd small { font: 600 12px 'Barlow Condensed', sans-serif; letter-spacing: 0.4em; text-transform: uppercase; color: #e9b872; }
-    .hd h1 { font: 400 clamp(60px, 17vw, 84px)/0.95 'Abril Fatface', Georgia, serif; color: #f3e9d7; margin: 8px 0 10px; }
-    .rule { display: flex; align-items: center; gap: 10px; justify-content: center; color: #e9b872; font: 600 12px 'Barlow Condensed', sans-serif; letter-spacing: 0.3em; text-transform: uppercase; }
-    .rule::before, .rule::after { content: ''; height: 1px; width: 54px; background: rgba(233, 184, 114, 0.55); }
-
-    /* the games: a numbered list in three courses */
-    main { padding: 0 16px; }
-    .top { padding: 0; }
-    .sect h2 { text-align: center; margin: 28px 0 8px; font: 400 23px 'Abril Fatface', Georgia, serif; color: #e9b872; }
-    .menu { list-style: none; padding: 0; }
-    .it { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-bottom: 1px dashed rgba(243, 233, 215, 0.19); border-radius: 12px; transition: background 0.12s; }
-    .it:active, .it:focus-visible { background: rgba(255, 255, 255, 0.06); outline: none; }
-    .no { flex: none; width: 32px; font: 400 23px 'Abril Fatface', Georgia, serif; color: rgba(243, 233, 215, 0.33); }
-    .art { flex: 0 0 68px; display: block; padding: 4px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--c) 30%, transparent), transparent 70%); }
-    .art svg { display: block; width: 100%; height: auto; overflow: visible; }
-    .art .g { filter: drop-shadow(0 0 2px var(--g)) drop-shadow(0 0 5px var(--g)); }
-    .art .num { font: italic 800 30px 'Outfit', sans-serif; fill: #fff; stroke: #0d0a12; stroke-width: 5px; paint-order: stroke; }
-    .art .q { font: 400 34px 'Tilt Neon', sans-serif; fill: #fff; filter: drop-shadow(0 0 3px var(--g)) drop-shadow(0 0 8px var(--g)); }
-    .tx { flex: 1; min-width: 0; }
-    .tx b { display: block; font: 700 19px 'DM Sans', 'Outfit', sans-serif; color: #fff; }
-    .tx small { font: 600 13px 'Barlow Condensed', sans-serif; letter-spacing: 0.12em; text-transform: uppercase; color: var(--c); }
-    .version { flex: none; margin: 0 auto 0 10px; font: 600 15px 'Barlow Condensed', sans-serif; letter-spacing: 0.08em; color: rgba(243, 233, 215, 0.75); }
+    /* the comic page: every panel is a slice of the same picture, cut along its own edges */
+    .comic { position: relative; aspect-ratio: 941 / 1672; }
+    .pn { position: absolute; display: block; margin: 0; padding: 0; border: 0; background: url(images/home-comic.webp) no-repeat; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: transform 0.1s, filter 0.1s; }
+    .pn b { position: absolute; transform: translate(-50%, -50%); font: 800 calc(min(100vw, 470px) * 0.0313)/1 'Outfit', sans-serif; color: #111; white-space: nowrap; }
+    .pn:active, .pn:focus-visible, .pn.hit { transform: scale(0.955); filter: brightness(1.12); outline: none; }
+    .comic.rolling .pn:not(.hit):not(.ttl) { filter: brightness(0.5); }
+    .ttl { cursor: default; } .ttl:active { transform: none; filter: none; }
+    .ttl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
     /* settings: a gear in the corner, and a name prompt the first time anyone visits */
-    .gear { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 1.5px solid rgba(243, 233, 215, 0.4); background: none; color: #f3e9d7; font-size: 21px; cursor: pointer; }
-    .gear:active, .gear:focus-visible { outline: none; border-color: #fff; box-shadow: 0 0 14px #fff; }
-    .hello { display: flex; align-items: center; gap: 2px; min-width: 0; padding: 4px 14px 4px 4px; border-radius: 999px; border: 0; background: rgba(255, 255, 255, 0.07); color: #fff; font: 700 16px 'Outfit', sans-serif; cursor: pointer; }
+    .gear { flex: none; width: 38px; height: 38px; border-radius: 50%; border: 0; background: #111; color: #fff; font-size: 19px; cursor: pointer; }
+    .gear:active, .gear:focus-visible { outline: 3px solid #ffd21f; }
+    .hello { display: flex; align-items: center; min-width: 0; padding: 3px 14px 3px 3px; border-radius: 999px; border: 0; background: #111; color: #fff; font: 700 15px 'Outfit', sans-serif; cursor: pointer; }
     .hello b { display: flex; align-items: center; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .hello b:not(:has(img))::before { content: ''; width: 30px; height: 30px; margin-right: 8px; border-radius: 50%; background: linear-gradient(135deg, #ffb35c, #b84cff); flex: none; }
     .hello .gn-face { width: 30px; height: 30px; margin: 0 8px 0 0; border-width: 2px; }
@@ -65,7 +47,7 @@
     .modal { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; padding: 22px; background: rgba(6, 4, 10, 0.86);
       overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
     .modal > .panel { margin: auto; flex: none; }   /* centered when it fits, scrolls when it's taller than the screen */
-    .panel { width: min(100%, 380px); display: grid; gap: 14px; padding: 24px 20px; border-radius: 22px; text-align: center; background: rgba(8, 6, 12, 0.92);
+    .panel { color: #fff; width: min(100%, 380px); display: grid; gap: 14px; padding: 24px 20px; border-radius: 22px; text-align: center; background: rgba(8, 6, 12, 0.92);
       border: 3px solid #2de2ff; box-shadow: 0 0 22px #18c6ff, inset 0 0 18px rgba(24, 198, 255, 0.4); }
     .panel h2 { font: 400 30px/1.05 'Tilt Neon', sans-serif; text-shadow: 0 0 6px #2de2ff, 0 0 18px #18c6ff; }
     .panel p { color: #b9b3c7; font-size: 16px; }
@@ -110,7 +92,7 @@
     .panel input#music-vol { --c: #ff4fa3; }
     .ghost-btn { background: none; border: 0; color: #b9b3c7; font: inherit; font-size: 15px; text-decoration: underline; cursor: pointer; padding: 4px; }
 
-    @media (prefers-reduced-motion: reduce) { .it { transition: none; } }
+    @media (prefers-reduced-motion: reduce) { .pn { transition: none; } }
   </style>
 </head>
 <body>
@@ -118,37 +100,32 @@
     <header class="top">
       <button class="hello" id="hello" type="button" hidden></button>
       <!-- Version: scripts/bump-version.mjs bumps this every time the site changes, so everyone can tell they have the latest. -->
-      <span class="version" aria-label="Version 2.26">v2.26</span>
+      <span class="version" aria-label="Version 2.27">v2.27</span>
       <button class="gear" id="open-settings" type="button" aria-label="Settings">⚙</button>
     </header>
-    <div class="hd">
-      <small>Tonight’s menu</small>
-      <h1>Game<br>Night</h1>
-      <div class="rule">17 games</div>
-    </div>
-    <section class="sect"><h2>The Party Games</h2><ul class="menu">
-      <li><a class="it" href="games/over-or-under/" style="--c:#2d8cff" data-game="Over or Under" aria-label="Over or Under, 3 to 20 players"><span class="no" aria-hidden="true">01</span><span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#3d9bff" stroke="#3d9bff" stroke-width="3.2" ><path d="M54 12L84 44H68V92H40V44H24Z" fill="rgba(61,155,255,.16)"/></g><g class="g" style="--g:#ff3b5c" stroke="#ff3b5c" stroke-width="3.2" ><path d="M106 100L136 68H120V20H92V68H76Z" fill="rgba(255,59,92,.18)"/></g><text x="80" y="66" class="num" text-anchor="middle">50</text></svg></span><span class="tx"><b>Over or Under</b><small>3–20 players</small></span></a></li>
-      <li><a class="it" href="games/full-moon/" style="--c:#b06bff" data-game="Full Moon" aria-label="Full Moon, 5 to 16 players"><span class="no" aria-hidden="true">02</span><span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#d9c2ff" stroke="#d9c2ff" stroke-width="3" ><circle cx="66" cy="48" r="40" fill="rgba(176,107,255,.3)"/><circle cx="50" cy="36" r="7" stroke-width="1.8" opacity=".7"/><circle cx="78" cy="30" r="4" stroke-width="1.8" opacity=".7"/><circle cx="58" cy="62" r="5" stroke-width="1.8" opacity=".7"/></g><g class="g" style="--g:#b06bff" stroke="#b06bff" stroke-width="2.4" fill="#0d0a12"><path d="M8 104L18 78L28 104ZM24 104L33 84L42 104ZM134 104L142 82L150 104Z"/><path d="M66 104L84 94H142L152 104Z"/><path d="M94 95L96 72L93 59L88 47L93 44L84 29L92 32L99 37L103 26L108 39L114 53L125 73L129 87L140 90L131 95Z"/></g></svg></span><span class="tx"><b>Full Moon</b><small>5–16 players</small></span></a></li>
-      <li><a class="it" href="games/fake-it/" style="--c:#ff3d7f" data-game="Fake It" aria-label="Fake It, 3 to 12 players"><span class="no" aria-hidden="true">03</span><span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#ff5fae" stroke="#ff5fae" stroke-width="3" fill="rgba(255,61,127,.16)"><g transform="translate(56 64) rotate(-12)"><path d="M-24-26C-8-33 8-33 24-26C27 2 17 24 0 32C-17 24-27 2-24-26Z"/><path d="M-15-10q5-6 10 0M5-10q5-6 10 0M-13 8q13 14 26 0" stroke-width="2.6"/></g></g><g class="g" style="--g:#d05bff" stroke="#d05bff" stroke-width="3" fill="#0d0a12"><g transform="translate(106 66) rotate(12)"><path d="M-24-26C-8-33 8-33 24-26C27 2 17 24 0 32C-17 24-27 2-24-26Z"/><path d="M-15-8q5-6 10 0M5-8q5-6 10 0M-12 16q12-12 24 0" stroke-width="2.6"/></g></g><text x="82" y="30" class="q" text-anchor="middle" style="--g:#ff5fae">?</text></svg></span><span class="tx"><b>Fake It</b><small>3–12 players</small></span></a></li>
-      <li><a class="it" href="games/short-fuse/" style="--c:#ff5a36" data-game="Short Fuse" aria-label="Short Fuse, 2 to 12 players"><span class="no" aria-hidden="true">04</span><span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#ff5a36" stroke="#ff5a36" stroke-width="3.4" ><circle cx="72" cy="64" r="34" fill="#0d0a12"/><path d="M92 36l10-10 10 10-10 10" fill="#0d0a12"/><path d="M108 30c4-10 10-14 18-16"/></g><g class="g" style="--g:#ffffff" stroke="#ffffff" stroke-width="3.2" ><path d="M52 56l16 6-14 6zM92 56l-16 6 14 6z" fill="#fff" stroke-width="1"/><path d="M60 82q12-8 24 0" stroke-width="2.6"/></g><g class="g" style="--g:#ffd447" stroke="#ffd447" stroke-width="3.2" ><path d="M134 4v8M146 14h-8M143 6l-5 5M143 22l-5-5M126 6l4 5M122 16h6M128 24l3-5" stroke-width="2.8"/></g></svg></span><span class="tx"><b>Short Fuse</b><small>2–12 players</small></span></a></li>
-      <li><a class="it" href="games/wrong-question/" style="--c:#a6ff4d" data-game="Wrong Question" aria-label="Wrong Question, 3 to 12 players"><span class="no" aria-hidden="true">05</span><span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#7dff5a" stroke="#7dff5a" stroke-width="3.2" ><path d="M22 14H78Q90 14 90 26V52Q90 64 78 64H50L36 80V64H22Q10 64 10 52V26Q10 14 22 14Z" fill="rgba(125,255,90,.12)"/></g><g class="g" style="--g:#ffd447" stroke="#ffd447" stroke-width="3.2" ><path d="M84 44H138Q150 44 150 56V78Q150 90 138 90H128V104L112 90H84Q72 90 72 78V56Q72 44 84 44Z" fill="#0d0a12"/></g><text x="50" y="52" class="q" text-anchor="middle" style="--g:#7dff5a;font-size:36px">?</text><text x="111" y="80" class="q" text-anchor="middle" style="--g:#ffd447;font-size:34px">≠</text></svg></span><span class="tx"><b>Wrong Question</b><small>3–12 players</small></span></a></li>
-      <li><a class="it" href="games/clue-crew/" style="--c:#2ee6b0" data-game="Clue Crew" aria-label="Clue Crew, 3 to 10 players"><span class="no" aria-hidden="true">06</span><span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#2ee6b0" stroke="#2ee6b0" stroke-width="3" ><rect x="10" y="14" width="62" height="24" rx="8" fill="rgba(46,230,176,.12)"/><rect x="88" y="14" width="62" height="24" rx="8" fill="rgba(46,230,176,.12)"/></g><g class="g" style="--g:#ff4fd8" stroke="#ff4fd8" stroke-width="3" ><rect x="10" y="48" width="62" height="24" rx="8"/><rect x="88" y="48" width="62" height="24" rx="8"/><path d="M14 60H68M92 60H146" stroke-width="2.4"/></g><g class="g" style="--g:#ffd447" stroke="#ffd447" stroke-width="3.2" ><circle cx="80" cy="94" r="12" fill="#0d0a12"/></g><text x="80" y="101" class="q" text-anchor="middle" style="--g:#ffd447;font-size:20px">?</text></svg></span><span class="tx"><b>Clue Crew</b><small>3–10 players</small></span></a></li>
-      <li><a class="it" href="games/link-up/" style="--c:#ff9f1c" data-game="Word Link" aria-label="Word Link, 2 to 16 players"><span class="no" aria-hidden="true">07</span><span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#ff9f1c" stroke="#ff9f1c" stroke-width="5" ><rect x="14" y="38" width="62" height="34" rx="17" transform="rotate(-18 45 55)"/></g><g class="g" style="--g:#ffd447" stroke="#ffd447" stroke-width="5" ><rect x="84" y="38" width="62" height="34" rx="17" transform="rotate(-18 115 55)"/></g><g class="g" style="--g:#ff4fd8" stroke="#ff4fd8" stroke-width="5" ><rect x="50" y="40" width="60" height="30" rx="15" transform="rotate(-18 80 55)"/></g></svg></span><span class="tx"><b>Word Link</b><small>2–16 players</small></span></a></li>
-      <li><a class="it" href="games/snap-answer/" style="--c:#ffe02e" data-game="Snap Answer" aria-label="Snap Answer, 2 to 12 players"><span class="no" aria-hidden="true">08</span><span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#ffe02e" stroke="#ffe02e" stroke-width="3.2"><path d="M61 68V32a6.500 6.500 0 0 1 13 0V54M74 54V24a6.500 6.500 0 0 1 13 0V54M87 54V29a6.500 6.500 0 0 1 13 0V57M100 57V43a6.500 6.500 0 0 1 13 0V71C113 90 101 101 85 101C71 101 65 96 58 86L45 64a6.500 6.500 0 0 1 11-7L61 63" fill="rgba(255,224,46,.14)"/></g><g class="g" style="--g:#ff4fd8" stroke="#ff4fd8" stroke-width="3.2"><path d="M42 36L28 26M38 52H20M52 20L45 7"/></g><g class="g" style="--g:#3dff8f" stroke="#3dff8f" stroke-width="3.2"><path d="M120 30L134 20M124 46H142M110 16L117 5"/></g></svg></span><span class="tx"><b>Snap Answer</b><small>2–12 players</small></span></a></li>
-      <li><a class="it" href="games/in-sync/" style="--c:#2dffd0" data-game="One Mind" aria-label="One Mind, 2 to 8 players"><span class="no" aria-hidden="true">09</span><span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#2de2ff" stroke="#2de2ff" stroke-width="3" ><path d="M30 98V82C15 73 10 50 21 33C33 15 60 15 69 33C72 40 72 46 70 51L78 63L70 66V75C70 81 64 83 56 81L54 98"/><path d="M29 45c-1-8 9-11 14-6c5-5 14-2 13 6c6 2 5 11-2 12c-2 6-12 6-15 1c-7 3-13-4-10-13z" stroke-width="2.4"/><path d="M43 40v9m-7 3h6m7-6h6" stroke-width="1.8"/></g><g class="g" style="--g:#ff4fd8" stroke="#ff4fd8" stroke-width="3" ><g transform="translate(160 0) scale(-1 1)"><path d="M30 98V82C15 73 10 50 21 33C33 15 60 15 69 33C72 40 72 46 70 51L78 63L70 66V75C70 81 64 83 56 81L54 98"/><path d="M29 45c-1-8 9-11 14-6c5-5 14-2 13 6c6 2 5 11-2 12c-2 6-12 6-15 1c-7 3-13-4-10-13z" stroke-width="2.4"/><path d="M43 40v9m-7 3h6m7-6h6" stroke-width="1.8"/></g></g><g class="g" style="--g:#ffffff" stroke="#ffffff" stroke-width="3.2" ><path d="M72 78h4l3-9 4 18 3-9h4" stroke-width="2.2"/></g></svg></span><span class="tx"><b>One Mind</b><small>2–8 players</small></span></a></li>
-      <li><a class="it" href="games/dial-it-in/" style="--c:#e36bff" data-game="Dial It In" aria-label="Dial It In, 3 to 12 players"><span class="no" aria-hidden="true">10</span><span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#35d6ff" stroke="#35d6ff" stroke-width="4"><path d="M26 86A54 54 0 0 1 80 32"/></g><g class="g" style="--g:#ff4f9a" stroke="#ff4f9a" stroke-width="4"><path d="M80 32A54 54 0 0 1 134 86"/></g><g class="g" style="--g:#e36bff" stroke="#e36bff" stroke-width="4"><path d="M44 86h3M55 61l3 3M80 47v3"/><circle cx="80" cy="86" r="8"/><path d="M85 79L108 51" stroke="#fff"/></g></svg></span><span class="tx"><b>Dial It In</b><small>3–12 players</small></span></a></li>
-      <li><a class="it" href="games/who-said-it/" style="--c:#ff7b6b" data-game="Who Said It" aria-label="Who Said It, 3 to 12 players"><span class="no" aria-hidden="true">11</span><span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#ff7b6b" stroke="#ff7b6b" stroke-width="3.6"><circle cx="62" cy="50" r="19" fill="rgba(255,123,107,.14)"/><path d="M28 98c3-18 15-25 34-25s31 7 34 25"/></g><g class="g" style="--g:#fff" stroke="#fff" stroke-width="3.6"><path d="M57 46a5.500 5.500 0 1 1 8 5c-2 1-3 2-3 4M62 60v.5"/></g><g class="g" style="--g:#ffd447" stroke="#ffd447" stroke-width="3.6"><path d="M96 16h32a9 9 0 0 1 9 9v15a9 9 0 0 1-9 9h-17l-11 10V49h-4M103 28h23M103 38h14"/></g></svg></span><span class="tx"><b>Who Said It</b><small>3–12 players</small></span></a></li>
-      <li><a class="it" href="games/tall-tale/" style="--c:#5ce1ff" data-game="Tall Tale" aria-label="Tall Tale, 3 to 12 players"><span class="no" aria-hidden="true">12</span><span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#5ce1ff" stroke="#5ce1ff" stroke-width="3.6"><path d="M66 22c22-12 46 0 46 26 0 14-5 22-15 27v17H62V79c-13-1-18-6-17-15l-1-6" /><path d="M80 46a4 4 0 1 1 .1 0M62 72h12"/></g><g class="g" style="--g:#ffd447" stroke="#ffd447" stroke-width="3.6"><path d="M66 38L12 50c-5 1-5 8 0 8h54" fill="rgba(255,212,71,.14)"/><path d="M28 47v11M42 44v14" stroke-width="2.6"/></g><g class="g" style="--g:#fff" stroke="#fff" stroke-width="3.4"><path d="M128 30l10-6M132 46h12M128 62l10 6"/></g></svg></span><span class="tx"><b>Tall Tale</b><small>3–12 players</small></span></a></li>
-    </ul></section>
-    <section class="sect"><h2>Board Games</h2><ul class="menu">
-      <li><a class="it" href="games/walled-in/" style="--c:#ffb62d" data-game="Walled In" aria-label="Walled In, 2 to 4 players"><span class="no" aria-hidden="true">13</span><span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#ffb62d" stroke="#ffb62d" stroke-width="3.2" ><path d="M12 14H66V42M92 14H148V54H122M12 36V98H50M148 74V98H98V80M30 58H50V78M108 30V54" stroke-width="5.5"/></g><g class="g" style="--g:#fff3c4" stroke="#fff3c4" stroke-width="3" ><circle cx="80" cy="46" r="10" fill="rgba(255,214,102,.25)"/><path d="M73 58h14M75 58c1 12-6 20-13 27h36c-7-7-14-15-13-27" fill="rgba(255,214,102,.25)"/><rect x="59" y="85" width="42" height="9" rx="4.5" fill="rgba(255,214,102,.25)"/></g></svg></span><span class="tx"><b>Walled In</b><small>2–4 players</small></span></a></li>
-      <li><a class="it" href="games/dragons-path/" style="--c:#19e68c" data-game="Dragon’s Path" aria-label="Dragon’s Path, 2 to 8 players"><span class="no" aria-hidden="true">14</span><span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#19e68c" stroke="#7dffc0" stroke-width="3"><rect x="34" y="9" width="92" height="92" rx="10" fill="rgba(25,230,140,.1)"/></g><g class="g" style="--g:#19e68c" stroke="#eafff5" stroke-width="5"><path d="M64.6 9.0C64.6 40.3 95.4 40.3 95.4 9.0"/><path d="M126.0 39.6C94.7 39.6 64.6 69.7 64.6 101.0"/><path d="M126.0 70.4C94.7 70.4 65.3 70.4 34.0 70.4"/><path d="M95.4 101.0C95.4 69.7 65.3 39.6 34.0 39.6"/></g><g class="g" style="--g:#ff4d6d"><circle cx="34.0" cy="39.6" r="8" fill="#ff4d6d" stroke="#fff" stroke-width="2.4"/></g><g class="g" style="--g:#3d9bff"><circle cx="95.4" cy="101.0" r="8" fill="#3d9bff" stroke="#fff" stroke-width="2.4"/></g></svg></span><span class="tx"><b>Dragon’s Path</b><small>2–8 players</small></span></a></li>
-      <li><a class="it" href="games/station-zero/" style="--c:#3d9bff" data-game="Station Zero" aria-label="Station Zero, 1 to 4 players"><span class="no" aria-hidden="true">15</span><span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#3d9bff" stroke="#9fd0ff" stroke-width="3"><circle cx="80" cy="55" r="44" fill="rgba(61,155,255,.1)"/><path d="M80 11V30M80 80V99M36 55H55M105 55H124"/></g><g class="g" style="--g:#3dff8b" stroke="#7dffb0" stroke-width="3"><rect x="20" y="8" width="26" height="18" rx="4" fill="rgba(61,255,139,.2)"/><rect x="114" y="84" width="26" height="18" rx="4" fill="rgba(61,255,139,.2)"/></g><g class="g" style="--g:#ffd447" stroke="#ffe27a" stroke-width="3"><rect x="114" y="8" width="26" height="18" rx="4" fill="rgba(255,212,71,.2)"/><rect x="20" y="84" width="26" height="18" rx="4" fill="rgba(255,212,71,.2)"/></g><g class="g" style="--g:#ff4d6d" stroke="#ff8a9b" stroke-width="3.4"><circle cx="80" cy="55" r="24" fill="rgba(255,77,109,.14)"/><path d="M80 39L94 55L80 71L66 55Z" fill="#ff4d6d" stroke="#fff" stroke-width="2.4"/></g><circle cx="80" cy="55" r="4" fill="#0d0a12"/></svg></span><span class="tx"><b>Station Zero</b><small>1–4 players</small></span></a></li>
-    </ul></section>
-    <section class="sect"><h2>The Drafts</h2><ul class="menu">
-      <li><a class="it" href="games/auction/" style="--c:#ff6b1a" data-game="82-0 Auction" aria-label="82-0 Auction, 2 to 4 players"><span class="no" aria-hidden="true">16</span><span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#ff6b1a" stroke="#ffb27f" stroke-width="3.2"><circle cx="80" cy="56" r="38" fill="rgba(255,107,26,.18)"/><path d="M80 18V94M42 56H118"/><path d="M53 29Q70 56 53 83M107 29Q90 56 107 83"/></g><g class="g" style="--g:#e5383b" stroke="#ff8a8c" stroke-width="3"><rect x="10" y="12" width="26" height="34" rx="4" fill="rgba(229,56,59,.2)"/><path d="M23 21v16M19 25q4-4 8 0t-8 4q4 4 8 0"/></g><g class="g" style="--g:#1f6fe0" stroke="#7fb0ff" stroke-width="3"><rect x="124" y="64" width="26" height="34" rx="4" fill="rgba(31,111,224,.2)"/><path d="M137 73v16M133 77q4-4 8 0t-8 4q4 4 8 0"/></g></svg></span><span class="tx"><b>82-0 Auction</b><small>2–4 players</small></span></a></li>
-      <li><a class="it" href="games/football/" style="--c:#22c55e" data-game="17-0 Auction" aria-label="17-0 Auction, 2 to 4 players"><span class="no" aria-hidden="true">17</span><span class="art"><svg viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="g" style="--g:#ffd400" stroke="#ffe27a" stroke-width="3.4"><path d="M118 104V70M98 70H138M98 70V34M138 70V34"/></g><g class="g" style="--g:#c8742c" stroke="#f0b27a" stroke-width="3.2"><g transform="rotate(-30 66 58)"><ellipse cx="66" cy="58" rx="44" ry="26" fill="rgba(200,116,44,.28)"/><path d="M30 46Q24 58 30 70M102 46Q108 58 102 70"/></g></g><g class="g" style="--g:#ffffff" stroke="#ffffff" stroke-width="3"><g transform="rotate(-30 66 58)"><path d="M48 58H84M54 52V64M62 52V64M70 52V64M78 52V64"/></g></g><g class="g" style="--g:#22c55e" stroke="#8cffb4" stroke-width="3"><rect x="8" y="10" width="26" height="34" rx="4" fill="rgba(34,197,94,.2)"/><path d="M21 19v16M17 23q4-4 8 0t-8 4q4 4 8 0"/></g></svg></span><span class="tx"><b>17-0 Auction</b><small>2–4 players</small></span></a></li>
-    </ul></section>
+    <!-- The games: one comic page (images/home-comic.webp), cut into a real button per panel. Players are typed on top.
+         A new game needs its own panel: add its picture and a link below the page. -->
+    <nav class="comic" aria-label="Games">
+      <h1 class="pn ttl" style="left:0%;top:0%;width:100%;height:6.1%;background-size:100% 1639.22%;background-position:0% 0%;clip-path:polygon(0% 0%, 100% 0%, 100% 83.33%, 50.69% 97.06%, 49.95% 90.2%, 0% 100%)"><span>Game Night</span></h1>
+      <a class="pn" href="games/over-or-under/" data-game="Over or Under" aria-label="Over or Under, 3 to 20 players" style="left:0%;top:5.5%;width:50.16%;height:11.36%;background-size:199.36% 880%;background-position:0% 6.21%;clip-path:polygon(100% 0%, 93.86% 97.89%, 0% 100%, 0% 5.79%)"><b style="left:20.55%;top:81.05%">3–20</b></a>
+      <a class="pn" href="games/full-moon/" data-game="Full Moon" aria-label="Full Moon, 5 to 16 players" style="left:47.5%;top:5.08%;width:52.5%;height:11.66%;background-size:190.49% 857.44%;background-position:100% 5.75%;clip-path:polygon(100% 0%, 100% 94.36%, 0% 100%, 5.67% 7.69%)"><b style="left:22.27%;top:82.56%">5–16</b></a>
+      <a class="pn" href="games/fake-it/" data-game="Fake It" aria-label="Fake It, 3 to 12 players" style="left:0%;top:16.99%;width:49.1%;height:11.24%;background-size:203.68% 889.36%;background-position:0% 19.14%;clip-path:polygon(100% 0%, 96.54% 93.09%, 0% 100%, 0% 1.6%)"><b style="left:21%;top:77.66%">3–12</b></a>
+      <a class="pn" href="games/short-fuse/" data-game="Short Fuse" aria-label="Short Fuse, 2 to 12 players" style="left:47.82%;top:16.27%;width:52.18%;height:11.18%;background-size:191.65% 894.12%;background-position:100% 18.32%;clip-path:polygon(100% 0%, 100% 96.79%, 0% 100%, 3.05% 6.95%)"><b style="left:22%;top:84.49%">2–12</b></a>
+      <a class="pn" href="games/wrong-question/" data-game="Wrong Question" aria-label="Wrong Question, 3 to 12 players" style="left:0%;top:27.63%;width:49.84%;height:12.02%;background-size:200.64% 831.84%;background-position:0% 31.41%;clip-path:polygon(100% 0%, 92.96% 100%, 0% 99%, 0% 7.46%)"><b style="left:20.68%;top:80.6%">3–12</b></a>
+      <a class="pn" href="games/clue-crew/" data-game="Clue Crew" aria-label="Clue Crew, 3 to 10 players" style="left:46.87%;top:27.33%;width:53.13%;height:12.26%;background-size:188.2% 815.61%;background-position:100% 31.15%;clip-path:polygon(100% 0%, 100% 95.61%, 0% 100%, 6% 7.32%)"><b style="left:21.4%;top:81.46%">3–10</b></a>
+      <a class="pn" href="games/link-up/" data-game="Word Link" aria-label="Word Link, 2 to 16 players" style="left:0%;top:39.83%;width:49.31%;height:11.24%;background-size:202.8% 889.36%;background-position:0% 44.88%;clip-path:polygon(100% 0%, 93.97% 92.02%, 0% 100%, 0% 0%)"><b style="left:20.04%;top:79.26%">2–16</b></a>
+      <a class="pn" href="games/snap-answer/" data-game="Snap Answer" aria-label="Snap Answer, 2 to 12 players" style="left:46.76%;top:39.29%;width:53.24%;height:11.54%;background-size:187.82% 866.32%;background-position:100% 44.42%;clip-path:polygon(100% 0%, 100% 98.96%, 0% 100%, 5.79% 3.63%)"><b style="left:21.36%;top:81.87%">2–12</b></a>
+      <a class="pn" href="games/in-sync/" data-game="One Mind" aria-label="One Mind, 2 to 8 players" style="left:0%;top:51.08%;width:49.31%;height:10.53%;background-size:202.8% 950%;background-position:0% 57.09%;clip-path:polygon(100% 0%, 94.18% 94.32%, 0% 100%, 0% 2.84%)"><b style="left:20.04%;top:80.11%">2–8</b></a>
+      <a class="pn" href="games/dial-it-in/" data-game="Dial It In" aria-label="Dial It In, 3 to 12 players" style="left:46.76%;top:50.9%;width:53.24%;height:10.65%;background-size:187.82% 939.33%;background-position:100% 56.96%;clip-path:polygon(100% 0%, 100% 93.26%, 0% 100%, 5.59% 1.69%)"><b style="left:21.56%;top:80.9%">3–12</b></a>
+      <a class="pn" href="games/who-said-it/" data-game="Who Said It" aria-label="Who Said It, 3 to 12 players" style="left:0%;top:61.72%;width:49.73%;height:9.57%;background-size:201.07% 1045%;background-position:0% 68.25%;clip-path:polygon(100% 0%, 94.02% 93.12%, 0% 100%, 0% 1.25%)"><b style="left:19.66%;top:79.38%">3–12</b></a>
+      <a class="pn" href="games/tall-tale/" data-game="Tall Tale" aria-label="Tall Tale, 3 to 12 players" style="left:46.97%;top:61%;width:53.03%;height:10.23%;background-size:188.58% 977.78%;background-position:100% 67.95%;clip-path:polygon(100% 0%, 99.8% 95.32%, 0% 100%, 6.21% 6.43%)"><b style="left:21.04%;top:81.29%">3–12</b></a>
+      <a class="pn" href="games/walled-in/" data-game="Walled In" aria-label="Walled In, 2 to 4 players" style="left:0%;top:71.47%;width:48.57%;height:9.39%;background-size:205.91% 1064.97%;background-position:0% 78.88%;clip-path:polygon(100% 0%, 93.44% 95.54%, 0% 100%, 0% 0.64%)"><b style="left:20.35%;top:79.62%">2–4</b></a>
+      <a class="pn" href="games/dragons-path/" data-game="Dragon’s Path" aria-label="Dragon’s Path, 2 to 8 players" style="left:45.91%;top:70.93%;width:54.09%;height:9.75%;background-size:184.87% 1025.77%;background-position:100% 78.6%;clip-path:polygon(100% 0%, 100% 96.32%, 0% 100%, 5.7% 4.91%)"><b style="left:22.59%;top:82.21%">2–8</b></a>
+      <a class="pn" href="games/station-zero/" data-game="Station Zero" aria-label="Station Zero, 1 to 4 players" style="left:0%;top:80.86%;width:48.57%;height:9.63%;background-size:205.91% 1038.51%;background-position:0% 89.48%;clip-path:polygon(100% 0%, 93% 97.52%, 0% 100%, 0% 1.86%)"><b style="left:20.13%;top:80.12%">1–4</b></a>
+      <a class="pn" href="games/auction/" data-game="82-0 Auction" aria-label="82-0 Auction, 2 to 4 players" style="left:45.59%;top:80.56%;width:54.41%;height:9.93%;background-size:183.79% 1007.23%;background-position:100% 89.44%;clip-path:polygon(100% 0%, 100% 95.18%, 0% 100%, 5.86% 5.42%)"><b style="left:21.09%;top:80.72%">2–4</b></a>
+      <a class="pn" href="games/football/" data-game="17-0 Auction" aria-label="17-0 Auction, 2 to 4 players" style="left:0%;top:90.73%;width:48.57%;height:9.27%;background-size:205.91% 1078.71%;background-position:0% 100%;clip-path:polygon(100% 0.65%, 92.78% 100%, 0% 100%, 0% 0%)"><b style="left:19.04%;top:80%">2–4</b></a>
+      <button class="pn" id="surprise" type="button" aria-label="Surprise me: open a random game" style="left:45.59%;top:90.19%;width:54.41%;height:9.81%;background-size:183.79% 1019.51%;background-position:100% 100%;clip-path:polygon(100% 0%, 100% 100%, 0% 100%, 6.64% 5.49%)"><b style="left:21.68%;top:81.1%">Any</b></button>
+    </nav>
   </main>
   <div class="modal" id="settings" hidden>
     <form class="panel" id="settings-form" autocomplete="off">
@@ -401,6 +378,20 @@
       };
       slider('sfx-vol', 'sfx-out', A.sfx, A.setSfx, A.blip);
       slider('music-vol', 'music-out', A.music, A.setMusic);
+      // Surprise me: the panels light up one after another, then it opens whichever one it stopped on.
+      const page = document.querySelector('.comic'); const games = [...page.querySelectorAll('a.pn')]; let rolling = false;
+      $('surprise').addEventListener('click', () => {
+        if (rolling) return; rolling = true;
+        const win = games[Math.floor(Math.random() * games.length)]; const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; let n = calm ? 0 : 9; let at = null;
+        page.classList.add('rolling');
+        const hop = () => {
+          if (at) at.classList.remove('hit');
+          at = n ? games.filter((g) => g !== at)[Math.floor(Math.random() * (games.length - 1))] : win; at.classList.add('hit');
+          if (n--) setTimeout(hop, 70 + (9 - n) * 16); else setTimeout(() => { location.href = win.href; }, 650);
+        };
+        hop();
+      });
+      addEventListener('pageshow', () => { rolling = false; page.classList.remove('rolling'); games.forEach((g) => g.classList.remove('hit')); });
       $('open-settings').addEventListener('click', () => open(false));
       $('hello').addEventListener('click', () => open(false));
       $('close-settings').addEventListener('click', () => { $('settings').hidden = true; });
