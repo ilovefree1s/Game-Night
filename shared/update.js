@@ -2,9 +2,12 @@
    BUILD is the version this copy of the site was built as. Every page checks version.json (never cached)
    on load, every minute and whenever the phone comes back to the page. If the site has a newer version,
    a bar appears at the top with an Update button. Updating re-downloads the page's files and reloads;
-   a game in progress picks up right where it was, since games are kept on the server. */
+   a game in progress picks up right where it was, since games are kept on the server.
+   Every page asks for its scripts and styles with ?v=<version> on the end (scripts/bump-version.mjs does that), so a
+   phone can never mix a new page with old saved files. The pages themselves can be saved too, so the home page pulls
+   fresh copies of all of them the first time it opens on a new version. */
 (function () {
-  const BUILD = '2.29';
+  const BUILD = '2.30';
   const me = document.currentScript && document.currentScript.src;
   const base = me ? new URL('../', me) : new URL('./', location.href);
   let shown = null; let dismissed = null;
@@ -51,11 +54,21 @@
     // Pull fresh copies of this page and its scripts and styles past the phone's cache, then reload.
     const urls = [location.href, ...[...document.querySelectorAll('script[src], link[rel="stylesheet"][href]')].map((el) => el.src || el.href)]
       .filter((u) => { try { return new URL(u).origin === location.origin; } catch (e) { return false; } });
-    await Promise.all(urls.map((u) => fetch(u, { cache: 'reload' }).catch(() => {})));
+    await Promise.all([...urls, base.href, ...games()].map((u) => fetch(u, { cache: 'reload' }).catch(() => {})));
     location.reload();
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', check); else check();
+  // The game pages the home page links to (none anywhere else).
+  const games = () => [...document.querySelectorAll('a[data-game][href]')].map((a) => a.href);
+  async function freshen() {
+    const list = games(); if (!list.length) return;
+    try { if (localStorage.getItem('gn_fresh') === BUILD) return; } catch (e) { return; }
+    const got = await Promise.all(list.map((u) => fetch(u, { cache: 'reload' }).then((r) => r.ok, () => false)));
+    if (got.every(Boolean)) try { localStorage.setItem('gn_fresh', BUILD); } catch (e) { /* private mode */ }
+  }
+
+  const go = () => { check(); freshen(); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
   setInterval(check, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
 })();
