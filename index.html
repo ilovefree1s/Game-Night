@@ -34,15 +34,16 @@
     .pn b { position: absolute; transform: translate(-50%, -50%); font: 800 calc(min(100vw, 470px) * 0.0313)/1 'Outfit', sans-serif; color: #2a1409; white-space: nowrap; }
     .pn:active, .pn:focus-visible { z-index: 1; transform: scale(1.05); filter: brightness(1.12); outline: none; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.7); }
 
-    /* someone has a lobby waiting: gold light runs around the JOIN A LOBBY box */
+    /* someone has a lobby waiting: gold light runs around the JOIN A LOBBY box, and the glow behind it pulses */
     @property --spin { syntax: '<angle>'; inherits: true; initial-value: 0deg; }
-    .halo, #join-lobby.open::after { --beam: conic-gradient(from var(--spin), transparent 0deg, rgba(255, 170, 20, 0.5) 60deg, #ffc02e 110deg, #fff3b8 150deg, #fff 160deg, transparent 166deg, transparent 180deg, rgba(255, 170, 20, 0.5) 240deg, #ffc02e 290deg, #fff3b8 330deg, #fff 340deg, transparent 346deg); }
+    #join-lobby.open::after { --beam: conic-gradient(from var(--spin), transparent 0deg, rgba(255, 170, 20, 0.5) 60deg, #ffc02e 110deg, #fff3b8 150deg, #fff 160deg, transparent 166deg, transparent 180deg, rgba(255, 170, 20, 0.5) 240deg, #ffc02e 290deg, #fff3b8 330deg, #fff 340deg, transparent 346deg); }
     #join-lobby.open { z-index: 2; }
     #join-lobby.open::after { content: ''; position: absolute; inset: -3px; border-radius: 9px; padding: 4px; pointer-events: none; background: var(--beam), #8a5200; animation: spin 2.6s linear infinite;
       -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
-    .halo { position: absolute; z-index: 1; display: none; margin: -9px; border-radius: 16px; pointer-events: none; background: var(--beam); filter: blur(7px); animation: spin 2.6s linear infinite; }
+    .halo { position: absolute; z-index: 1; display: none; margin: -9px; border-radius: 16px; pointer-events: none; background: #ffc02e; filter: blur(8px); animation: pulse 1.3s ease-in-out infinite alternate; }
     .halo:has(+ #join-lobby.open) { display: block; }
     @keyframes spin { to { --spin: 360deg; } }
+    @keyframes pulse { from { opacity: 0.12; transform: scale(0.97); } to { opacity: 1; transform: scale(1.03, 1.1); } }
 
     /* join a lobby: the list of what's open right now */
     .panel.lobbies { border-color: #ffc53d; background: linear-gradient(#4a2814, #26120a); box-shadow: 0 0 26px rgba(255, 183, 40, 0.55); }
@@ -123,7 +124,7 @@
     <header class="top">
       <button class="hello" id="hello" type="button" hidden></button>
       <!-- Version: scripts/bump-version.mjs bumps this every time the site changes, so everyone can tell they have the latest. -->
-      <span class="version" aria-label="Version 2.33">v2.33</span>
+      <span class="version" aria-label="Version 2.34">v2.34</span>
       <button class="gear" id="open-settings" type="button" aria-label="Settings">⚙</button>
     </header>
     <!-- The games: one picture of a shelf (images/home-shelf.webp) with a real button over every box. Players are typed on top.
@@ -196,10 +197,10 @@
     </div>
   </div>
 
-  <script src="shared/config.js?v=2.33"></script>
-  <script src="shared/audio.js?v=2.33" data-song="curious-motif.mp3"></script>
-  <script src="shared/faces.js?v=2.33"></script>
-  <script src="shared/update.js?v=2.33"></script>
+  <script src="shared/config.js?v=2.34"></script>
+  <script src="shared/audio.js?v=2.34" data-song="curious-motif.mp3"></script>
+  <script src="shared/faces.js?v=2.34"></script>
+  <script src="shared/update.js?v=2.34"></script>
   <script>
     // Settings. Your name and volumes are saved on this device and used by every game, so you only set them once.
     (() => {
