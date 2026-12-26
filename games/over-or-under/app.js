@@ -264,7 +264,7 @@
   function menuScreen() {
     return { key: 'menu', html: `
       <section class="menu">
-        <a class="hub-link" href="../../">← All games</a>
+        <a class="hub-link" href="../../" aria-label="Back to all games">← BACK</a>
         <div class="logo" aria-label="Over or Under">
           <span class="logo-over">OVER <i>▲</i></span><span class="logo-or">or</span><span class="logo-under">UNDER <i>▼</i></span>
         </div>

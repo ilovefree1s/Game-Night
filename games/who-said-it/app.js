@@ -220,7 +220,7 @@
   const SIGN = '<svg class="sign" viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="#ff7b6b" stroke-width="4.5"><circle cx="58" cy="50" r="21"/><path d="M20 102c3-20 17-28 38-28s35 8 38 28"/></g><path d="M52 45a6.500 6.500 0 1 1 9 6c-2 1-3 2.500-3 5M58 62v.5" stroke="#fff" stroke-width="4.500"/><path d="M96 14h36a10 10 0 0 1 10 10v18a10 10 0 0 1-10 10h-20l-12 11V52h-4" stroke="#ffd447" stroke-width="4.500"/><path d="M102 28h28M102 39h18" stroke="#ffd447" stroke-width="4.500"/></svg>';
   function menuHtml() {
     return `<section class="menu">
-      <a class="hub-link" href="../../">← All games</a>
+      <a class="hub-link" href="../../" aria-label="Back to all games">← BACK</a>
       <div class="logo-hand">${SIGN}</div>
       <h1 class="logo">WHO SAID IT</h1>
       <p class="tagline">Answer in secret.<br>Then find out who wrote what.</p>

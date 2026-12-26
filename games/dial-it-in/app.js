@@ -259,7 +259,7 @@
   const SIGN = '<svg class="sign" viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M24 88A56 56 0 0 1 80 32" stroke="#35d6ff" stroke-width="5"/><path d="M80 32A56 56 0 0 1 136 88" stroke="#ff4f9a" stroke-width="5"/><path d="M80 88L107 52" stroke="#fff" stroke-width="5"/><circle cx="80" cy="88" r="8" stroke="#e36bff" stroke-width="5"/><path d="M42 88h4M53 61l3 3M80 46v4" stroke="#e36bff" stroke-width="4"/></svg>';
   function menuHtml() {
     return `<section class="menu">
-      <a class="hub-link" href="../../">← All games</a>
+      <a class="hub-link" href="../../" aria-label="Back to all games">← BACK</a>
       <div class="logo-hand">${SIGN}</div>
       <h1 class="logo">DIAL IT IN</h1>
       <p class="tagline">One clue. One needle.<br>How well do you know each other?</p>

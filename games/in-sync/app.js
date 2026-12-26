@@ -197,7 +197,7 @@
   // ------------------------------------------------------------------ menu (one shared lobby, no codes)
   function menuHtml() {
     return `<section class="menu">
-      <a class="hub-link" href="../../">← All games</a>
+      <a class="hub-link" href="../../" aria-label="Back to all games">← BACK</a>
       <h1 class="logo">ONE<span>MIND</span></h1>
       <p class="tagline">No talking. No signals.<br>Just feel the timing.</p>
       <form id="menu-form" autocomplete="off">

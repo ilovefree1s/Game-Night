@@ -330,7 +330,7 @@
     </ol>`;
   function menuHtml() {
     return `<section class="menu">
-      <a class="hub-link" href="../../">← All games</a>
+      <a class="hub-link" href="../../" aria-label="Back to all games">← BACK</a>
       <h1 class="logo">INKCEPTION</h1>
       <p class="tagline">Draw it. Guess it.<br>Draw the guess.</p>
       <form id="menu-form" autocomplete="off">

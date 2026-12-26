@@ -246,7 +246,7 @@
   const LOGO_TILE = [1, 0, 5, 6, 7, 2, 3, 4];
   function menuHtml() {
     return `<section class="menu">
-      <a class="hub-link" href="../../">← All games</a>
+      <a class="hub-link" href="../../" aria-label="Back to all games">← BACK</a>
       <svg class="logo-tile" viewBox="-6 -6 112 112" aria-hidden="true"><rect x="0" y="0" width="100" height="100" rx="12" fill="rgba(8,6,12,.6)" stroke="#19e68c" stroke-width="3"/>${tilePaths(LOGO_TILE, 0, 0)}</svg>
       <h1 class="logo"><span>DRAGON'S</span><span>PATH</span></h1>
       <p class="tagline">Lay a tile. Follow the path.<br>Stay on the board.</p>

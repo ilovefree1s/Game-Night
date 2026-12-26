@@ -183,7 +183,7 @@
   // ------------------------------------------------------------------ menu (one shared lobby, no codes)
   function menuHtml() {
     return `<section class="menu">
-      <a class="hub-link" href="../../">← All games</a>
+      <a class="hub-link" href="../../" aria-label="Back to all games">← BACK</a>
       <div class="moon" aria-hidden="true"></div>
       <h1 class="logo">Full Moon</h1>
       <p class="tagline">Someone at this table is a werewolf.<br>Find them before the village falls.</p>

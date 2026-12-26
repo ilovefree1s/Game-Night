@@ -167,7 +167,7 @@
   // ------------------------------------------------------------------ menu (one shared lobby, no codes)
   function menuHtml() {
     return `<section class="menu">
-      <a class="hub-link" href="../../">← All games</a>
+      <a class="hub-link" href="../../" aria-label="Back to all games">← BACK</a>
       <h1 class="logo">CLUE<span>CREW</span></h1>
       <p class="tagline">One word each.<br>Matching clues get tossed.</p>
       <form id="menu-form" autocomplete="off">

@@ -173,7 +173,7 @@
   // ------------------------------------------------------------------ menu (one shared lobby, no codes)
   function menuHtml() {
     return `<section class="menu">
-      <a class="hub-link" href="../../">← All games</a>
+      <a class="hub-link" href="../../" aria-label="Back to all games">← BACK</a>
       <h1 class="logo">FAKE<span>IT</span></h1>
       <p class="tagline">Everyone knows the word.<br>Except the imposter.</p>
       <form id="menu-form" autocomplete="off">

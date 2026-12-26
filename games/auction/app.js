@@ -220,7 +220,7 @@
 
   // ------------------------------------------------------------------ menu (one shared lobby, no codes)
   function menuHtml() {
-    return `${topbar('<a class="hub" href="../../">← All games</a>')}<main class="wrap"><section class="hero">${title('LIVE DRAFT TONIGHT')}<div class="hin"><h2>Auction draft for 2–4</h2>
+    return `${topbar('<a class="hub" href="../../" aria-label="Back to all games">← BACK</a>')}<main class="wrap"><section class="hero">${title('LIVE DRAFT TONIGHT')}<div class="hin"><h2>Auction draft for 2–4</h2>
       <form id="menu-form" autocomplete="off">${nameField()}<button class="go" id="main-btn" type="submit">Create lobby</button></form>
       <p class="mut lobby-info" id="lobby-info">&nbsp;</p>
       <button class="link" id="fresh-btn" data-act="fresh" type="button" hidden>Start a new lobby instead</button>

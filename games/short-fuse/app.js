@@ -321,7 +321,7 @@
   // ------------------------------------------------------------------ menu (one shared lobby, no codes)
   function menuHtml() {
     return `<section class="menu">
-      <a class="hub-link" href="../../">← All games</a>
+      <a class="hub-link" href="../../" aria-label="Back to all games">← BACK</a>
       <div class="logo-bomb">${BOMB('beat')}</div>
       <h1 class="logo">SHORT FUSE</h1>
       <p class="tagline">Pass the bomb.<br>Don't be holding it when it blows.</p>

@@ -219,7 +219,7 @@
   const HAND = (cls = '') => `<svg class="hand ${cls}" viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 38V17a4 4 0 0 1 8 0v13M28 30V12a4 4 0 0 1 8 0v18M36 30V15a4 4 0 0 1 8 0v17M44 32v-9a4 4 0 0 1 8 0v17c0 11-7 18-17 18-8 0-12-3-16-9l-8-13a4 4 0 0 1 7-4l2 3"/><g class="zap"><path d="M10 14l-5-4M8 24H2M17 7l-3-5"/></g></svg>`;
   function menuHtml() {
     return `<section class="menu">
-      <a class="hub-link" href="../../">← All games</a>
+      <a class="hub-link" href="../../" aria-label="Back to all games">← BACK</a>
       <div class="logo-hand">${HAND()}</div>
       <h1 class="logo">SNAP ANSWER</h1>
       <p class="tagline">Knowing it isn't enough.<br>Be first.</p>

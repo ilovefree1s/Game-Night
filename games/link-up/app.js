@@ -272,7 +272,7 @@
   // ------------------------------------------------------------------ menu
   function menuHtml() {
     return `<section class="menu">
-      <a class="hub-link" href="../../">← All games</a>
+      <a class="hub-link" href="../../" aria-label="Back to all games">← BACK</a>
       <h1 class="logo">WORD<span>LINK</span></h1>
       <p class="tagline">Merry → Christmas → Break → Out…<br>Keep the chain going.</p>
       <form id="menu-form" autocomplete="off">

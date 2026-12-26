@@ -216,7 +216,7 @@
   const SIGN = '<svg class="sign" viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="#5ce1ff" stroke-width="4.5"><path d="M66 22c22-12 46 0 46 26 0 14-5 22-15 27v17H62V79c-13-1-18-6-17-15l-1-6"/><path d="M80 46a4 4 0 1 1 .1 0"/></g><path d="M66 38L12 50c-5 1-5 8 0 8l54 0" stroke="#ffd447" stroke-width="4.5"/><path d="M28 47v11M42 44v14" stroke="#ffd447" stroke-width="3"/><path d="M62 72h12" stroke="#5ce1ff" stroke-width="4.5"/><path d="M128 30l10-6M132 46h12M128 62l10 6" stroke="#fff" stroke-width="4"/></svg>';
   function menuHtml() {
     return `<section class="menu">
-      <a class="hub-link" href="../../">← All games</a>
+      <a class="hub-link" href="../../" aria-label="Back to all games">← BACK</a>
       <div class="logo-hand">${SIGN}</div>
       <h1 class="logo">TALL TALE</h1>
       <p class="tagline">Make up a lie.<br>Spot the truth.</p>

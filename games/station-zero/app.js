@@ -352,7 +352,7 @@
   // ------------------------------------------------------------------ menu (one shared lobby, no codes)
   function menuHtml() {
     return `<section class="menu">
-      <a class="hub-link" href="../../">← All games</a>
+      <a class="hub-link" href="../../" aria-label="Back to all games">← BACK</a>
       <svg class="logo-art" viewBox="0 0 120 120" aria-hidden="true">
         <circle cx="60" cy="60" r="50" fill="none" stroke="#3d9bff" stroke-width="3"/><circle cx="60" cy="60" r="30" fill="none" stroke="#ff4d6d" stroke-width="3"/>
         <path d="M60 10v20M60 90v20M10 60h20M90 60h20" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
