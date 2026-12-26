@@ -147,6 +147,7 @@
     S = state; offset = state.now - Date.now();
     code = state.room.code; store.set('code', code);
     subscribe(state.room.id);
+    if (window.GNAway) window.GNAway('ou', state, (id) => rpc('gnaway_skip', { p_game: 'ou', p_code: code, p_token: token, p_player: id }).catch((e) => toast(e.message)).then(refresh));
     onTransition(prev, state);
     render();
   }
@@ -432,7 +433,7 @@
   const parseNum = (t) => { const v = t.replace(/[^0-9.]/g, ''); return v === '' || v === '.' || !Number.isFinite(Number(v)) ? NaN : Number(v); };
   function voteScreen() {
     const r = S.room; const hs = player(r.hot_seat_id); const unit = S.question.unit;
-    const voters = S.players.filter((p) => p.id !== r.hot_seat_id && p.connected);
+    const voters = S.players.filter((p) => p.id !== r.hot_seat_id && !p.skipped && !p.gone);
     const done = voters.filter((p) => p.voted).length;
     const progress = `<p class="progress"><b>${done}</b> of ${voters.length} locked in</p>`;
     const guessBlock = `<div class="guess-show"><small>${inHotSeat() ? 'Your guess' : `${esc(hs.nickname)}'s guess`}</small>

@@ -142,6 +142,7 @@
     S = state; offset = state.now - Date.now();
     code = state.room.code; store.set('code', code);
     subscribe(state.room.id);
+    if (window.GNAway) window.GNAway('snap', state, (id) => rpc('gnaway_skip', { p_game: 'snap', p_code: code, p_token: token, p_player: id }).catch((e) => toast(e.message)).then(refresh));
     react(prev, state);
     render();
   }

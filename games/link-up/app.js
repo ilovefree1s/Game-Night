@@ -138,6 +138,7 @@
     S = state; skew = state.now - Date.now();
     code = state.room.code; store.set('code', code);
     subscribe(state.room.id);
+    if (window.GNAway) window.GNAway('link', state, (id) => rpc('gnaway_skip', { p_game: 'link', p_code: code, p_token: token, p_player: id }).catch((e) => toast(e.message)).then(refresh));
     react(prev, state);
     render();
   }
@@ -532,7 +533,7 @@
   function soloVoteHtml() {
     const l = S.links.find((x) => x.id === S.room.pending_id); if (!l) return soloPlayHtml();
     const prev = chainOf(0).find((x) => x.id === l.id).prev; const mine = l.player_id === S.me;
-    const voters = inGame().filter((p) => p.id !== l.player_id && p.connected).length;
+    const voters = inGame().filter((p) => p.id !== l.player_id && !p.skipped && !p.gone).length;
     return `${timer(12000)}
       <p class="eyebrow">${esc(player(l.challenger).nickname)} challenged</p>
       <div class="phrase"><span>${esc(prev)}</span> <b>${esc(l.txt)}</b></div>
@@ -580,7 +581,7 @@
   }
   function bridgeReviewHtml() {
     const r = S.room; const f = player(r.finisher); const fl = f.lane; const ig = me().in_game;
-    const waiting = inGame().filter((p) => !p.ready && p.connected).length;
+    const waiting = inGame().filter((p) => !p.ready && !p.skipped && !p.gone).length;
     const others = racers().filter((p) => p.id !== r.finisher);
     return `<div class="verdict caught"><p class="eyebrow">Finished!</p><h1>${r.finisher === S.me ? 'You bridged it!' : `${esc(f.nickname)} bridged it!`}</h1>
         <p>${chainOf(fl).length} links${noTimer() ? '' : ` · ${Math.round((r.remain_ms || 0) / 1000)}s left on the clock`}</p></div>
@@ -666,7 +667,7 @@
   }
   function teamBridgeReviewHtml() {
     const r = S.room; const ft = player(r.finisher).team; const ig = me().in_game;
-    const waiting = inGame().filter((p) => !p.ready && p.connected).length;
+    const waiting = inGame().filter((p) => !p.ready && !p.skipped && !p.gone).length;
     const mineTeam = ig && me().team === ft;
     return `<div class="verdict caught"><p class="eyebrow">Finished!</p><h1>${TEAMS[ft].name} bridged it!</h1>
         <p>${chainOf(ft).length} links${noTimer() ? '' : ` · ${Math.round((r.remain_ms || 0) / 1000)}s left on the clock`}</p></div>
@@ -691,7 +692,7 @@
 
   function reviewHtml() {
     const myT = me().team; const ig = me().in_game;
-    const waiting = inGame().filter((p) => !p.ready && p.connected).length;
+    const waiting = inGame().filter((p) => !p.ready && !p.skipped && !p.gone).length;
     return `<p class="eyebrow">Time's up</p><h1>Check the chains</h1>
       <p class="dim">Tap <b>Challenge</b> on any link from another team that isn't a real thing. Everyone votes on challenged links. Ties go to the link.</p>
       ${S.teams.map((tm) => `<h3 class="th" style="--t:${TEAMS[tm.t].c}">${TEAMS[tm.t].name} <span>${chainOf(tm.t).length}</span></h3>

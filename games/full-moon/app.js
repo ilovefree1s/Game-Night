@@ -122,6 +122,7 @@
     S = state; offset = state.now - Date.now();
     code = state.room.code; store.set('code', code);
     subscribe(state.room.id);
+    if (window.GNAway) window.GNAway('wolf', state, (id) => rpc('gnaway_skip', { p_game: 'wolf', p_code: code, p_token: token, p_player: id }).catch((e) => toast(e.message)).then(refresh));
     react(prev, state);
     render();
   }
@@ -284,7 +285,7 @@
   }
 
   const hostNext = (label) => (isHost() ? `<button class="btn primary" data-act="next">${label}</button>` : '');
-  const progress = (word) => { const l = living().filter((p) => p.connected); return `<p class="dim center">${l.filter((p) => p.acted).length} of ${l.length} have ${word}</p>`; };
+  const progress = (word) => { const l = living().filter((p) => !p.skipped && !p.gone); return `<p class="dim center">${l.filter((p) => p.acted).length} of ${l.length} have ${word}</p>`; };
 
   function mixText(n) {
     const s = S.room.settings; n = Math.min(n, 16);

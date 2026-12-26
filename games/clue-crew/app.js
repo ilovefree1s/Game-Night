@@ -106,6 +106,7 @@
     S = state;
     code = state.room.code; store.set('code', code);
     subscribe(state.room.id);
+    if (window.GNAway) window.GNAway('crew', state, (id) => rpc('gnaway_skip', { p_game: 'crew', p_code: code, p_token: token, p_player: id }).catch((e) => toast(e.message)).then(refresh));
     react(prev, state);
     render();
   }
@@ -292,7 +293,7 @@
     if (amGuesser()) return `${guesserCard('Your crew is checking the clues for matches.')}${scoreStrip()}<h3>Checking</h3>${ready}`;
     if (!amGiver()) return `<h1>Checking the clues</h1>${ready}`;
     const tossed = S.clues.filter((c) => c.auto).length;
-    const here = givers.filter((p) => p.connected); const need = Math.floor(here.length / 2) + 1; const got = here.filter((p) => p.ready).length;
+    const here = givers.filter((p) => !p.skipped && !p.gone); const need = Math.floor(here.length / 2) + 1; const got = here.filter((p) => p.ready).length;
     return `${wordCard()}
       <p class="dim">${tossed ? `The phone tossed <b>${tossed}</b> clue${tossed === 1 ? '' : 's'} (matches, or too close to the word). ` : 'No matches. '}Tap <b>Toss</b> on any clue that's basically the same as another one.</p>
       ${clueList({ tap: true })}
@@ -319,7 +320,7 @@
       <h1>${esc(g.nickname)} is guessing</h1>
       <p class="dim">${live} clue${live === 1 ? '' : 's'} made it through.</p>
       ${clueList()}
-      ${!g.connected && me().in_game ? `<button class="btn" data-act="next">${esc(g.nickname)} is away · skip their guess</button>` : ''}`;
+      ${g.gone && me().in_game ? `<button class="btn" data-act="next">${esc(g.nickname)} left · skip their guess</button>` : ''}`;
   }
 
   function resultHtml() {

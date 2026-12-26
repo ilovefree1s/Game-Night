@@ -138,6 +138,7 @@
     S = state; offset = state.now - Date.now();
     code = state.room.code; store.set('code', code);
     subscribe(state.room.id);
+    if (window.GNAway) window.GNAway('dial', state, (id) => rpc('gnaway_skip', { p_game: 'dial', p_code: code, p_token: token, p_player: id }).catch((e) => toast(e.message)).then(refresh));
     react(prev, state);
     render();
   }
@@ -368,7 +369,7 @@
       ${live ? `<p class="dim center hint">Drag the needle to where ${esc(player(S.room.giver_id).nickname)} means.</p>` : ''}`;
   }
   function dialFoot() {
-    const list = dialers(); const left = list.filter((p) => !p.locked && p.connected && !(p.id === S.me && sent));
+    const list = dialers(); const left = list.filter((p) => !p.locked && !p.skipped && !p.gone && !(p.id === S.me && sent));
     const lockRow = `<div class="locks ${list.length > 6 ? 'many' : ''}">${list.map((p) => `<div class="${p.locked || (p.id === S.me && sent) ? 'ok' : 'no'}">${face(p)}<span class="who">${esc(p.nickname)}</span></div>`).join('')}</div>`;
     if (canDial()) return `<p class="dim center">${list.length - left.length} of ${list.length} locked in</p><button class="btn primary" data-act="lock">Lock it in</button>`;
     return `<p class="eyebrow center">${isGiver() ? 'They’re dialing it in' : me().in_game ? 'You’re locked in' : "You're in from the next round"}</p>${lockRow}

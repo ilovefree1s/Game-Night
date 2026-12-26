@@ -128,7 +128,7 @@
   const isHost = () => S && S.room.host_id === S.me;
   const serverNow = () => Date.now() + offset;
   const inGame = () => S.players.filter((p) => p.in_game);
-  const here = () => inGame().filter((p) => !p.left && p.connected);
+  const here = () => inGame().filter((p) => !p.left && !p.skipped);
   const face = (p, cls = '') => `<span class="face ${cls}" style="--c:${COLORS[p.slot % 12]}">${esc((p.nickname || '?').trim().charAt(0).toUpperCase())}</span>`;
   const names = (list) => { const n = list.map((p) => `<b>${p.id === S.me ? 'you' : esc(p.nickname)}</b>`); return n.length < 2 ? n.join('') : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`; };
   const wrote = () => S.my_answer !== null || sent === String(S.room.round_no);
@@ -143,6 +143,7 @@
     S = state; offset = state.now - Date.now();
     code = state.room.code; store.set('code', code);
     subscribe(state.room.id);
+    if (window.GNAway) window.GNAway('said', state, (id) => rpc('gnaway_skip', { p_game: 'said', p_code: code, p_token: token, p_player: id }).catch((e) => toast(e.message)).then(refresh));
     react(prev, state);
     render();
   }

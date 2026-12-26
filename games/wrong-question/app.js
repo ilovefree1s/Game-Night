@@ -107,6 +107,7 @@
     S = state; offset = state.now - Date.now();
     code = state.room.code; store.set('code', code);
     subscribe(state.room.id);
+    if (window.GNAway) window.GNAway('wrongq', state, (id) => rpc('gnaway_skip', { p_game: 'wrongq', p_code: code, p_token: token, p_player: id }).catch((e) => toast(e.message)).then(refresh));
     react(prev, state);
     render();
   }
@@ -283,9 +284,9 @@
     return roster(inGame(), { pick: () => true, attr: 'ans', cls: (p) => (p.id === cur ? 'on' : '') });
   }
 
-  // "Waiting on Brad and Jeff": the people the round can't move on without. Anyone who's away isn't waited for.
+  // "Waiting on Brad and Jeff": the people the round can't move on without. Anyone who's only away is waited for, unless the host skips them.
   function waitingOn(list, isIn, doneText) {
-    const left = list.filter((p) => p.connected && !isIn(p));
+    const left = list.filter((p) => !p.skipped && !p.gone && !isIn(p));
     if (!left.length) return `<p class="waiting-on done">${doneText}</p>`;
     const names = left.map((p) => `<b>${p.id === S.me ? 'you' : esc(p.nickname)}</b>`);
     return `<p class="waiting-on">Waiting on ${names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0]}</p>`;
