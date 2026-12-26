@@ -20,6 +20,7 @@ create table bomb.rooms (
   explode_at    timestamptz,                     -- secret
   phase_ends_at timestamptz,
   bombs         int not null default 1,          -- host option: 1 or 2 bombs at once (back to 1 once 4 or fewer are left)
+  wrong_boom    boolean not null default false,  -- host option: get a challenge wrong and it blows up on the spot
   holder2_id    uuid,                            -- the second bomb, null when there is only one
   prev2_id      uuid,
   passes2       int not null default 0,
@@ -267,7 +268,7 @@ begin
       'mode', rm.mode, 'rounds_total', rm.rounds_total, 'fuse', rm.fuse, 'round_no', rm.round_no,
       'holder_id', rm.holder_id, 'prev_holder_id', rm.prev_holder_id, 'passes', rm.passes,
       'loser_id', rm.loser_id, 'winner_ids', to_jsonb(rm.winner_ids), 'tiebreak', rm.tiebreak,
-      'bombs', rm.bombs, 'holder2_id', rm.holder2_id, 'prev2_id', rm.prev2_id, 'passes2', rm.passes2,
+      'bombs', rm.bombs, 'wrong_boom', rm.wrong_boom, 'holder2_id', rm.holder2_id, 'prev2_id', rm.prev2_id, 'passes2', rm.passes2,
       'phase_ends_at', case when rm.phase_ends_at is null then null else bomb.ms(rm.phase_ends_at) end),
     'players', (
       select coalesce(jsonb_agg(jsonb_build_object(
@@ -386,6 +387,37 @@ begin
   if p_bombs not in (1, 2) then raise exception 'Pick 1 or 2 bombs.'; end if;
   update bomb.rooms set bombs = p_bombs where id = a.rid;
   perform bomb.bump(a.rid);
+  return bomb.state(a.rid, a.pid);
+end $$;
+
+-- Host option: does a wrong answer set it off?
+create or replace function public.bomb_set_wrong(p_code text, p_token uuid, p_on boolean) returns jsonb
+language plpgsql security definer set search_path = bomb, public, pg_temp as $$
+declare a record; rm bomb.rooms;
+begin
+  a := bomb.auth(p_code, p_token);
+  select * into rm from bomb.rooms where id = a.rid for update;
+  if rm.host_id is distinct from a.pid then raise exception 'Only the host can change settings.'; end if;
+  if rm.phase <> 'lobby' then raise exception 'Settings can only be changed in the lobby.'; end if;
+  update bomb.rooms set wrong_boom = coalesce(p_on, false) where id = a.rid;
+  perform bomb.bump(a.rid);
+  return bomb.state(a.rid, a.pid);
+end $$;
+
+-- The holder got their challenge wrong. Only does anything when the host turned that option on.
+create or replace function public.bomb_wrong(p_code text, p_token uuid) returns jsonb
+language plpgsql security definer set search_path = bomb, public, pg_temp as $$
+declare a record; rm bomb.rooms;
+begin
+  a := bomb.auth(p_code, p_token);
+  select * into rm from bomb.rooms where id = a.rid for update;
+  if rm.phase = 'play' and rm.wrong_boom and (rm.holder_id = a.pid or rm.holder2_id = a.pid) then
+    if rm.holder_id is distinct from a.pid then
+      update bomb.rooms set holder_id = holder2_id, prev_holder_id = prev2_id, passes = passes2 where id = a.rid;
+    end if;
+    perform bomb.explode(a.rid);
+    perform bomb.bump(a.rid);
+  end if;
   return bomb.state(a.rid, a.pid);
 end $$;
 

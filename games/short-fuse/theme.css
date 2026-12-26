@@ -30,6 +30,12 @@ body[data-hot='1'] .eyebrow { color: var(--spark); text-shadow: 0 0 10px var(--s
 .hold-btn { border: 3px solid var(--neon); background: rgba(8, 6, 12, 0.6); box-shadow: var(--glow-hot); font-family: var(--tube); }
 .hold-btn i { background: linear-gradient(#ffd447, #ff5a36); opacity: 0.85; }
 
+.swipe, .gauge { background: rgba(8, 6, 12, 0.6); border: 2.5px solid var(--neon); box-shadow: var(--glow-hot); }
+.swipe .arrow { color: #fff; text-shadow: 0 0 12px #fff, 0 0 36px var(--neon); }
+.gauge .zone { background: #1fae5a; box-shadow: 0 0 22px #3ddc84; }
+.gauge .needle { background: #fff; box-shadow: 0 0 12px #fff; }
+.stop-btn { border: 3px solid var(--neon); background: rgba(8, 6, 12, 0.6); box-shadow: var(--glow-hot); font-family: var(--tube); }
+
 /* boom */
 body[data-phase='boom'] { --neon: #ff3d3d; }
 .boom { background: var(--glass); border: 3px solid var(--neon); box-shadow: var(--glow-hot); }

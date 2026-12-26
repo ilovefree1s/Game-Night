@@ -118,7 +118,7 @@
   let openLobby = null;
   let litAt = 0;                      // when this phone saw the current bomb get lit (only drives the tick speed)
   let ch = null;                      // the challenge between me and getting rid of the bomb
-  let stage = '';                     // 'challenge' | 'thrown'
+  let stage = '';                     // 'challenge' | 'thrown' | 'blown'
   let lockUntil = 0; let lastKind = '';
 
   const player = (id) => (S && S.players.find((p) => p.id === id)) || { nickname: 'Someone', slot: 0 };
@@ -217,8 +217,20 @@
   const WIRES = [['RED', '#ff3d3d'], ['BLUE', '#3d8bff'], ['GREEN', '#3ddc84'], ['YELLOW', '#ffd447']];
   const ODD = [['🙂', '🙃'], ['🐶', '🐱'], ['🍎', '🍏'], ['🔴', '🟠'], ['👍', '👎'], ['🌕', '🌑'], ['⬆️', '⬇️']];
 
+  const DIRS = [['UP', '⬆'], ['DOWN', '⬇'], ['LEFT', '⬅'], ['RIGHT', '➡']];
+  const COUNT = ['💣', '🔥', '⭐', '🍕', '👻', '🐸'];
+  let swipeFrom = null;
+  // Stop the needle: it slides back and forth, 0 to 100, once every 1.8 seconds.
+  const needleAt = (c) => { const t = ((performance.now() - c.t0) % 1800) / 900; return (t < 1 ? t : 2 - t) * 100; };
+  function needle() {
+    if (!ch || ch.kind !== 'stop' || stage !== 'challenge') return;
+    const el = $('#needle'); if (el) el.style.left = needleAt(ch) + '%';
+    requestAnimationFrame(needle);
+  }
+
   function newChallenge() {
-    const kinds = ['tap', 'wire', 'math', 'order', 'hold', 'odd'].filter((k) => k !== lastKind);
+    swipeFrom = null;
+    const kinds = ['tap', 'wire', 'math', 'order', 'hold', 'odd', 'swipe', 'count', 'stop'].filter((k) => k !== lastKind);
     const forced = params.get('ch');
     const kind = kinds.includes(forced) || forced === lastKind ? forced : kinds[rnd(kinds.length)];
     lastKind = kind; stage = 'challenge'; lockUntil = 0;
@@ -231,6 +243,12 @@
       ch = { kind, text: plus ? `${x} + ${y}` : `${big} − ${small}`, ans, opts: shuffle([...opts]) };
     } else if (kind === 'order') ch = { kind, cells: shuffle([1, 2, 3, 4]), next: 1 };
     else if (kind === 'hold') ch = { kind, ms: 1200, on: false, timer: 0 };
+    else if (kind === 'swipe') { const want = [rnd(4)]; while (want.length < 3) { const d = rnd(4); if (d !== want[want.length - 1]) want.push(d); } ch = { kind, want, n: 0 }; }
+    else if (kind === 'count') {
+      const [icon, other] = shuffle(COUNT); const ans = 3 + rnd(5);
+      const opts = new Set([ans]); while (opts.size < 4) { const o = ans + rnd(5) - 2; if (o > 0) opts.add(o); }
+      ch = { kind, icon, ans, opts: [...opts].sort((a, b) => a - b), cells: shuffle([...Array(ans).fill(icon), ...Array(12 - ans).fill(other)]) };
+    } else if (kind === 'stop') { ch = { kind, from: 8 + rnd(58), wide: 26, t0: performance.now() - rnd(900) }; requestAnimationFrame(needle); }
     else { const [x, y] = shuffle(ODD[rnd(ODD.length)]); ch = { kind, common: x, odd: y, at: rnd(9) }; }
   }
 
@@ -241,6 +259,9 @@
     else if (c.kind === 'math') { task = `${c.text} = ?`; area = `<div class="grid2">${c.opts.map((o) => `<button class="cell" data-ch="${o}">${o}</button>`).join('')}</div>`; }
     else if (c.kind === 'order') { task = 'Tap 1, 2, 3, 4 in order!'; area = `<div class="grid2">${c.cells.map((n) => `<button class="cell ${n < c.next ? 'done' : ''}" data-ch="${n}">${n}</button>`).join('')}</div>`; }
     else if (c.kind === 'hold') { task = 'Hold the button down!'; area = `<button class="hold-btn" data-hold="1" style="--hold:${c.ms}ms"><i></i><span>HOLD</span></button>`; }
+    else if (c.kind === 'swipe') { const [word, arrow] = DIRS[c.want[c.n]]; task = `Swipe <b>${word}</b>!`; area = `<div class="swipe" data-swipe="1"><span class="arrow">${arrow}</span><span class="dots">${c.want.map((_, i) => `<i class="${i < c.n ? 'on' : ''}"></i>`).join('')}</span></div>`; }
+    else if (c.kind === 'count') { task = `How many ${c.icon}?`; area = `<div class="pile">${c.cells.map((x) => `<span>${x}</span>`).join('')}</div><div class="grid4">${c.opts.map((o) => `<button class="cell" data-ch="${o}">${o}</button>`).join('')}</div>`; }
+    else if (c.kind === 'stop') { task = 'Stop it in the green!'; area = `<div class="gauge"><i class="zone" style="left:${c.from}%;width:${c.wide}%"></i><i class="needle" id="needle"></i></div><button class="stop-btn" data-ch="stop">STOP</button>`; }
     else { task = 'Tap the odd one out!'; area = `<div class="grid3">${Array.from({ length: 9 }, (_, i) => `<button class="cell" data-ch="${i}">${i === c.at ? c.odd : c.common}</button>`).join('')}</div>`; }
     return `<div class="hot"><p class="eyebrow">You have the bomb</p><p class="task">${task}</p><div class="play-area" id="play-area">${area}</div></div>`;
   }
@@ -252,6 +273,13 @@
   function wrong() {
     lockUntil = Date.now() + 900; sfx.bad(); buzz(80);
     const el = $('#play-area'); if (el) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
+    if (S.room.wrong_boom && stage === 'challenge') blowIt();
+  }
+  // Host option: one wrong answer and it goes off in your hands.
+  async function blowIt() {
+    stage = 'blown';
+    const ok = await act('bomb_wrong');
+    if (!ok && holding() && stage === 'blown') stage = 'challenge';
   }
   function solved() { sfx.good(); throwIt(); }
   async function throwIt() {
@@ -271,6 +299,9 @@
     else if (c.kind === 'wire') { if (v === c.want) solved(); else wrong(); }
     else if (c.kind === 'math') { if (Number(v) === c.ans) solved(); else wrong(); }
     else if (c.kind === 'order') { if (Number(v) === c.next) { c.next++; sfx.tap(); if (c.next > 4) solved(); else render(); } else if (Number(v) > c.next) wrong(); }
+    else if (c.kind === 'swipe') { if (Number(v) === c.want[c.n]) { c.n++; sfx.tap(); if (c.n >= c.want.length) solved(); else render(); } else wrong(); }
+    else if (c.kind === 'count') { if (Number(v) === c.ans) solved(); else wrong(); }
+    else if (c.kind === 'stop') { const at = needleAt(c); if (at >= c.from && at <= c.from + c.wide) solved(); else wrong(); }
     else if (c.kind === 'odd') { if (Number(v) === c.at) solved(); else wrong(); }
   }
 
@@ -290,9 +321,10 @@
       <details class="how"><summary>How to play</summary>
         <ol>
           <li>A lit bomb lands on <b>one phone</b>. That phone turns red and starts ticking.</li>
-          <li>To get rid of it, beat a <b>quick challenge</b>: tap it, cut the right wire, do the sum… and it flies to a <b>random player</b>.</li>
+          <li>To get rid of it, beat a <b>quick challenge</b>: tap it, cut the right wire, swipe the arrows, stop the needle… and it flies to a <b>random player</b>.</li>
           <li>It never goes straight back to whoever gave it to you, unless only two are left.</li>
           <li>Nobody knows how long the fuse is. Whoever is holding it when it <b>blows</b> is out.</li>
+          <li>If the host picks <b>Blows up</b> for wrong answers, one mistake sets it off in your hands.</li>
           <li>With <b>2 bombs</b>, two people play at once. Nobody can hold both, and the first one to blow ends the round. It drops to 1 bomb when 4 or fewer are left.</li>
           <li>Last one standing wins. (Or play a set number of rounds: fewest blow-ups wins. If it's a tie, the tied players keep going: blow up and you're out.)</li>
         </ol>
@@ -374,8 +406,9 @@
         ${r.mode === 'rounds' ? `<div class="opt"><span>Rounds · fewest blow-ups wins</span>${seg('rounds', r.rounds_total, [[3, '3'], [5, '5'], [7, '7'], [10, '10']])}</div>` : ''}
         <div class="opt"><span>Fuse</span>${seg('fuse', r.fuse, [['short', 'Short'], ['medium', 'Medium'], ['long', 'Long']])}</div>
         ${r.bombs ? `<div class="opt"><span>Bombs${r.bombs === 2 ? ' · drops to 1 when 4 or fewer are left' : ''}</span>${seg('bombs', r.bombs, [[1, '1 bomb'], [2, '2 bombs']])}</div>` : ''}
+        ${r.wrong_boom !== undefined ? `<div class="opt"><span>Wrong answer</span>${seg('wrong', r.wrong_boom ? 1 : 0, [[0, 'Try again'], [1, 'Blows up']])}</div>` : ''}
         <button class="btn primary" data-act="start" ${n < 2 ? 'disabled' : ''}>${n < 2 ? 'Need 1 more player' : 'Light the fuse'}</button>`
-      : `<p class="dim center"><b>${r.mode === 'last' ? 'Last one standing' : `${r.rounds_total} rounds`}</b> · <b>${FUSE[r.fuse]}</b>${r.bombs === 2 ? ' · <b>2 bombs</b>' : ''}</p>
+      : `<p class="dim center"><b>${r.mode === 'last' ? 'Last one standing' : `${r.rounds_total} rounds`}</b> · <b>${FUSE[r.fuse]}</b>${r.bombs === 2 ? ' · <b>2 bombs</b>' : ''}${r.wrong_boom ? ' · <b>wrong answer blows up</b>' : ''}</p>
          <p class="dim center">Waiting for <b>${esc(player(r.host_id).nickname)}</b> to light the fuse…</p>`}`;
   }
 
@@ -394,7 +427,7 @@
 
   function playHtml() {
     const r = S.room;
-    if (holding() && ch) return stage === 'challenge' ? challengeHtml() : throwHtml();
+    if (holding() && ch) return stage === 'thrown' ? throwHtml() : challengeHtml();
     const hs = [r.holder_id, r.holder2_id].filter(Boolean).map(player); const m = me(); const passes = r.passes + (r.holder2_id ? r.passes2 : 0);
     const gave = r.prev_holder_id === S.me || (r.holder2_id && r.prev2_id === S.me); const playing = m.in_game && m.alive;
     return `<div class="holder"><div class="bombs">${hs.map(() => BOMB('small beat')).join('')}</div>
@@ -463,11 +496,28 @@
     patch('r-main', ({ lobby: lobbyHtml, countdown: countdownHtml, play: playHtml, boom: boomHtml, over: overHtml }[ph])());
   }
 
+  // The song plays only on the phone that has the bomb: from the hit each time it lands, cut dead when it leaves or blows.
+  const SONG = 'bomb-song.mp3'; let songFor = '';
+  function bombSong() {
+    const A = window.GNAudio && window.GNAudio.track; if (!A) return;
+    const held = stage === 'thrown' ? null : S && bombOf(S, S.me);
+    if (!held) { if (songFor) { songFor = ''; A.stop(); } return; }
+    const key = `${S.room.round_no}:${held.key}:${held.passes}`;
+    A.play(SONG, { vol: 1, restart: key !== songFor }); songFor = key;
+  }
+  const songHeard = () => !!(songFor && !muted && window.GNAudio.music() > 0 && window.GNAudio.track.ok(SONG));
+  // Phones only let a page start a song after a tap, so load and unlock it on the first one.
+  document.addEventListener('pointerdown', () => {
+    const A = window.GNAudio && window.GNAudio.track; if (!A || songFor) return;
+    A.play(SONG, { vol: 0 }); A.stop();
+  }, { once: true });
+
   // Clock work: the 3-2-1, and the tick. The tick speeds up with time since the bomb was lit, on a schedule
   // that is the same for every fuse, so it raises the pressure without giving away when it will blow.
   let lastCount = 0; let nextTick = 0;
   const FUSE_MAX = { short: 25, medium: 45, long: 70 };
   setInterval(() => {
+    bombSong();
     if (!S) return;
     const r = S.room;
     if (r.phase === 'countdown' && r.phase_ends_at) {
@@ -481,7 +531,7 @@
       const f = Math.min(1, (Date.now() - litAt) / (FUSE_MAX[r.fuse] * 1000));
       const gap = 850 - 620 * f;
       document.body.style.setProperty('--beat', Math.round(gap) + 'ms');
-      if (holding() && Date.now() >= nextTick) { nextTick = Date.now() + gap; sfx.tick(); }
+      if (holding() && Date.now() >= nextTick) { nextTick = Date.now() + gap; if (!songHeard()) sfx.tick(); }
     }
   }, 60);
 
@@ -491,16 +541,27 @@
     ch.on = true; btn.classList.add('on'); sfx.tap();
     ch.timer = setTimeout(() => { if (ch && ch.kind === 'hold' && ch.on) solved(); }, ch.ms);
   }
-  function holdEnd() {
+  function holdEnd(ev) {
     if (!ch || ch.kind !== 'hold' || !ch.on || stage !== 'challenge') return;
     ch.on = false; clearTimeout(ch.timer);
     const b = $('.hold-btn'); if (b) b.classList.remove('on');
+    if (S.room.wrong_boom && ev && ev.type === 'pointerup') wrong();      // letting go early is a wrong answer
   }
   // Challenge buttons answer on touch-down, not on release: every tenth of a second counts.
   document.addEventListener('pointerdown', (ev) => {
     const hb = ev.target.closest('[data-hold]'); if (hb) { ev.preventDefault(); holdStart(hb); return; }
     const cb = ev.target.closest('[data-ch]'); if (cb) { ev.preventDefault(); challengeTap(cb.dataset.ch); return; }
   });
+  // Swipes count as soon as the finger has clearly moved one way, without waiting for it to lift.
+  document.addEventListener('pointerdown', (ev) => { swipeFrom = ch && ch.kind === 'swipe' && ev.target.closest('[data-swipe]') ? [ev.clientX, ev.clientY] : null; });
+  document.addEventListener('pointermove', (ev) => {
+    if (!swipeFrom) return;
+    const dx = ev.clientX - swipeFrom[0]; const dy = ev.clientY - swipeFrom[1];
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 45) return;
+    swipeFrom = null;
+    challengeTap(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 2 : 3) : (dy < 0 ? 0 : 1));
+  });
+  ['pointerup', 'pointercancel'].forEach((t) => document.addEventListener(t, () => { swipeFrom = null; }));
   ['pointerup', 'pointercancel'].forEach((t) => document.addEventListener(t, holdEnd));
   window.addEventListener('blur', holdEnd);
   document.addEventListener('contextmenu', (ev) => { if (ev.target.closest('.hot')) ev.preventDefault(); });
@@ -511,6 +572,7 @@
     if (d.opt) {
       sfx.tap();
       const v = d.val;
+      if (d.opt === 'wrong') { act('bomb_set_wrong', { p_on: v === '1' }); return; }
       if (d.opt === 'bombs') { act('bomb_set_bombs', { p_bombs: Number(v) }); return; }
       act('bomb_set_options', d.opt === 'mode' ? { p_mode: v } : d.opt === 'fuse' ? { p_fuse: v } : { p_rounds: Number(v) });
       return;
