@@ -203,6 +203,8 @@
       if (wasMine && b.phase === 'play') sfx.thrown();
       ch = null; stage = '';
     }
+    // My time's up. If I haven't finished the challenge, it goes off here; if I have, my pass is already on its way.
+    if (next.fuse_up && mine && stage === 'challenge') setTimeout(() => { if (holding() && stage === 'challenge') blowIt('bomb_blow'); }, 0);
     if (!a) return;
     if (b.phase === 'boom' && a.phase !== 'boom') {
       sfx.boom(); buzz(b.loser_id === next.me ? [600, 120, 600, 120, 900] : [250]);
@@ -276,9 +278,9 @@
     if (S.room.wrong_boom && stage === 'challenge') blowIt();
   }
   // Host option: one wrong answer and it goes off in your hands.
-  async function blowIt() {
-    stage = 'blown';
-    const ok = await act('bomb_wrong');
+  async function blowIt(fn = 'bomb_wrong') {
+    stage = 'blown'; clearTimeout(ch && ch.timer);
+    const ok = await act(fn);
     if (!ok && holding() && stage === 'blown') stage = 'challenge';
   }
   function solved() { sfx.good(); throwIt(); }
