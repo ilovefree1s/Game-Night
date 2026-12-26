@@ -739,15 +739,31 @@
 
   // ------------------------------------------------------------------ render
   let regions = {}; let lastScreen = '';
+  // Update everything around the word box, leaving the box itself (and what's typed in it) in place.
+  function keepBox(old, next) {
+    if (old.id === 'word-form') {
+      const a = $('#word-in', old); const b = $('#word-in', next);
+      a.placeholder = b.placeholder; a.setAttribute('aria-label', b.getAttribute('aria-label'));
+      const word = $('.pre', next).textContent; if ($('.pre', old).textContent !== word) $('.pre', old).textContent = word;
+      return;
+    }
+    const has = (n) => n.nodeType === 1 && (n.id === 'word-form' || n.querySelector('#word-form'));
+    const o = [...old.childNodes]; const n = [...next.childNodes]; const oi = o.findIndex(has); const ni = n.findIndex(has);
+    const swap = (from, to, before) => {
+      if (from.length === to.length && from.every((x, k) => x.isEqualNode(to[k]))) return;
+      from.forEach((x) => x.remove()); to.forEach((x) => old.insertBefore(x, before));
+    };
+    swap(o.slice(0, oi), n.slice(0, ni), o[oi]); swap(o.slice(oi + 1), n.slice(ni + 1), null);
+    if (o[oi].className !== n[ni].className) o[oi].className = n[ni].className;
+    keepBox(o[oi], n[ni]);
+  }
   function patch(id, html) {
     if (regions[id] === html) return;
-    const typing = document.activeElement && document.activeElement.matches('#word-in');
     const el = document.getElementById(id);
-    if (typing && el && el.contains(document.activeElement)) {
-      // keep the input (and what's typed) but refresh everything around it
-      const val = document.activeElement.value; regions[id] = html; el.innerHTML = html;
-      const inp = $('#word-in', el); if (inp) { inp.value = val; inp.focus(); }
-      return;
+    // The word box is never rebuilt while it stays on screen: replacing it makes the phone's keyboard drop and pop back.
+    if (el && $('#word-form', el)) {
+      const next = document.createElement('div'); next.innerHTML = html;
+      if ($('#word-form', next)) { regions[id] = html; keepBox(el, next); return; }
     }
     regions[id] = html; if (el) el.innerHTML = html;
   }
@@ -790,7 +806,8 @@
     patch('r-top', topbar());
     patch('r-main', view());
     paintTimers();
-    const inp = $('#word-in'); if (inp && document.activeElement !== inp && myTurn()) inp.focus({ preventScroll: true });
+    // Put the cursor in the box once, when it first appears. After that the player decides if the keyboard is up.
+    const inp = $('#word-in'); if (inp && !inp.dataset.seen && myTurn()) { inp.dataset.seen = '1'; inp.focus({ preventScroll: true }); }
   }
 
   // ------------------------------------------------------------------ keyboard fit
@@ -803,7 +820,7 @@
     const vv = window.visualViewport;
     if (window.innerWidth !== fullW) { fullW = window.innerWidth; fullH = window.innerHeight; }
     const typing = document.activeElement && document.activeElement.id === 'word-in';
-    if (!typing) fullH = Math.max(window.innerHeight, vv ? vv.height : 0);
+    fullH = Math.max(fullH, window.innerHeight, vv ? vv.height : 0);
     const h = vv ? vv.height : window.innerHeight; const top = vv ? vv.offsetTop : 0;
     const on = !!(typing && h < fullH - 120);
     document.body.classList.toggle('kb', on);
@@ -824,6 +841,15 @@
     const btn = ev.target.querySelector('button');
     act('link_word', { p_word: w }, btn).then((ok) => { if (ok) { const el = $('#word-in'); if (el) el.value = ''; } });
   });
+
+  // LINK sends the moment a finger lands. Waiting for the full tap loses it whenever the keyboard closes or the
+  // screen redraws in between. preventDefault also keeps the keyboard up and stops a second send from the click.
+  app.addEventListener('touchstart', (ev) => {
+    const b = ev.target.closest('.wgo'); if (!b) return;
+    ev.preventDefault();
+    if (!b.disabled) b.form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  }, { passive: false });
+  app.addEventListener('mousedown', (ev) => { if (ev.target.closest('.wgo')) ev.preventDefault(); });
 
   app.addEventListener('click', async (ev) => {
     const ring = ev.target.closest('[data-ring]');
