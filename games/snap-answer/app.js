@@ -30,7 +30,12 @@
       return body.data;
     }
     if (!sb) throw new Error('The game server is not configured yet.');
-    const { data, error } = await sb.rpc(fn, args);
+    let data; let error;
+    for (let i = 0; i < 4; i++) {          // two phones bumping into each other on the server is safe to just try again
+      ({ data, error } = await sb.rpc(fn, args));
+      if (!error || !(error.code === '40P01' || /deadlock/i.test(error.message || ''))) break;
+      await new Promise((r) => setTimeout(r, 60 + Math.random() * 240));
+    }
     if (error) throw new Error(error.message || 'Something went wrong.');
     return data;
   }

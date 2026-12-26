@@ -57,7 +57,11 @@ begin
   if exists (select 1 from auc.rooms where id = rid and phase = 'closed') then raise exception 'The host left, so that game closed.' using errcode = 'P0002'; end if;
   select id into pid from auc.players where room_id = rid and token = p_token and not has_left;
   if pid is null then raise exception 'You are not in this lobby.' using errcode = 'P0002'; end if;
-  update auc.players set last_seen = now() where id = pid;
+  -- Check in at most every 3 seconds, and always lock the room before the player.
+  -- (Locking them the other way round made phones deadlock with the scoring.)
+  if exists (select 1 from auc.players where id = pid and last_seen > now() - interval '3 seconds') then return; end if;
+  perform 1 from auc.rooms where id = rid for update skip locked;
+  if found then update auc.players set last_seen = now() where players.id = pid; end if;
 end $$;
 
 create or replace function auc.state(rid uuid, pid uuid) returns jsonb language plpgsql stable as $$

@@ -548,7 +548,11 @@ begin
   if rid is null then raise exception 'That room no longer exists.' using errcode = 'P0002'; end if;
   select id into pid from ou.players where room_id = rid and token = p_token and not has_left;
   if pid is null then raise exception 'You are not in this room.' using errcode = 'P0002'; end if;
-  update ou.players set last_seen = now() where id = pid;
+  -- Check in at most every 3 seconds, and always lock the room before the player.
+  -- (Locking them the other way round made phones deadlock with the scoring.)
+  if exists (select 1 from ou.players where id = pid and last_seen > now() - interval '3 seconds') then return; end if;
+  perform 1 from ou.rooms where id = rid for update skip locked;
+  if found then update ou.players set last_seen = now() where players.id = pid; end if;
 end $$;
 
 -- ---------------------------------------------------------------- public API
