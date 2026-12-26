@@ -89,9 +89,13 @@ begin
   perform gnaway.swap('link', 'tick', 'id = rm.turn_pid and has_left)', 'id = rm.turn_pid and (has_left or skipped))');
 
   -- Over or Under: someone who's away gets the hot seat last, but isn't passed over
-  perform gnaway.swap('ou', 'start_round', 'ou.connected(last_seen) and id <> all (r.hot_seat_done)
-   order by random() limit 1;', 'not skipped and id <> all (r.hot_seat_done)
-   order by ou.connected(last_seen) desc, random() limit 1;');
+  -- (matched loosely, because code pasted from Windows has different line breaks)
+  select pg_get_functiondef(p.oid) into f from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'ou' and p.proname = 'start_round';
+  if f !~ 'not skipped and id <> all' then
+    f := regexp_replace(f, 'ou\.connected\(last_seen\)\s+and\s+id\s*<>\s*all\s*\(r\.hot_seat_done\)\s+order\s+by\s+random\(\)',
+      'not skipped and id <> all (r.hot_seat_done) order by ou.connected(last_seen) desc, random()');
+    if f ~ 'not skipped and id <> all' then execute f; else insert into gnaway.log values ('start_round', 'hot seat'); end if;
+  end if;
 
   -- phones get told who has left and who the host skipped
   foreach s in array array['ou','insync','walls','wolf','fakeit','bomb','wrongq','dpath','inkc','szero','auc','fb','crew','link','snap','dial','said','tale'] loop
