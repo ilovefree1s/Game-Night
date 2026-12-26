@@ -28,11 +28,21 @@
     .version { flex: 1; font: 800 14px 'Outfit', sans-serif; color: #ffe9c4; }
 
     /* the shelf: one picture, and every box on it is a slice of that same picture that slides toward you when you press it */
-    .shelf { position: relative; aspect-ratio: 941 / 1672; background: url(images/home-shelf.webp) 0 0 / 100% 100% no-repeat; }
+    .shelf { position: relative; overflow-x: clip; aspect-ratio: 941 / 1672; background: url(images/home-shelf.webp) 0 0 / 100% 100% no-repeat; }
     .shelf h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .pn { position: absolute; display: block; margin: 0; padding: 0; border: 0; border-radius: 6px; background: url(images/home-shelf.webp) no-repeat; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: transform 0.1s, filter 0.1s; }
     .pn b { position: absolute; transform: translate(-50%, -50%); font: 800 calc(min(100vw, 470px) * 0.0313)/1 'Outfit', sans-serif; color: #2a1409; white-space: nowrap; }
     .pn:active, .pn:focus-visible { z-index: 1; transform: scale(1.05); filter: brightness(1.12); outline: none; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.7); }
+
+    /* someone has a lobby waiting: gold light runs around the JOIN A LOBBY box */
+    @property --spin { syntax: '<angle>'; inherits: true; initial-value: 0deg; }
+    .halo, #join-lobby.open::after { --beam: conic-gradient(from var(--spin), transparent 0deg, rgba(255, 170, 20, 0.5) 60deg, #ffc02e 110deg, #fff3b8 150deg, #fff 160deg, transparent 166deg, transparent 180deg, rgba(255, 170, 20, 0.5) 240deg, #ffc02e 290deg, #fff3b8 330deg, #fff 340deg, transparent 346deg); }
+    #join-lobby.open { z-index: 2; }
+    #join-lobby.open::after { content: ''; position: absolute; inset: -3px; border-radius: 9px; padding: 4px; pointer-events: none; background: var(--beam), #8a5200; animation: spin 2.6s linear infinite;
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+    .halo { position: absolute; z-index: 1; display: none; margin: -9px; border-radius: 16px; pointer-events: none; background: var(--beam); filter: blur(7px); animation: spin 2.6s linear infinite; }
+    .halo:has(+ #join-lobby.open) { display: block; }
+    @keyframes spin { to { --spin: 360deg; } }
 
     /* join a lobby: the list of what's open right now */
     .panel.lobbies { border-color: #ffc53d; background: linear-gradient(#4a2814, #26120a); box-shadow: 0 0 26px rgba(255, 183, 40, 0.55); }
@@ -105,7 +115,7 @@
     .panel input#music-vol { --c: #ff4fa3; }
     .ghost-btn { background: none; border: 0; color: #b9b3c7; font: inherit; font-size: 15px; text-decoration: underline; cursor: pointer; padding: 4px; }
 
-    @media (prefers-reduced-motion: reduce) { .pn { transition: none; } }
+    @media (prefers-reduced-motion: reduce) { .pn { transition: none; } #join-lobby.open::after, .halo { animation: none; } }
   </style>
 </head>
 <body>
@@ -113,7 +123,7 @@
     <header class="top">
       <button class="hello" id="hello" type="button" hidden></button>
       <!-- Version: scripts/bump-version.mjs bumps this every time the site changes, so everyone can tell they have the latest. -->
-      <span class="version" aria-label="Version 2.32">v2.32</span>
+      <span class="version" aria-label="Version 2.33">v2.33</span>
       <button class="gear" id="open-settings" type="button" aria-label="Settings">⚙</button>
     </header>
     <!-- The games: one picture of a shelf (images/home-shelf.webp) with a real button over every box. Players are typed on top.
@@ -138,6 +148,7 @@
       <a class="pn" href="games/station-zero/" data-game="Station Zero" data-db="szero" data-max="4" aria-label="Station Zero, 1 to 4 players" style="left:1.17%;top:79.43%;width:48.57%;height:9.33%;background-size:205.91% 1071.79%;background-position:2.27% 87.6%"><b style="left:21.66%;top:81.41%">1–4</b></a>
       <a class="pn" href="games/auction/" data-game="82-0 Auction" data-db="auc" data-max="4" aria-label="82-0 Auction, 2 to 4 players" style="left:50.37%;top:79.43%;width:48.57%;height:9.33%;background-size:205.91% 1071.79%;background-position:97.93% 87.6%"><b style="left:22.1%;top:81.41%">2–4</b></a>
       <a class="pn" href="games/football/" data-game="17-0 Auction" data-db="fb" data-max="4" aria-label="17-0 Auction, 2 to 4 players" style="left:1.17%;top:89.71%;width:48.57%;height:9.33%;background-size:205.91% 1071.79%;background-position:2.27% 98.94%"><b style="left:21.66%;top:82.05%">2–4</b></a>
+      <i class="halo" style="left:50.37%;top:89.71%;right:1.06%;bottom:0.96%"></i>
       <button class="pn" id="join-lobby" type="button" aria-label="Join a lobby" style="left:50.37%;top:89.71%;width:48.57%;height:9.33%;background-size:205.91% 1071.79%;background-position:97.93% 98.94%"></button>
     </nav>
   </main>
@@ -185,10 +196,10 @@
     </div>
   </div>
 
-  <script src="shared/config.js?v=2.32"></script>
-  <script src="shared/audio.js?v=2.32" data-song="curious-motif.mp3"></script>
-  <script src="shared/faces.js?v=2.32"></script>
-  <script src="shared/update.js?v=2.32"></script>
+  <script src="shared/config.js?v=2.33"></script>
+  <script src="shared/audio.js?v=2.33" data-song="curious-motif.mp3"></script>
+  <script src="shared/faces.js?v=2.33"></script>
+  <script src="shared/update.js?v=2.33"></script>
   <script>
     // Settings. Your name and volumes are saved on this device and used by every game, so you only set them once.
     (() => {
@@ -439,6 +450,23 @@
           b.append(pic, txt); b.addEventListener('click', () => enterGame(l.a)); li.append(b); return li;
         }));
       };
+      // The gold light: checked quietly while this page is on screen, less often once nobody has touched it for 5 minutes.
+      const glow = (list) => {
+        const on = list.some((l) => l.waiting && !l.shut);
+        $('join-lobby').classList.toggle('open', on); $('join-lobby').setAttribute('aria-label', on ? 'Join a lobby. One is open now.' : 'Join a lobby');
+      };
+      let touched = Date.now(); let nextLook = 0; let peeking = false;
+      const peek = async () => {
+        if (peeking || document.hidden || !$('lobbies').hidden || Date.now() < nextLook) return;
+        peeking = true;
+        try { glow(await findLobbies()); } catch { /* keep the last answer */ }
+        nextLook = Date.now() + (Date.now() - touched > 300000 ? 30000 : 6000); peeking = false;
+      };
+      const peekNow = () => { touched = Date.now(); nextLook = 0; peek(); };
+      addEventListener('pointerdown', () => { if (Date.now() - touched > 300000) nextLook = 0; touched = Date.now(); }, { passive: true });
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) peekNow(); });
+      addEventListener('pageshow', (ev) => { if (ev.persisted) peekNow(); });
+      setInterval(peek, 1000); peek();
       const stopLooking = () => { looking++; $('lobbies').hidden = true; };
       $('join-lobby').addEventListener('click', async () => {
         const run = ++looking; let first = true; shown = '';
@@ -446,7 +474,7 @@
         while (run === looking) {
           if (!document.hidden) {
             try {
-              const list = await findLobbies(); if (run !== looking) return;
+              const list = await findLobbies(); if (run !== looking) return; glow(list);
               const waiting = list.filter((l) => l.waiting && !l.shut);
               if (first && waiting.length === 1) { $('lobbies-sub').textContent = `Joining ${waiting[0].host}'s ${waiting[0].a.dataset.game} lobby…`; enterGame(waiting[0].a); return; }
               first = false; paintLobbies(list);

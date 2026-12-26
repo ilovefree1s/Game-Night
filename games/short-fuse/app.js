@@ -180,7 +180,7 @@
 
   function leaveLocal() {
     if (channel && sb) { sb.removeChannel(channel); channel = null; }
-    S = null; code = null; store.set('code', null); regions = {}; lastScreen = ''; ch = null; stage = ''; LIGHT.off(); render();
+    S = null; code = null; store.set('code', null); regions = {}; lastScreen = ''; ch = null; stage = ''; render(); LIGHT.sync();
   }
 
   // Check in every second while a bomb is live (the fuse only burns down on the server when phones ask), slower otherwise.
@@ -527,14 +527,14 @@
     A.play(SONG, { vol: 0 }); A.stop();
   }, { once: true });
 
-  // Phone light: on while you have the bomb. A web page can only reach the light through the camera, so each player
-  // turns this on for their own phone in the lobby. The picture is never shown, saved or sent anywhere.
+  // Phone light: on while you have the bomb. A web page can only reach the light through the camera, so the first
+  // time someone opens the game a pop-up asks if they want it. Their answer is remembered on this phone, and the lobby has a switch. The picture is never shown, saved or sent anywhere.
   const LIGHT = (() => {
     let state = 'off';                 // off | asking | on
     let track = null; let video = null; let lit = false; let working = false; let testing = 0; let run = 0;
     const can = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && navigator.maxTouchPoints > 0);
     const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
-    const remember = (v) => { try { if (v) sessionStorage.setItem('sf_light', '1'); else sessionStorage.removeItem('sf_light'); } catch { /* private mode */ } };
+    const remember = (v) => store.set('light', v ? '1' : '0');          // '1' on, '0' off, nothing yet: never asked
     const wanted = () => {
       if (document.hidden || !track) return false;
       if (Date.now() < testing) return true;
@@ -587,11 +587,11 @@
     async function on(quiet) {
       if (state !== 'off') return;
       const mine = ++run; state = 'asking'; render();
-      let stream = null; let why = "This phone won't let a web page use its light.";
+      let stream = null; let busy = false; let why = "This phone won't let a web page use its light.";
       try { stream = await find(mine); }
-      catch (e) { if (e && e.name === 'NotAllowedError') why = 'Camera access is blocked, so the light stays off. You can allow it in your browser settings.'; else if (e && e.name === 'NotReadableError') why = 'Another app is using the camera. Close it and try again.'; }
+      catch (e) { if (e && e.name === 'NotAllowedError') why = 'Camera access is blocked, so the light stays off. You can allow it in your browser settings.'; else if (e && e.name === 'NotReadableError') { busy = true; why = 'Another app is using the camera. Close it and try again.'; } else if (e) { busy = true; why = "The light didn't come on. Try again in the lobby."; } }
       if (mine !== run) { if (stream) stream.getTracks().forEach((t) => t.stop()); return; }      // changed their mind, or left
-      if (!stream) { state = 'off'; remember(false); if (!quiet) toast(why); render(); return; }
+      if (!stream) { state = 'off'; if (!busy) remember(false); if (!quiet || !busy) toast(why); render(); return; }      // busy camera: still try next time
       track = stream.getVideoTracks()[0]; lit = false;
       video = document.createElement('video'); video.muted = true; video.playsInline = true; video.setAttribute('aria-hidden', 'true');
       video.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
@@ -602,22 +602,40 @@
       render(); sync();
     }
     function off() { run++; state = 'off'; remember(false); drop(); if (S) render(); }
+    const asked = () => store.get('light') !== null && store.get('light') !== undefined;
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && !track) resume();
       sync();
     });
     window.addEventListener('pagehide', () => { run++; state = 'off'; drop(); });
-    // After a refresh, or coming back from another app: pick up where we left off, but only if that won't pop up a question.
+    // Coming back from another app: pick up where we left off, but only if that won't pop up a question mid-game.
     async function resume() {
-      let was = false; try { was = sessionStorage.getItem('sf_light') === '1'; } catch { /* private mode */ }
-      if (!was || !can || state !== 'off') return;
+      if (store.get('light') !== '1' || !can || state !== 'off') return;
       try { if ((await navigator.permissions.query({ name: 'camera' })).state === 'granted') on(true); } catch { /* can't tell, so don't ask */ }
     }
-    return { can, on, off, sync, resume, state: () => state };
+    const start = () => { if (can && store.get('light') === '1') on(true); };       // opening the game: some phones ask about the camera again
+    return { can, on, off, sync, start, asked, no: () => remember(false), state: () => state };
   })();
   const lightHtml = () => (LIGHT.can ? `<div class="opt light"><span>Phone light · just your phone</span>
       <div class="seg" role="group"><button class="${LIGHT.state() === 'off' ? 'on' : ''}" data-light="0" aria-pressed="${LIGHT.state() === 'off'}">Off</button><button class="${LIGHT.state() !== 'off' ? 'on' : ''}" data-light="1" aria-pressed="${LIGHT.state() !== 'off'}">${LIGHT.state() === 'asking' ? 'Turning on…' : '🔦 On'}</button></div>
       <p class="dim">${LIGHT.state() === 'on' ? 'Your light comes on when you have the bomb.' : 'Lights up when you have the bomb. Your phone will ask to use the camera, because that\'s how a web page reaches the light. No picture is shown or saved.'}</p></div>` : '');
+
+  // The one-time question. It waits for the menu or the lobby, so it never lands on top of a live bomb.
+  function askLight() {
+    const calm = !S || S.room.phase === 'lobby'; const el = $('#ask-light');
+    if (!LIGHT.can || answered || LIGHT.asked() || !calm) { if (el) el.remove(); return; }
+    if (el) return;
+    const box = document.createElement('div'); box.id = 'ask-light'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'ask-light-h');
+    box.innerHTML = `<div><i aria-hidden="true">🔦</i><h2 id="ask-light-h">Light up the bomb?</h2>
+      <p>Your phone's light can come on whenever <b>you</b> have the bomb.</p>
+      <p>Your phone will ask to use the <b>camera</b>, because that's how we reach the light. No picture is shown or saved.</p>
+      <p class="tip">If it gives you a choice, don't pick the one-time one, or it will ask again next time.</p>
+      <button type="button" class="btn primary" data-yes>Turn it on</button><button type="button" class="link" data-no>No thanks</button></div>`;
+    box.querySelector('[data-yes]').addEventListener('click', () => { answered = true; box.remove(); sfx.tap(); LIGHT.on(); });
+    box.querySelector('[data-no]').addEventListener('click', () => { answered = true; LIGHT.no(); box.remove(); sfx.tap(); });
+    document.body.append(box);
+  }
+  let askSoon = 0; let answered = false;        // answered: this visit, even if the phone can't save it
 
   // Clock work: the 3-2-1, and the tick. The tick speeds up with time since the bomb was lit, on a schedule
   // that is the same for every fuse, so it raises the pressure without giving away when it will blow.
@@ -625,6 +643,7 @@
   const FUSE_MAX = { short: 25, medium: 45, long: 70 };
   setInterval(() => {
     bombSong(); LIGHT.sync();
+    if (LIGHT.state() === 'off' && Date.now() > askSoon) { askSoon = Date.now() + 300; askLight(); }
     if (!S) return;
     const r = S.room;
     if (r.phase === 'countdown' && r.phase_ends_at) {
@@ -710,8 +729,8 @@
 
   // ------------------------------------------------------------------ boot
   render();
+  if (document.readyState === 'complete') LIGHT.start(); else window.addEventListener('load', () => LIGHT.start(), { once: true });      // opening the camera sooner can hold up the page
   if (code) {
-    LIGHT.resume();
     checkLobby().then((lobby) => {
       if (lobby && lobby.code !== code) { code = null; store.set('code', null); return; }
       refresh();
