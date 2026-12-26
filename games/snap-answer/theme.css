@@ -49,3 +49,6 @@
 .score .l b { color: var(--neon); text-shadow: var(--text-glow); }
 .score .me span { color: #fff; }
 .boom { background: var(--glass); border: 3px solid var(--neon); box-shadow: var(--glow-hot); }
+.tf button { font-family: var(--tube); color: #fff; background: rgba(8, 6, 12, 0.72); border: 3px solid var(--c); text-shadow: 0 0 16px var(--c); box-shadow: 0 0 26px color-mix(in srgb, var(--c) 45%, transparent), inset 0 0 22px color-mix(in srgb, var(--c) 22%, transparent); }
+.tf .yes { --c: var(--good); }
+.tf .nah { --c: var(--bad); }

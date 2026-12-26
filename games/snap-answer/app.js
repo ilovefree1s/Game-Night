@@ -204,9 +204,12 @@
   }
 
   // Personal questions are written both ways: [Does Craig|Do you] own a hat?
+  const TF = /\s*T or F\?\s*$/;
+  const isTF = () => S.room.kind === 'l' && TF.test(S.room.q || '');
+  const say = (a) => (a && isTF() ? { T: 'True', F: 'False' }[a] || a : a);      // T -> True
   function questionText() {
     const r = S.room; const mine = r.about_id === S.me;
-    return esc(r.q).replace(/\[([^|\]]*)\|([^\]]*)\]/g, (_, them, you) => (mine ? you : them)).replace(/\{n\}/g, `<b>${esc(player(r.about_id).nickname)}</b>`)
+    return esc(r.q.replace(TF, '')).replace(/\[([^|\]]*)\|([^\]]*)\]/g, (_, them, you) => (mine ? you : them)).replace(/\{n\}/g, `<b>${esc(player(r.about_id).nickname)}</b>`)
       .replace(/^[a-z]/, (c) => c.toUpperCase());
   }
   const aboutTag = () => (S.room.about_id ? `<div class="about"><em>This one's about</em>${face(player(S.room.about_id))}<span class="who">${esc(player(S.room.about_id).nickname)}${S.room.about_id === S.me ? ' (you)' : ''}</span></div>` : '');
@@ -228,7 +231,7 @@
       <details class="how"><summary>How to play</summary>
         <ol>
           <li>The same question pops up on every phone. The answer is a <b>number</b> or up to <b>4 letters</b>.</li>
-          <li>Type it and hit <b>SLAP</b>. Once you slap, you can't change it.</li>
+          <li>Type it and hit <b>SLAP</b>. Once you slap, you can't change it. For <b>true or false</b>, just tap your answer.</li>
           <li>Answers flip over in the order they landed. The <b>fastest right answer</b> gets the point.</li>
           <li>If nobody gets a number exactly right, the <b>closest</b> one gets the point. Ties go to the faster slap.</li>
           <li>Some questions are <b>about one of you</b>. That player answers for real, and everyone else guesses what they'll say.</li>
@@ -309,26 +312,36 @@
   }
   fit(); window.addEventListener('resize', fit); document.addEventListener('visibilitychange', fit);
   if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
+  // The countdown already has the keys in their final spot, so nothing jumps when the question lands.
   function preHtml() {
-    return `<div class="stage">${aboutTag()}<p class="eyebrow">${S.room.kind === 'n' ? 'Numbers' : 'Letters'}</p><div class="big-num" id="count">3</div><p class="dim">${me().in_game ? 'Fingers ready…' : "You're in from the next question."}</p></div>`;
+    if (me().in_game) {
+      return `<div class="ask pre"><div class="bar"><i></i></div>${aboutTag()}
+        <div class="ready"><p class="eyebrow">${isTF() ? 'True or false' : S.room.kind === 'n' ? 'Numbers' : 'Letters'}</p><div class="big-num" id="count">3</div></div>
+        ${keysHtml(true)}</div>`;
+    }
+    return `<div class="stage">${aboutTag()}<p class="eyebrow">${S.room.kind === 'n' ? 'Numbers' : 'Letters'}</p><div class="big-num" id="count">3</div><p class="dim">You're in from the next question.</p></div>`;
   }
   const slotsHtml = () => [0, 1, 2, 3].map((i) => `<div class="slot ${buf[i] ? 'f' : ''}">${esc(buf[i] || '')}</div>`).join('');
-  function askHtml() {
+  function keysHtml(waiting) {
+    if (isTF()) return `<div class="keys tf"><button class="yes" data-tf="T" ${waiting ? 'disabled' : ''}>True</button><button class="nah" data-tf="F" ${waiting ? 'disabled' : ''}>False</button></div>`;
     const key = (k, cls = '') => `<button class="k ${cls}" data-key="${k}" ${k === '<' ? 'aria-label="Delete"' : ''}>${k === '<' ? '⌫' : k}</button>`;
     const pad = S.room.kind === 'n'
       ? `<div class="pad">${['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((k) => key(k)).join('')}<span></span>${key('0')}${key('<', 'del')}</div>`
       : `<div class="qw">${['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM<'].map((r) => `<div>${[...r].map((k) => key(k, k === '<' ? 'del' : '')).join('')}</div>`).join('')}</div>`;
+    return `<div class="keys">${pad}<button class="slap" id="slap" data-slap="1" disabled>${S.room.about_id === S.me ? 'LOCK IT IN' : 'SLAP'}</button></div>`;
+  }
+  function askHtml() {
     return `<div class="ask"><div class="bar"><i id="bar"></i></div>${aboutTag()}
       <div class="q">${questionText()}</div>
-      <div class="paddle" id="slots">${slotsHtml()}</div>
-      <div class="keys">${pad}<button class="slap" id="slap" data-slap="1" disabled>${S.room.about_id === S.me ? 'LOCK IT IN' : 'SLAP'}</button></div></div>`;
+      ${isTF() ? '' : `<div class="paddle" id="slots">${slotsHtml()}</div>`}
+      ${keysHtml(false)}</div>`;
   }
   function waitHtml() {
     const list = inGame(); const order = slapped(); const n = list.length; const rank = (id) => order.findIndex((p) => p.id === id) + 1;
     const mine = rank(S.me); const about = S.room.about_id;
     const note = !me().in_game ? "You're in from the next question."
       : about === S.me ? `You said <b>${esc(S.my_answer || buf)}</b>. Now they guess.`
-      : S.my_answer === null && !sent ? "Time's up!" : `You were ${mine ? `<b>${nth(mine)}</b> in` : 'in'} with <b>${esc(S.my_answer || buf)}</b>`;
+      : S.my_answer === null && !sent ? "Time's up!" : `You were ${mine ? `<b>${nth(mine)}</b> in` : 'in'} with <b>${esc(say(S.my_answer || buf))}</b>`;
     return `<div class="q sm">${questionText()}</div>
       <div class="ring ${n > 8 ? 'many' : ''}">${list.map((p, i) => {
         const a = (i / n) * 2 * Math.PI - Math.PI / 2; const k = rank(p.id); const inn = k || (p.id === about && p.ms !== null);
@@ -359,12 +372,12 @@
     const head = res.answer === null ? `<p class="none">${esc(player(about).nickname)} didn't answer, so nobody scores.</p>`
       : done && !res.winner_id ? `<p class="none">${res.rows.length ? 'Nobody got it.' : 'Nobody slapped.'}</p>` : '';
     return `${aboutTag()}<div class="q sm">${questionText()}</div>
-      <div class="ans ${done ? 'on' : ''}">${about && res.answer !== null ? `<span>${about === S.me ? 'You' : esc(player(about).nickname)} said</span>` : ''}<b>${done ? esc(res.answer ?? '—') : '?'}</b></div>
+      <div class="ans ${done ? 'on' : ''}">${about && res.answer !== null ? `<span>${about === S.me ? 'You' : esc(player(about).nickname)} said</span>` : ''}<b>${done ? esc(say(res.answer) ?? '—') : '?'}</b></div>
       ${head}
       <ul class="list ${rows.length > 5 ? 'tight' : ''}">${rows.map((x) => {
         const p = player(x.id); const win = done && x.id === res.winner_id; const bad = x.open && !x.right && !win;
         const sub = done && !res.exact && r.kind === 'n' && res.answer !== null ? `Off by ${x.off}` : `${nth(x.i + 1)} · ${secs(x.ms)} seconds`;
-        return `<li class="r ${x.open ? 'open' : 'shut'} ${win ? 'win' : bad ? 'no' : ''}">${face(p)}<span class="who">${esc(p.nickname)}</span>${win ? `<span class="pt">${res.exact ? '+1' : 'Closest +1'}</span>` : ''}<small>${sub}</small><b>${x.open ? esc(x.answer) : '•••'}</b></li>`;
+        return `<li class="r ${x.open ? 'open' : 'shut'} ${win ? 'win' : bad ? 'no' : ''}">${face(p)}<span class="who">${esc(p.nickname)}</span>${win ? `<span class="pt">${res.exact ? '+1' : 'Closest +1'}</span>` : ''}<small>${sub}</small><b>${x.open ? esc(say(x.answer)) : '•••'}</b></li>`;
       }).join('')}</ul>
       ${none.length && done ? `<p class="dim center">No slap: ${none.map((p) => esc(p.nickname)).join(', ')}</p>` : ''}
       ${done && isHost() ? '<button class="link" data-act="next">Next question now</button>' : ''}
@@ -431,7 +444,7 @@
       const bar = $('#bar'); if (bar) { bar.style.transform = `scaleX(${ms / (r.ends_at - r.starts_at)})`; bar.classList.toggle('low', s <= 5); }
       const left = $('#left'); if (left) left.textContent = s;
       if (s !== lastSec) { lastSec = s; if (s <= 5 && s > 0 && part() === 'ask') sfx.tick(); if (!s) refresh(); }
-      if (!ms) { const b = $('#slap'); if (b) b.disabled = true; }
+      if (!ms) { const b = $('#slap'); if (b) b.disabled = true; document.querySelectorAll('[data-tf]').forEach((x) => { x.disabled = true; }); }
     } else if (r.phase === 'reveal') {
       const st = revealStep(); const k = `${r.round_no}:${st.shown}:${st.done}`;
       if (k !== lastStep) {
@@ -452,6 +465,8 @@
     if (k === '<') buf = buf.slice(0, -1); else if (buf.length < 4) buf += k; else return;
     sfx.key(); paintSlots();
   }
+  // True / false: one tap is the whole answer.
+  function pick(a) { if (!S || S.room.phase !== 'play' || part() !== 'ask' || !isTF()) return; buf = a; slap(); }
   async function slap() {
     if (!S || S.room.phase !== 'play' || part() !== 'ask' || !buf) return;
     const ms = Math.round(performance.now() - shownAt); const round = S.room.round_no; const word = buf;
@@ -464,11 +479,13 @@
   }
   // Keys and SLAP answer the moment a finger lands: every tenth of a second counts.
   document.addEventListener('pointerdown', (ev) => {
-    const k = ev.target.closest('[data-key]'); if (k) { ev.preventDefault(); k.classList.add('hit'); setTimeout(() => k.classList.remove('hit'), 110); press(k.dataset.key); return; }
+    const k = ev.target.closest('[data-key]'); if (k) { ev.preventDefault(); if (!S || part() !== 'ask') return; k.classList.add('hit'); setTimeout(() => k.classList.remove('hit'), 110); press(k.dataset.key); return; }
+    const t = ev.target.closest('[data-tf]'); if (t) { ev.preventDefault(); if (!t.disabled) pick(t.dataset.tf); return; }
     const s = ev.target.closest('[data-slap]'); if (s && !s.disabled) { ev.preventDefault(); slap(); }
   });
   document.addEventListener('keydown', (ev) => {
     if (!S || S.room.phase !== 'play' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (isTF()) { if (/^[tf]$/i.test(ev.key) && !ev.repeat) { ev.preventDefault(); pick(ev.key.toUpperCase()); } return; }
     if (ev.key === 'Enter') { ev.preventDefault(); if (!ev.repeat) slap(); } else if (ev.key === 'Backspace') { ev.preventDefault(); press('<'); }
     else if ((S.room.kind === 'n' ? /^[0-9]$/ : /^[a-z]$/i).test(ev.key) && !ev.repeat) press(ev.key.toUpperCase());
   });
