@@ -38,11 +38,13 @@
     @property --spin { syntax: '<angle>'; inherits: true; initial-value: 0deg; }
     #join-lobby.open::after { --beam: conic-gradient(from var(--spin), transparent 0deg, rgba(255, 170, 20, 0.5) 60deg, #ffc02e 110deg, #fff3b8 150deg, #fff 160deg, transparent 166deg, transparent 180deg, rgba(255, 170, 20, 0.5) 240deg, #ffc02e 290deg, #fff3b8 330deg, #fff 340deg, transparent 346deg); }
     #join-lobby.open { z-index: 2; }
+    #join-lobby.open::before { content: ''; position: absolute; inset: 0; border-radius: 6px; pointer-events: none; background: #1a0c02; opacity: 0; animation: dim 1.3s ease-in-out infinite alternate; }      /* darkens as the glow fades */
     #join-lobby.open::after { content: ''; position: absolute; inset: -3px; border-radius: 9px; padding: 4px; pointer-events: none; background: var(--beam), #8a5200; animation: spin 2.6s linear infinite;
       -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
     .halo { position: absolute; z-index: 1; display: none; margin: -9px; border-radius: 16px; pointer-events: none; background: #ffc02e; filter: blur(8px); animation: pulse 1.3s ease-in-out infinite alternate; }
     .halo:has(+ #join-lobby.open) { display: block; }
     @keyframes spin { to { --spin: 360deg; } }
+    @keyframes dim { from { opacity: 0.42; } to { opacity: 0; } }
     @keyframes pulse { from { opacity: 0.12; transform: scale(0.97); } to { opacity: 1; transform: scale(1.03, 1.1); } }
 
     /* join a lobby: the list of what's open right now */
@@ -116,7 +118,7 @@
     .panel input#music-vol { --c: #ff4fa3; }
     .ghost-btn { background: none; border: 0; color: #b9b3c7; font: inherit; font-size: 15px; text-decoration: underline; cursor: pointer; padding: 4px; }
 
-    @media (prefers-reduced-motion: reduce) { .pn { transition: none; } #join-lobby.open::after, .halo { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { .pn { transition: none; } #join-lobby.open::before, #join-lobby.open::after, .halo { animation: none; } }
   </style>
 </head>
 <body>
@@ -124,7 +126,7 @@
     <header class="top">
       <button class="hello" id="hello" type="button" hidden></button>
       <!-- Version: scripts/bump-version.mjs bumps this every time the site changes, so everyone can tell they have the latest. -->
-      <span class="version" aria-label="Version 2.34">v2.34</span>
+      <span class="version" aria-label="Version 2.35">v2.35</span>
       <button class="gear" id="open-settings" type="button" aria-label="Settings">⚙</button>
     </header>
     <!-- The games: one picture of a shelf (images/home-shelf.webp) with a real button over every box. Players are typed on top.
@@ -197,10 +199,10 @@
     </div>
   </div>
 
-  <script src="shared/config.js?v=2.34"></script>
-  <script src="shared/audio.js?v=2.34" data-song="curious-motif.mp3"></script>
-  <script src="shared/faces.js?v=2.34"></script>
-  <script src="shared/update.js?v=2.34"></script>
+  <script src="shared/config.js?v=2.35"></script>
+  <script src="shared/audio.js?v=2.35" data-song="curious-motif.mp3"></script>
+  <script src="shared/faces.js?v=2.35"></script>
+  <script src="shared/update.js?v=2.35"></script>
   <script>
     // Settings. Your name and volumes are saved on this device and used by every game, so you only set them once.
     (() => {
