@@ -90,7 +90,7 @@ textarea:focus { outline: none; }
 
 /* match a face to every answer */
 body[data-phase="match"] section { min-height: 0; } body[data-phase="match"] #r-main { min-height: 0; gap: 9px; }
-#rows { flex: 1 1 auto; min-height: 90px; overflow-y: auto; display: grid; align-content: start; gap: 7px; padding: 4px; margin: 0 -4px; }
+#rows { flex: 1 1 auto; min-height: 90px; overflow-y: auto; display: grid; grid-auto-rows: max-content; align-content: start; gap: 7px; padding: 4px; margin: 0 -4px; }
 .an { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 54px; padding: 7px 9px 7px 14px; border-radius: 15px; text-align: left; }
 .an .tx { flex: 1; min-width: 0; font-size: 18px; line-height: 1.2; overflow-wrap: anywhere; } .an .tx.sm { font-size: 16px; } .an .tx.xs { font-size: 14.5px; }
 .slot { flex: none; width: 62px; display: grid; justify-items: center; align-content: center; gap: 1px; font-size: 24px; min-height: 40px; }
