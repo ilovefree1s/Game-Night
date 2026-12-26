@@ -108,7 +108,7 @@ body:has(.ask) #app { position: fixed; top: 0; left: 0; right: 0; height: var(--
 /* the countdown: same keys, same place, just not live yet */
 .ready { flex: 1 1 0; min-height: 0; display: grid; place-content: center; justify-items: center; }
 .pre .big-num { font-size: clamp(76px, calc(21 * var(--u, 1dvh)), 170px); }
-.pre .keys { opacity: 0.55; }
+.pre .keys { opacity: 0.78; }
 .ask .keys.tf { grid-template-columns: 1fr 1fr; gap: 12px; }
 .tf button { height: clamp(120px, calc(27 * var(--u, 1dvh)), 210px); border-radius: 24px; font-size: 42px; padding: 0; touch-action: none; }
 .tf button:active:not(:disabled) { transform: scale(0.97); }

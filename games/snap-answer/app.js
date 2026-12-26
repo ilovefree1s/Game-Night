@@ -316,14 +316,15 @@
   function preHtml() {
     if (me().in_game) {
       return `<div class="ask pre"><div class="bar"><i></i></div>${aboutTag()}
-        <div class="ready"><p class="eyebrow">${isTF() ? 'True or false' : S.room.kind === 'n' ? 'Numbers' : 'Letters'}</p><div class="big-num" id="count">3</div></div>
+        <div class="ready"><p class="eyebrow">${S.room.kind === 'n' ? 'Numbers' : 'Letters'}</p><div class="big-num" id="count">3</div></div>
         ${keysHtml(true)}</div>`;
     }
     return `<div class="stage">${aboutTag()}<p class="eyebrow">${S.room.kind === 'n' ? 'Numbers' : 'Letters'}</p><div class="big-num" id="count">3</div><p class="dim">You're in from the next question.</p></div>`;
   }
   const slotsHtml = () => [0, 1, 2, 3].map((i) => `<div class="slot ${buf[i] ? 'f' : ''}">${esc(buf[i] || '')}</div>`).join('');
   function keysHtml(waiting) {
-    if (isTF()) return `<div class="keys tf"><button class="yes" data-tf="T" ${waiting ? 'disabled' : ''}>True</button><button class="nah" data-tf="F" ${waiting ? 'disabled' : ''}>False</button></div>`;
+    // True or false looks like any letters question until it lands, then the keyboard swaps for the two buttons.
+    if (isTF() && !waiting) return '<div class="keys tf"><button class="yes" data-tf="T">True</button><button class="nah" data-tf="F">False</button></div>';
     const key = (k, cls = '') => `<button class="k ${cls}" data-key="${k}" ${k === '<' ? 'aria-label="Delete"' : ''}>${k === '<' ? '⌫' : k}</button>`;
     const pad = S.room.kind === 'n'
       ? `<div class="pad">${['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((k) => key(k)).join('')}<span></span>${key('0')}${key('<', 'del')}</div>`
@@ -466,7 +467,9 @@
     sfx.key(); paintSlots();
   }
   // True / false: one tap is the whole answer.
-  function pick(a) { if (!S || S.room.phase !== 'play' || part() !== 'ask' || !isTF()) return; buf = a; slap(); }
+  function pick(a) { if (!S || S.room.phase !== 'play' || part() !== 'ask' || !isTF()) return;
+    if (performance.now() - shownAt < 200) return;      // a finger already coming down on the keyboard isn't an answer
+    buf = a; slap(); }
   async function slap() {
     if (!S || S.room.phase !== 'play' || part() !== 'ask' || !buf) return;
     const ms = Math.round(performance.now() - shownAt); const round = S.room.round_no; const word = buf;
