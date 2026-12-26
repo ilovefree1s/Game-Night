@@ -204,7 +204,7 @@
     const a = prev && prev.room; const b = next.room;
     const mine = bombOf(next, next.me); const wasMine = bombOf(prev, next.me);
     if (b.phase === 'play' && (!a || a.phase !== 'play' || a.round_no !== b.round_no)) { litAt = Date.now(); if (a) sfx.lit(); }
-    if (mine && (!wasMine || a.round_no !== b.round_no || wasMine.key !== mine.key || wasMine.passes !== mine.passes)) { newChallenge(); sfx.caught(); buzz([120, 60, 120]); }
+    if (mine && (!wasMine || a.round_no !== b.round_no || wasMine.key !== mine.key || wasMine.passes !== mine.passes)) { why = null; newChallenge(); sfx.caught(); buzz([120, 60, 120]); }
     if (!mine) {
       if (wasMine && b.phase === 'play') sfx.thrown();
       ch = null; stage = '';
@@ -212,7 +212,7 @@
     // My time's up. If I haven't finished the challenge, it goes off here; if I have, my pass is already on its way.
     if (next.fuse_up && mine && stage === 'challenge') {
       const key = `${b.round_no}:${mine.key}:${mine.passes}`; const same = () => { const h = S && bombOf(S, S.me); return !!h && `${S.room.round_no}:${h.key}:${h.passes}` === key; };
-      setTimeout(() => { if (same() && stage === 'challenge') blowIt('bomb_blow'); }, Math.max(0, 500 - (performance.now() - gotAt)));      // never less than half a second on this screen
+      setTimeout(() => { if (same() && stage === 'challenge') { why = { did: 'You ran out of time.', want: '' }; blowIt('bomb_blow'); } }, Math.max(0, 500 - (performance.now() - gotAt)));      // never less than half a second on this screen
     }
     if (!a) return;
     if (b.phase === 'boom' && a.phase !== 'boom') {
@@ -243,7 +243,7 @@
   function newChallenge() {
     gotAt = performance.now();
     swipeFrom = null;
-    const kinds = ['tap', 'wire', 'math', 'order', 'hold', 'odd', 'swipe', 'count', 'stop'].filter((k) => k !== lastKind);
+    const kinds = ['tap', 'wire', 'math', 'order', 'hold', 'odd', 'swipe', 'count', 'stop', 'sneaky', 'ink', 'hands', 'back', 'big'].filter((k) => k !== lastKind);
     const forced = params.get('ch');
     const kind = kinds.includes(forced) || forced === lastKind ? forced : kinds[rnd(kinds.length)];
     lastKind = kind; stage = 'challenge'; lockUntil = 0;
@@ -262,7 +262,46 @@
       const opts = new Set([ans]); while (opts.size < 4) { const o = ans + rnd(5) - 2; if (o > 0) opts.add(o); }
       ch = { kind, icon, ans, opts: [...opts].sort((a, b) => a - b), cells: shuffle([...Array(ans).fill(icon), ...Array(12 - ans).fill(other)]) };
     } else if (kind === 'stop') { ch = { kind, from: 8 + rnd(58), wide: 26, t0: performance.now() - rnd(900) }; requestAnimationFrame(needle); }
+    // The tricky ones: what you see first is the wrong answer.
+    else if (kind === 'sneaky') { const w = shuffle(WIRES); const [want, ink] = shuffle(WIRES); ch = { kind, wires: w, want: want[0], ink }; }        // the word RED, written in blue
+    else if (kind === 'ink') { const [word, ink] = shuffle(WIRES); ch = { kind, word: word[0], ink, want: ink[0], opts: shuffle(WIRES).map((x) => x[0]) }; }
+    else if (kind === 'hands') { ch = { kind, tries: 0 }; calm(ch); }
+    else if (kind === 'back') { const see = [rnd(4)]; while (see.length < 3) { const d = rnd(4); if (d !== see[see.length - 1]) see.push(d); } ch = { kind, see, want: see.map((d) => d ^ 1), n: 0 }; }
+    else if (kind === 'big') { const nums = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 4); const ans = Math.max(...nums); const sizes = shuffle([98, 62, 42]); ch = { kind, ans, opts: nums.map((n) => [n, n === ans ? 25 : sizes.pop()]) }; }
     else { const [x, y] = shuffle(ODD[rnd(ODD.length)]); ch = { kind, common: x, odd: y, at: rnd(9) }; }
+  }
+
+  // Hands Off: leave the screen alone and it flies away by itself. A touch in the first quarter second is let go: that finger was already moving.
+  const CALM = 1000;
+  function calm(c) { setTimeout(() => { if (ch === c && stage === 'challenge' && c.tries === t) solved(); }, CALM); const t = c.tries; }
+  function touchedIt() {
+    const c = ch;
+    if (!c || c.kind !== 'hands' || stage !== 'challenge' || Date.now() < lockUntil || performance.now() - gotAt < 250) return;
+    c.tries++; wrong();
+    if (!S.room.wrong_boom) setTimeout(() => { if (ch === c && stage === 'challenge') { c.again = c.tries; calm(c); render(); } }, 900);
+  }
+
+  // Why it blew up, in plain words, for the person it blew up on.
+  let why = null;                     // { did, want } or null
+  const inkWord = (w, col) => `<b style="color:${col};text-shadow:0 0 12px ${col}">${w}</b>`;
+  function mistake(c, v) {
+    const b = (x) => `<b>${x}</b>`; const dir = (i) => b(DIRS[i][0]);
+    switch (c.kind) {
+      case 'wire': return { did: `You cut the ${b(v)} wire.`, want: `It said to cut the ${b(c.want)} one.` };
+      case 'sneaky': return { did: `You cut the ${b(v)} wire.`, want: `The word was ${inkWord(c.want, c.ink[1])}, so you had to cut the ${b(c.want)} one.${v === c.ink[0] ? ' The color of the letters was the trick.' : ''}` };
+      case 'ink': return { did: `You tapped ${b(v)}.`, want: `The word ${inkWord(c.word, c.ink[1])} was written in ${b(c.want)}.` };
+      case 'hands': return { did: 'You touched the screen.', want: `It said ${b("DON'T")} touch anything.` };
+      case 'back': return { did: `You swiped ${dir(v)}.`, want: `The arrow pointed ${dir(c.see[c.n])}, so you had to swipe ${dir(c.want[c.n])}.` };
+      case 'swipe': return { did: `You swiped ${dir(v)}.`, want: `It said to swipe ${dir(c.want[c.n])}.` };
+      case 'big': return { did: `You tapped the ${b(v)}.`, want: `The biggest number was ${b(c.ans)}, even though it was written small.` };
+      case 'math': return { did: `You tapped ${b(v)}.`, want: `${c.text} = ${b(c.ans)}` };
+      case 'order': return { did: `You tapped ${b(v)}.`, want: `${b(c.next)} was next.` };
+      case 'count': return { did: `You said ${b(v)}.`, want: `There were ${b(c.ans)} ${c.icon}` };
+      case 'stop': return { did: 'You stopped it outside the green.', want: '' };
+      case 'hold': return { did: 'You let go too early.', want: 'You had to hold the button until it filled up.' };
+      case 'odd': return { did: `You tapped ${c.common}`, want: `The odd one out was ${c.odd}` };
+      default: return null;
+    }
   }
 
   function challengeHtml() {
@@ -275,6 +314,11 @@
     else if (c.kind === 'swipe') { const [word, arrow] = DIRS[c.want[c.n]]; task = `Swipe <b>${word}</b>!`; area = `<div class="swipe" data-swipe="1"><span class="arrow">${arrow}</span><span class="dots">${c.want.map((_, i) => `<i class="${i < c.n ? 'on' : ''}"></i>`).join('')}</span></div>`; }
     else if (c.kind === 'count') { task = `How many ${c.icon}?`; area = `<div class="pile">${c.cells.map((x) => `<span>${x}</span>`).join('')}</div><div class="grid4">${c.opts.map((o) => `<button class="cell" data-ch="${o}">${o}</button>`).join('')}</div>`; }
     else if (c.kind === 'stop') { task = 'Stop it in the green!'; area = `<div class="gauge"><i class="zone" style="left:${c.from}%;width:${c.wide}%"></i><i class="needle" id="needle"></i></div><button class="stop-btn" data-ch="stop">STOP</button>`; }
+    else if (c.kind === 'sneaky') { task = `Cut the ${inkWord(c.want, c.ink[1])} wire!`; area = `<div class="wires">${c.wires.map(([n, col]) => `<button class="wire" data-ch="${n}" aria-label="${n} wire" style="--w:${col}"><i></i></button>`).join('')}</div>`; }
+    else if (c.kind === 'ink') { task = 'What <b>color</b> is this word?'; area = `<div class="ink">${inkWord(c.word, c.ink[1])}</div><div class="grid2 ink-opts">${c.opts.map((o) => `<button class="cell" data-ch="${o}">${o}</button>`).join('')}</div>`; }
+    else if (c.kind === 'hands') { task = "<b>DON'T</b> touch anything!"; area = `<button class="hold-btn press-me" type="button"><span>PRESS<br>ME</span></button><div class="calm" data-try="${c.again || 0}"><i style="animation-duration:${CALM}ms"></i></div>`; }
+    else if (c.kind === 'back') { task = 'Swipe the <b>OPPOSITE</b> way!'; area = `<div class="swipe" data-swipe="1"><span class="arrow">${DIRS[c.see[c.n]][1]}</span><span class="dots">${c.want.map((_, i) => `<i class="${i < c.n ? 'on' : ''}"></i>`).join('')}</span></div>`; }
+    else if (c.kind === 'big') { task = 'Tap the <b>BIGGEST</b> number!'; area = `<div class="grid2 nums">${c.opts.map(([n, px]) => `<button class="cell" data-ch="${n}" style="font-size:${px}px">${n}</button>`).join('')}</div>`; }
     else { task = 'Tap the odd one out!'; area = `<div class="grid3">${Array.from({ length: 9 }, (_, i) => `<button class="cell" data-ch="${i}">${i === c.at ? c.odd : c.common}</button>`).join('')}</div>`; }
     return `<div class="hot"><p class="eyebrow">You have the bomb</p><p class="task">${task}</p><div class="play-area" id="play-area">${area}</div></div>`;
   }
@@ -283,10 +327,10 @@
   const throwHtml = () => `<div class="hot"><p class="eyebrow">Got rid of it</p><p class="task">Who gets it?</p>
       <div class="play-area"><div class="flying">${BOMB('beat')}</div></div></div>`;
 
-  function wrong() {
+  function wrong(v) {
     lockUntil = Date.now() + 900; sfx.bad(); buzz(80);
     const el = $('#play-area'); if (el) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
-    if (S.room.wrong_boom && stage === 'challenge') blowIt();
+    if (S.room.wrong_boom && stage === 'challenge') { why = mistake(ch, v); blowIt(); }
   }
   // Host option: one wrong answer and it goes off in your hands.
   async function blowIt(fn = 'bomb_wrong') {
@@ -309,13 +353,16 @@
     if (!ch || stage !== 'challenge' || Date.now() < lockUntil) return;
     const c = ch;
     if (c.kind === 'tap') { c.n++; sfx.tap(); if (c.n >= c.need) solved(); else render(); }
-    else if (c.kind === 'wire') { if (v === c.want) solved(); else wrong(); }
-    else if (c.kind === 'math') { if (Number(v) === c.ans) solved(); else wrong(); }
-    else if (c.kind === 'order') { if (Number(v) === c.next) { c.next++; sfx.tap(); if (c.next > 4) solved(); else render(); } else if (Number(v) > c.next) wrong(); }
-    else if (c.kind === 'swipe') { if (Number(v) === c.want[c.n]) { c.n++; sfx.tap(); if (c.n >= c.want.length) solved(); else render(); } else wrong(); }
-    else if (c.kind === 'count') { if (Number(v) === c.ans) solved(); else wrong(); }
-    else if (c.kind === 'stop') { const at = needleAt(c); if (at >= c.from && at <= c.from + c.wide) solved(); else wrong(); }
-    else if (c.kind === 'odd') { if (Number(v) === c.at) solved(); else wrong(); }
+    else if (c.kind === 'wire') { if (v === c.want) solved(); else wrong(v); }
+    else if (c.kind === 'math') { if (Number(v) === c.ans) solved(); else wrong(v); }
+    else if (c.kind === 'order') { if (Number(v) === c.next) { c.next++; sfx.tap(); if (c.next > 4) solved(); else render(); } else if (Number(v) > c.next) wrong(v); }
+    else if (c.kind === 'swipe') { if (Number(v) === c.want[c.n]) { c.n++; sfx.tap(); if (c.n >= c.want.length) solved(); else render(); } else wrong(v); }
+    else if (c.kind === 'count') { if (Number(v) === c.ans) solved(); else wrong(v); }
+    else if (c.kind === 'stop') { const at = needleAt(c); if (at >= c.from && at <= c.from + c.wide) solved(); else wrong(v); }
+    else if (c.kind === 'odd') { if (Number(v) === c.at) solved(); else wrong(v); }
+    else if (c.kind === 'sneaky' || c.kind === 'ink') { if (v === c.want) solved(); else wrong(v); }
+    else if (c.kind === 'back') { if (Number(v) === c.want[c.n]) { c.n++; sfx.tap(); if (c.n >= c.want.length) solved(); else render(); } else wrong(v); }
+    else if (c.kind === 'big') { if (Number(v) === c.ans) solved(); else wrong(v); }
   }
 
   // ------------------------------------------------------------------ menu (one shared lobby, no codes)
@@ -334,10 +381,10 @@
       <details class="how"><summary>How to play</summary>
         <ol>
           <li>A lit bomb lands on <b>one phone</b>. That phone turns red and starts ticking.</li>
-          <li>To get rid of it, beat a <b>quick challenge</b>: tap it, cut the right wire, swipe the arrows, stop the needle… and it flies to a <b>random player</b>.</li>
+          <li>To get rid of it, beat a <b>quick challenge</b>: tap it, cut the right wire, swipe the arrows, stop the needle… and it flies to a <b>random player</b>. Read carefully: some of them are <b>tricks</b>.</li>
           <li>It never goes straight back to whoever gave it to you, unless only two are left.</li>
           <li>Nobody knows how long the fuse is. Whoever is holding it when it <b>blows</b> is out.</li>
-          <li>If the host picks <b>Blows up</b> for wrong answers, one mistake sets it off in your hands.</li>
+          <li>If the host picks <b>Blows up</b> for wrong answers, one mistake sets it off in your hands, and your phone shows you what you got wrong.</li>
           <li>With <b>2 bombs</b>, two people play at once. Nobody can hold both, and the first one to blow ends the round. It drops to 1 bomb when 4 or fewer are left.</li>
           <li>Last one standing wins. (Or play a set number of rounds: fewest blow-ups wins. If it's a tie, the tied players keep going: blow up and you're out.)</li>
         </ol>
@@ -462,6 +509,7 @@
     return `<div class="boom ${mine ? 'me' : ''}"><p class="word">BOOM!</p>
         ${face(l, 'big')}
         <h1>${mine ? 'It blew up on you' : `It blew up on ${esc(l.nickname)}`}</h1>
+        ${mine ? `<div class="why"><p>${(why && why.did) || 'You ran out of time.'}</p>${why && why.want ? `<p>${why.want}</p>` : ''}</div>` : ''}
         <p class="dim">${sub} It lasted ${r.passes} pass${r.passes === 1 ? '' : 'es'}.</p></div>
       ${roster(inGame(), { cls: scoreCls, mark: scoreMark })}
       ${isHost() ? '<button class="btn primary" data-act="next">Keep going</button>' : '<p class="dim center">Next bomb coming up…</p>'}`;
@@ -675,11 +723,12 @@
   }
   // Challenge buttons answer on touch-down, not on release: every tenth of a second counts.
   document.addEventListener('pointerdown', (ev) => {
+    if (ch && ch.kind === 'hands' && ev.target.closest('.hot')) { ev.preventDefault(); touchedIt(); return; }
     const hb = ev.target.closest('[data-hold]'); if (hb) { ev.preventDefault(); holdStart(hb); return; }
     const cb = ev.target.closest('[data-ch]'); if (cb) { ev.preventDefault(); challengeTap(cb.dataset.ch); return; }
   });
   // Swipes count as soon as the finger has clearly moved one way, without waiting for it to lift.
-  document.addEventListener('pointerdown', (ev) => { swipeFrom = ch && ch.kind === 'swipe' && ev.target.closest('[data-swipe]') ? [ev.clientX, ev.clientY] : null; });
+  document.addEventListener('pointerdown', (ev) => { swipeFrom = ch && ['swipe', 'back'].includes(ch.kind) && ev.target.closest('[data-swipe]') ? [ev.clientX, ev.clientY] : null; });
   document.addEventListener('pointermove', (ev) => {
     if (!swipeFrom) return;
     const dx = ev.clientX - swipeFrom[0]; const dy = ev.clientY - swipeFrom[1];
