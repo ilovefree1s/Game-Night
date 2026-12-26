@@ -149,7 +149,7 @@ begin
     into votes from fakeit.players where room_id = rid and in_game and voted;
 
   create temp table if not exists fakeit_tally (pid uuid, n int) on commit drop;
-  delete from fakeit_tally;
+  delete from fakeit_tally where pid is not null;
   insert into fakeit_tally
     select t, count(*) from fakeit.players p, unnest(p.vote_for) t
      where p.room_id = rid and p.in_game and p.voted group by t;
