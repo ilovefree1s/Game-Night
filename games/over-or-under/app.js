@@ -272,6 +272,7 @@
         <details class="how"><summary>How to play</summary>
           <ol><li>Each round one player sits in the <b>Hot Seat</b> and guesses a number.</li>
           <li>Everyone else votes: is the real answer <b>OVER</b> or <b>UNDER</b> that guess? Or is it <b>SPOT ON</b>, exactly right?</li>
+          <li>Think you know it? Tap <b>I know it</b> and type the real answer instead. Exactly right is <b>+300</b>, wrong is <b>−200</b>.</li>
           <li>Right calls score 100. A close Hot Seat guess scores too: 500 for exact, 300 within 5%, 200 within 10%. For years, it's 300 within 2 years and 200 within 5.</li></ol>
         </details>
         <button class="chip sound-toggle" data-act="mute">${muted ? '🔇 Sound off' : '🔊 Sound on'}</button>
@@ -420,7 +421,10 @@
       </section>` };
   }
 
-  const CALL = { over: ['▲', 'OVER'], under: ['▼', 'UNDER'], exact: ['🎯', 'SPOT ON'] };
+  const CALL = { over: ['▲', 'OVER'], under: ['▼', 'UNDER'], exact: ['🎯', 'SPOT ON'], know: ['🧠', 'I KNOW IT'] };
+  const KNOW = { win: 300, lose: 200 };     // typing the answer in instead of calling over or under (the server decides)
+  let knowing = '';                         // which round I've opened the answer box in
+  const parseNum = (t) => { const v = t.replace(/[^0-9.]/g, ''); return v === '' || v === '.' || !Number.isFinite(Number(v)) ? NaN : Number(v); };
   function voteScreen() {
     const r = S.room; const hs = player(r.hot_seat_id); const unit = S.question.unit;
     const voters = S.players.filter((p) => p.id !== r.hot_seat_id && p.connected);
@@ -437,8 +441,34 @@
     if (S.my_vote) {
       const w = WAGERS.find((x) => x[0] === S.my_vote.wager);
       return { key: `vote-done|${r.round_no}|${done}|${voters.length}`, html: `${head}
-        <div class="locked ${S.my_vote.choice}">Locked in: <b>${CALL[S.my_vote.choice][1]}</b>${r.settings.wagering && w ? ` · ${w[1]} (${w[0]})` : ''}</div>
+        <div class="locked ${S.my_vote.choice}">Locked in: <b>${S.my_vote.choice === 'know' ? `🧠 ${fmt(S.my_vote.answer, unit)}` : CALL[S.my_vote.choice][1]}</b>${r.settings.wagering && w && S.my_vote.choice !== 'know' ? ` · ${w[1]} (${w[0]})` : ''}</div>
         ${progress}</section>` };
+    }
+    const x = r.double_round ? 2 : 1;
+    if (knowing === `${r.match_no}|${r.round_no}`) {
+      // the key leaves out who has voted, so other people locking in can't wipe what's being typed
+      return { key: `vote-know|${r.match_no}|${r.round_no}`, html: `${head}
+        <form id="know-form" class="know" autocomplete="off">
+          <div class="guess-row">
+            <input id="know-in" inputmode="decimal" placeholder="The answer" aria-label="The exact answer" maxlength="20">
+            ${unit ? `<span class="unit">${esc(unit)}</span>` : ''}
+          </div>
+          <div class="guess-preview" id="know-preview">&nbsp;</div>
+          <button class="btn primary big" type="submit">Lock it in</button>
+          <p class="stakes"><b class="up">Right +${KNOW.win * x}</b> · <b class="down">Wrong −${KNOW.lose * x}</b></p>
+          <button class="link" type="button" data-act="unknow">Never mind, go back</button>
+        </form></section>`,
+        mount() {
+          const input = $('#know-in'); input.focus();
+          input.addEventListener('input', () => { const n = parseNum(input.value); $('#know-preview').textContent = Number.isFinite(n) ? `${fmt(n, unit)} ${unit || ''}` : '\u00a0'; });
+          $('#know-form').addEventListener('submit', (ev) => {
+            ev.preventDefault();
+            const n = parseNum(input.value);
+            if (!Number.isFinite(n)) { toast('Type a number first.'); return; }
+            if (n === Number(S.guess)) { toast("That's their guess. Go back and tap SPOT ON."); return; }
+            sfx.lock(); act('ou_submit_answer', { p_answer: n }, $('button[type=submit]', ev.target));
+          });
+        } };
     }
     return { key: `vote|${r.round_no}|${wager}|${done}|${voters.length}`, html: `${head}
         ${r.settings.wagering ? `<div class="wagers" role="radiogroup" aria-label="Confidence">${WAGERS.map(([v, label]) =>
@@ -447,7 +477,8 @@
           <button class="ou over" data-vote="over"><i>▲</i>OVER</button>
           <button class="ou under" data-vote="under"><i>▼</i>UNDER</button>
           <button class="ou exact" data-vote="exact"><i>🎯</i>SPOT ON</button>
-        </div>${progress}</section>` };
+        </div>
+        <button class="knowbtn" data-act="know">🧠 I know it! <small>Type the answer: right +${KNOW.win * x}, wrong −${KNOW.lose * x}</small></button>${progress}</section>` };
   }
 
   // How close the Hot Seat was, in words: years for "in what year" questions, percent for everything else.
@@ -467,13 +498,13 @@
       you = res.hot_seat_bonus ? `<div class="you good">Within ${within(res)}! +${res.hot_seat_bonus}</div>`
         : `<div class="you meh">You were ${offBy(res)} off. No bonus.</div>`;
     } else if (mine) {
-      you = mine.correct ? `<div class="you good">You called it! +${mine.delta}</div>`
-        : `<div class="you bad">Wrong call${mine.delta < 0 ? ` · ${mine.delta}` : ''}</div>`;
+      you = mine.correct ? `<div class="you good">${mine.choice === 'know' ? 'You knew it!' : 'You called it!'} +${mine.delta}</div>`
+        : `<div class="you bad">${mine.choice === 'know' ? `You said ${fmt(mine.answer, unit)}` : 'Wrong call'}${mine.delta < 0 ? ` · ${mine.delta}` : ''}</div>`;
     } else if (!inHotSeat() && !res.no_guess) you = '<div class="you meh">You didn\'t vote in time.</div>';
 
     const votes = res.votes.length ? `<ul class="vote-list">${res.votes.map((v) => { const p = player(v.player_id); return `
         <li class="${v.correct ? 'right' : 'wrong'}">${avatar(p, 'sm')}${nameTag(p)}
-          <span class="pick ${v.choice}">${CALL[v.choice][0]} ${CALL[v.choice][1]}</span>
+          <span class="pick ${v.choice}">${CALL[v.choice][0]} ${v.choice === 'know' ? fmt(v.answer, unit) : CALL[v.choice][1]}</span>
           <span class="delta">${v.delta > 0 ? '+' + v.delta : v.delta < 0 ? v.delta : '0'}</span></li>`; }).join('')}</ul>` : '';
     const hsBonus = !res.no_guess && !res.exact && res.hot_seat_bonus && !inHotSeat()
       ? `<p class="hs-bonus">${esc(hs.nickname)} was within ${within(res)} and earns +${res.hot_seat_bonus}</p>` : '';
@@ -589,6 +620,8 @@
     const b = ev.target.closest('button'); if (!b || b.disabled) return;
     const d = b.dataset;
     if (d.go) { sfx.tap(); local.screen = d.go; render(); return; }
+    if (d.act === 'know') { sfx.tap(); knowing = `${S.room.match_no}|${S.room.round_no}`; render(); return; }
+    if (d.act === 'unknow') { sfx.tap(); knowing = ''; render(); return; }
     if (d.vote) { sfx.lock(); act('ou_submit_vote', { p_choice: d.vote, p_wager: wager }, b); return; }
     if (d.wager) { sfx.tap(); wager = Number(d.wager); render(); return; }
     if (d.set) { sfx.tap(); act('ou_update_settings', { p_settings: { [d.set]: Number(d.val) } }); return; }

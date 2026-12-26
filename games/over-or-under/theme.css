@@ -56,3 +56,9 @@
 .ou.exact:active { transform: scale(0.97); box-shadow: 0 0 40px var(--c), inset 0 0 30px var(--c); }
 .locked.exact { --c: #ffd447; background: var(--glass); border: 3px solid var(--c); box-shadow: 0 0 18px var(--c), inset 0 0 16px var(--c); }
 .pick.exact { color: #ffd447; background: none; }
+
+.knowbtn { --c: #c77dff; background: var(--glass); border: 2.5px solid var(--c); box-shadow: 0 0 14px rgba(199, 125, 255, 0.55); }
+.knowbtn small { color: var(--muted); }
+.knowbtn:active { transform: scale(0.98); }
+.locked.know { --c: #c77dff; background: var(--glass); border: 3px solid var(--c); box-shadow: 0 0 18px var(--c), inset 0 0 16px var(--c); }
+.pick.know { color: #dcb0ff; }

@@ -67,7 +67,8 @@ create table ou.votes (
   match_no  int not null,
   round_no  int not null,
   player_id uuid not null,
-  choice    text not null check (choice in ('over', 'under', 'exact')),
+  choice    text not null check (choice in ('over', 'under', 'exact', 'know')),
+  answer    numeric,                     -- 'know': they typed the answer in instead of calling over or under
   wager     int not null default 100,
   primary key (room_id, match_no, round_no, player_id)
 );
@@ -267,6 +268,7 @@ declare
   v record;
   d int;
   cur int;
+  hit boolean;
   votes jsonb := '[]'::jsonb;
 begin
   select * into r from ou.rooms where id = rid;
@@ -308,27 +310,30 @@ begin
 
     correct := case when exact then 'exact' when q.answer > r.guess then 'over' else 'under' end;
     for v in
-      select vt.player_id, vt.choice, vt.wager from ou.votes vt
+      select vt.player_id, vt.choice, vt.wager, vt.answer from ou.votes vt
        where vt.room_id = rid and vt.match_no = r.match_no and vt.round_no = r.round_no
     loop
       select score into cur from ou.players where id = v.player_id;
       if cur is null then continue; end if;
-      if v.choice = correct then
+      hit := case when v.choice = 'know' then v.answer = q.answer else v.choice = correct end;
+      if v.choice = 'know' then                         -- typed the answer in: big win or a real loss (it can go below zero)
+        d := case when hit then 300 else -200 end * mult;
+      elsif hit then
         d := v.wager * mult;
       elsif wagering then
-        d := -least(v.wager * mult, cur);   -- scores never drop below zero
+        d := -greatest(0, least(v.wager * mult, cur));   -- scores never drop below zero
       else
         d := 0;
       end if;
       update ou.players set
         score = score + d,
         last_delta = d,
-        correct_votes = correct_votes + (case when v.choice = correct then 1 else 0 end),
-        wagered = wagered + (case when wagering then v.wager * mult else 0 end)
+        correct_votes = correct_votes + (case when hit then 1 else 0 end),
+        wagered = wagered + (case when wagering and v.choice <> 'know' then v.wager * mult else 0 end)
       where id = v.player_id;
       votes := votes || jsonb_build_object(
         'player_id', v.player_id, 'choice', v.choice, 'wager', v.wager,
-        'correct', v.choice = correct, 'delta', d);
+        'correct', hit, 'delta', d, 'answer', v.answer);
     end loop;
   end if;
 
@@ -521,7 +526,7 @@ begin
     select * into mv from ou.votes
      where room_id = rid and match_no = r.match_no and round_no = r.round_no and player_id = pid;
     if found then
-      out := out || jsonb_build_object('my_vote', jsonb_build_object('choice', mv.choice, 'wager', mv.wager));
+      out := out || jsonb_build_object('my_vote', jsonb_build_object('choice', mv.choice, 'wager', mv.wager, 'answer', mv.answer));
     end if;
   end if;
 
@@ -678,6 +683,32 @@ begin
   insert into ou.votes (room_id, match_no, round_no, player_id, choice, wager)
     values (a.rid, r.match_no, r.round_no, a.pid, p_choice, w)
     on conflict do nothing;                 -- first vote stands; duplicates are ignored
+
+  select count(*) into waiting from ou.players p
+   where p.room_id = a.rid and not p.has_left and ou.connected(p.last_seen) and p.id <> r.hot_seat_id
+     and not exists (select 1 from ou.votes v where v.room_id = a.rid and v.match_no = r.match_no
+                      and v.round_no = r.round_no and v.player_id = p.id);
+  if waiting = 0 then perform ou.finish_round(a.rid); end if;
+  perform ou.bump(a.rid);
+  return ou.state(a.rid, a.pid);
+end $$;
+
+-- Instead of calling over or under: type the answer in. Exactly right is +300, wrong is -200.
+create or replace function public.ou_submit_answer(p_code text, p_token uuid, p_answer numeric) returns jsonb
+language plpgsql security definer set search_path = ou, public, pg_temp as $$
+declare a record; r ou.rooms; waiting int;
+begin
+  a := ou.auth(p_code, p_token);
+  perform ou.tick(a.rid);
+  select * into r from ou.rooms where id = a.rid for update;
+  if r.phase <> 'vote' then raise exception 'Too late! Voting has closed.'; end if;
+  if r.hot_seat_id = a.pid then raise exception 'The Hot Seat player does not vote.'; end if;
+  if p_answer is null or p_answer < 0 or p_answer > 1e15 then raise exception 'Type a number first.'; end if;
+  if p_answer = r.guess then raise exception 'That is their guess. Tap SPOT ON instead.'; end if;
+
+  insert into ou.votes (room_id, match_no, round_no, player_id, choice, answer)
+    values (a.rid, r.match_no, r.round_no, a.pid, 'know', p_answer)
+    on conflict do nothing;
 
   select count(*) into waiting from ou.players p
    where p.room_id = a.rid and not p.has_left and ou.connected(p.last_seen) and p.id <> r.hot_seat_id

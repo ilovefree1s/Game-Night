@@ -68,7 +68,8 @@ create table ou.votes (
   match_no  int not null,
   round_no  int not null,
   player_id uuid not null,
-  choice    text not null check (choice in ('over', 'under', 'exact')),
+  choice    text not null check (choice in ('over', 'under', 'exact', 'know')),
+  answer    numeric,                     -- 'know': they typed the answer in instead of calling over or under
   wager     int not null default 100,
   primary key (room_id, match_no, round_no, player_id)
 );
@@ -268,6 +269,7 @@ declare
   v record;
   d int;
   cur int;
+  hit boolean;
   votes jsonb := '[]'::jsonb;
 begin
   select * into r from ou.rooms where id = rid;
@@ -309,27 +311,30 @@ begin
 
     correct := case when exact then 'exact' when q.answer > r.guess then 'over' else 'under' end;
     for v in
-      select vt.player_id, vt.choice, vt.wager from ou.votes vt
+      select vt.player_id, vt.choice, vt.wager, vt.answer from ou.votes vt
        where vt.room_id = rid and vt.match_no = r.match_no and vt.round_no = r.round_no
     loop
       select score into cur from ou.players where id = v.player_id;
       if cur is null then continue; end if;
-      if v.choice = correct then
+      hit := case when v.choice = 'know' then v.answer = q.answer else v.choice = correct end;
+      if v.choice = 'know' then                         -- typed the answer in: big win or a real loss (it can go below zero)
+        d := case when hit then 300 else -200 end * mult;
+      elsif hit then
         d := v.wager * mult;
       elsif wagering then
-        d := -least(v.wager * mult, cur);   -- scores never drop below zero
+        d := -greatest(0, least(v.wager * mult, cur));   -- scores never drop below zero
       else
         d := 0;
       end if;
       update ou.players set
         score = score + d,
         last_delta = d,
-        correct_votes = correct_votes + (case when v.choice = correct then 1 else 0 end),
-        wagered = wagered + (case when wagering then v.wager * mult else 0 end)
+        correct_votes = correct_votes + (case when hit then 1 else 0 end),
+        wagered = wagered + (case when wagering and v.choice <> 'know' then v.wager * mult else 0 end)
       where id = v.player_id;
       votes := votes || jsonb_build_object(
         'player_id', v.player_id, 'choice', v.choice, 'wager', v.wager,
-        'correct', v.choice = correct, 'delta', d);
+        'correct', hit, 'delta', d, 'answer', v.answer);
     end loop;
   end if;
 

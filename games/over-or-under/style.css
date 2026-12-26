@@ -295,3 +295,12 @@ body.offline::after { content: 'Reconnecting…'; position: fixed; top: calc(8px
 .ou.exact { grid-column: 1 / -1; grid-auto-flow: column; justify-content: center; align-items: center; gap: 12px; padding: 16px 8px; background: var(--gold); color: var(--gold-ink); }
 .ou.exact i { font-size: 0.9em; }
 .t-exact { color: #ffd447; }
+
+/* I know it: type the answer instead of calling it */
+.knowbtn { display: grid; gap: 1px; justify-items: center; width: 100%; padding: 11px 10px; border-radius: 18px; font-size: 21px; font-weight: 700; color: #fff; }
+.knowbtn small { font-size: 13px; font-weight: 500; }
+.know { display: grid; gap: 8px; }
+.stakes { text-align: center; font-size: 17px; }
+.stakes .up { color: var(--good); }
+.stakes .down { color: #ff8a9c; }
+.know .link { justify-self: center; padding: 8px; text-decoration: underline; text-underline-offset: 3px; font-size: 15px; color: inherit; opacity: 0.8; }
