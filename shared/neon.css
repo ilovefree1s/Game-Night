@@ -64,3 +64,9 @@ input:focus { outline: none; border-color: var(--neon); box-shadow: 0 0 14px var
 .playing-as { text-align: center; font-size: 18px; color: var(--muted); }
 .playing-as b { color: #fff; font-family: var(--tube); font-weight: 400; font-size: 22px; text-shadow: var(--text-glow); margin: 0 4px; }
 .playing-as .link { display: inline; padding: 2px 4px; }
+
+/* back to the home screen: a real button, up in the corner, in every game */
+.hub-link { display: inline-flex; align-items: center; min-height: 48px; padding: 8px 20px 8px 16px; margin: 4px 0 auto; border-radius: 999px; border: 2.5px solid #fff; background: rgba(8, 6, 12, 0.85);
+  color: #fff; font: 800 19px/1 'Outfit', system-ui, sans-serif; text-decoration: none; text-shadow: none; box-shadow: 0 0 14px color-mix(in srgb, var(--neon) 70%, transparent); -webkit-tap-highlight-color: transparent; }
+.hub-link:active, .hub-link:focus-visible { background: #fff; color: #120f18; outline: none; }
+.menu:has(> .hub-link) > :last-child { margin-bottom: auto; }

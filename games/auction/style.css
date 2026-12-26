@@ -23,6 +23,7 @@ input{font:inherit;font-size:16px;padding:12px 14px;border-radius:12px;border:2p
 .logo{font-size:26px;color:#fff;text-shadow:0 0 10px #ffffff66}
 .logo b{color:var(--ball);text-shadow:0 0 10px var(--ball)}
 .top button,.top .hub{border:1px solid #444;box-shadow:none;background:#0b0b0f;color:#ddd;min-height:40px;font-family:var(--hd);font-size:17px;letter-spacing:.08em;border-radius:10px;padding:8px 12px;text-decoration:none;display:inline-flex;align-items:center}
+.top .hub{border:2px solid #fff;color:#fff;font-weight:700;font-size:19px;min-height:46px;white-space:nowrap}.top .hub:active{background:#fff;color:#111}
 .top button.danger{background:var(--r);border-color:var(--r);color:#fff}
 
 /* title (menu and lobby) */
