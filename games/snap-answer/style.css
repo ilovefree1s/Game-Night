@@ -70,24 +70,40 @@ input { width: 100%; padding: 15px; border-radius: 16px; font-size: 21px; font-w
 /* the question */
 .about { align-self: center; display: flex; align-items: center; gap: 8px; border-radius: 99px; padding: 5px 18px; font-weight: 700; }
 .about em { color: inherit; font-weight: 500; }
-.ask { flex: 1; display: flex; flex-direction: column; gap: clamp(8px, 1.6dvh, 14px); }
+.ask { flex: 1; display: flex; flex-direction: column; gap: clamp(8px, calc(1.6 * var(--u, 1dvh)), 14px); }
 .bar { height: 7px; border-radius: 9px; overflow: hidden; flex: none; }
 .bar i { display: block; height: 100%; border-radius: 9px; transform-origin: left; }
-.q { font-size: clamp(23px, 3.9dvh, 32px); line-height: 1.18; text-align: center; text-wrap: balance; min-height: clamp(76px, 13dvh, 112px); display: block; align-content: center; }
+.q { font-size: clamp(23px, calc(3.9 * var(--u, 1dvh)), 32px); line-height: 1.18; text-align: center; text-wrap: balance; min-height: clamp(76px, calc(13 * var(--u, 1dvh)), 112px); display: block; align-content: center; }
 .q b { font-weight: 400; }
 .q.sm { font-size: 22px; min-height: 0; }
-.paddle { align-self: center; display: flex; gap: 9px; padding: clamp(8px, 1.6dvh, 14px) 16px; border-radius: 24px; }
-.slot { width: 60px; height: clamp(54px, 9.8dvh, 80px); border-radius: 14px; font-size: clamp(38px, 6.6dvh, 54px); line-height: 1; display: grid; place-items: center; }
-.keys { margin-top: auto; display: grid; gap: clamp(8px, 1.4dvh, 12px); touch-action: none; }
-.pad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(6px, 1.1dvh, 9px); }
-.k { height: clamp(44px, 7.8dvh, 64px); border-radius: 16px; font-size: 31px; display: grid; place-items: center; padding: 0; touch-action: none; }
-.qw { display: grid; gap: clamp(6px, 1.1dvh, 9px); }
+.paddle { align-self: center; display: flex; gap: 9px; padding: clamp(8px, calc(1.6 * var(--u, 1dvh)), 14px) 16px; border-radius: 24px; }
+.slot { width: 60px; height: clamp(54px, calc(9.8 * var(--u, 1dvh)), 80px); border-radius: 14px; font-size: clamp(38px, calc(6.6 * var(--u, 1dvh)), 54px); line-height: 1; display: grid; place-items: center; }
+.keys { margin-top: auto; display: grid; gap: clamp(8px, calc(1.4 * var(--u, 1dvh)), 12px); touch-action: none; }
+.pad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(6px, calc(1.1 * var(--u, 1dvh)), 9px); }
+.k { height: clamp(44px, calc(7.8 * var(--u, 1dvh)), 64px); border-radius: 16px; font-size: 31px; display: grid; place-items: center; padding: 0; touch-action: none; }
+.qw { display: grid; gap: clamp(6px, calc(1.1 * var(--u, 1dvh)), 9px); }
 .qw > div { display: flex; justify-content: center; gap: 4px; }
 .qw .k { flex: 0 1 9.4%; min-width: 0; font-size: 23px; border-radius: 9px; }
 .qw .k.del { flex-basis: 15%; }
 .k.del { font-size: 23px; }
-.slap { height: clamp(62px, 11dvh, 90px); border-radius: 22px; font-size: clamp(32px, 5.4dvh, 42px); letter-spacing: 0.09em; touch-action: none; }
+.slap { height: clamp(62px, calc(11 * var(--u, 1dvh)), 90px); border-radius: 22px; font-size: clamp(32px, calc(5.4 * var(--u, 1dvh)), 42px); letter-spacing: 0.09em; touch-action: none; }
 .slap:active:not(:disabled) { transform: scale(0.97); }
+
+/* The question screen is pinned to the part of the phone you can really see. Some phones report a taller
+   100dvh than what shows, which pushed SLAP off the bottom. --fit and --u are measured in app.js. */
+body:has(.ask) #app { position: fixed; top: 0; left: 0; right: 0; height: var(--fit, 100dvh); min-height: 0; overflow: hidden;
+  padding-top: calc(12px + env(safe-area-inset-top)); padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+.ask { min-height: 0; }
+.ask > * { flex-shrink: 0; }
+.ask::after { content: ''; flex: 0 1 60px; min-height: 0; margin-top: calc(-1 * clamp(8px, calc(1.6 * var(--u, 1dvh)), 14px)); }  /* spare room under SLAP, given up first on short phones */
+
+/* A question about someone also shows their name tag, so everything else gives up a little height. */
+.ask:has(.about) { --u: calc(var(--fit, 100dvh) / 115); gap: 8px; }
+.ask:has(.about) .q { min-height: 0; font-size: clamp(20px, calc(3.9 * var(--u)), 28px); }
+.ask:has(.about) .about { padding-top: 2px; padding-bottom: 2px; }
+.ask:has(.about) .slot { height: clamp(44px, calc(9.8 * var(--u)), 80px); font-size: clamp(32px, calc(6.6 * var(--u)), 54px); }
+.ask:has(.about) .k { height: clamp(40px, calc(7.8 * var(--u)), 64px); }
+.ask:has(.about) .slap { height: clamp(54px, calc(11 * var(--u)), 90px); }
 
 /* the table */
 .ring { position: relative; flex: 1; min-height: 330px; }

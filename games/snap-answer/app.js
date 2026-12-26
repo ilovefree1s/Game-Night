@@ -299,6 +299,16 @@
   }
 
   // ------------------------------------------------------------------ the question
+  // The height that is really on screen: the smallest of what the phone reports (they don't always agree).
+  function fit() {
+    const v = window.visualViewport;
+    const h = Math.min(...[document.documentElement.clientHeight, window.innerHeight, v && v.scale === 1 ? v.height : 0].filter((x) => x > 200));
+    if (!Number.isFinite(h)) return;
+    document.documentElement.style.setProperty('--fit', h + 'px');
+    document.documentElement.style.setProperty('--u', h / 100 + 'px');
+  }
+  fit(); window.addEventListener('resize', fit); document.addEventListener('visibilitychange', fit);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
   function preHtml() {
     return `<div class="stage">${aboutTag()}<p class="eyebrow">${S.room.kind === 'n' ? 'Numbers' : 'Letters'}</p><div class="big-num" id="count">3</div><p class="dim">${me().in_game ? 'Fingers ready…' : "You're in from the next question."}</p></div>`;
   }
