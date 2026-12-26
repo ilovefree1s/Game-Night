@@ -271,7 +271,7 @@
         <button class="chip fresh" id="fresh-btn" data-act="fresh" hidden>Start a new lobby instead</button>
         <details class="how"><summary>How to play</summary>
           <ol><li>Each round one player sits in the <b>Hot Seat</b> and guesses a number.</li>
-          <li>Everyone else votes: is the real answer <b>OVER</b> or <b>UNDER</b> that guess?</li>
+          <li>Everyone else votes: is the real answer <b>OVER</b> or <b>UNDER</b> that guess? Or is it <b>SPOT ON</b>, exactly right?</li>
           <li>Right calls score 100. A close Hot Seat guess scores up to 500.</li></ol>
         </details>
         <button class="chip sound-toggle" data-act="mute">${muted ? '🔇 Sound off' : '🔊 Sound on'}</button>
@@ -416,10 +416,11 @@
         <div class="hot-banner other">${avatar(hs)} <b>${esc(hs.nickname)}</b> is in the Hot Seat</div>
         ${timerHtml(r.settings.guess_timer, false)}
         ${questionCard()}
-        <p class="waiting pulse">Get ready to call it: <b class="t-over">OVER</b> or <b class="t-under">UNDER</b>?</p>
+        <p class="waiting pulse">Get ready to call it: <b class="t-over">OVER</b>, <b class="t-under">UNDER</b> or <b class="t-exact">SPOT ON</b>?</p>
       </section>` };
   }
 
+  const CALL = { over: ['▲', 'OVER'], under: ['▼', 'UNDER'], exact: ['🎯', 'SPOT ON'] };
   function voteScreen() {
     const r = S.room; const hs = player(r.hot_seat_id); const unit = S.question.unit;
     const voters = S.players.filter((p) => p.id !== r.hot_seat_id && p.connected);
@@ -431,12 +432,12 @@
 
     if (inHotSeat()) {
       return { key: `vote-hs|${r.round_no}|${done}|${voters.length}`, html: `${head}
-        <p class="waiting pulse">The room is deciding if you went too high or too low…</p>${progress}</section>` };
+        <p class="waiting pulse">The room is deciding if you went too high, too low, or nailed it…</p>${progress}</section>` };
     }
     if (S.my_vote) {
       const w = WAGERS.find((x) => x[0] === S.my_vote.wager);
       return { key: `vote-done|${r.round_no}|${done}|${voters.length}`, html: `${head}
-        <div class="locked ${S.my_vote.choice}">Locked in: <b>${S.my_vote.choice.toUpperCase()}</b>${r.settings.wagering && w ? ` · ${w[1]} (${w[0]})` : ''}</div>
+        <div class="locked ${S.my_vote.choice}">Locked in: <b>${CALL[S.my_vote.choice][1]}</b>${r.settings.wagering && w ? ` · ${w[1]} (${w[0]})` : ''}</div>
         ${progress}</section>` };
     }
     return { key: `vote|${r.round_no}|${wager}|${done}|${voters.length}`, html: `${head}
@@ -445,6 +446,7 @@
         <div class="ou-buttons">
           <button class="ou over" data-vote="over"><i>▲</i>OVER</button>
           <button class="ou under" data-vote="under"><i>▼</i>UNDER</button>
+          <button class="ou exact" data-vote="exact"><i>🎯</i>SPOT ON</button>
         </div>${progress}</section>` };
   }
 
@@ -463,11 +465,11 @@
     } else if (mine) {
       you = mine.correct ? `<div class="you good">You called it! +${mine.delta}</div>`
         : `<div class="you bad">Wrong call${mine.delta < 0 ? ` · ${mine.delta}` : ''}</div>`;
-    } else if (!inHotSeat() && !res.no_guess && !res.exact) you = '<div class="you meh">You didn\'t vote in time.</div>';
+    } else if (!inHotSeat() && !res.no_guess) you = '<div class="you meh">You didn\'t vote in time.</div>';
 
     const votes = res.votes.length ? `<ul class="vote-list">${res.votes.map((v) => { const p = player(v.player_id); return `
         <li class="${v.correct ? 'right' : 'wrong'}">${avatar(p, 'sm')}${nameTag(p)}
-          <span class="pick ${v.choice}">${v.choice === 'over' ? '▲' : '▼'} ${v.choice.toUpperCase()}</span>
+          <span class="pick ${v.choice}">${CALL[v.choice][0]} ${CALL[v.choice][1]}</span>
           <span class="delta">${v.delta > 0 ? '+' + v.delta : v.delta < 0 ? v.delta : '0'}</span></li>`; }).join('')}</ul>` : '';
     const hsBonus = !res.no_guess && !res.exact && res.hot_seat_bonus && !inHotSeat()
       ? `<p class="hs-bonus">${esc(hs.nickname)} was within ${res.pct_off <= 5 ? 5 : 10}% and earns +${res.hot_seat_bonus}</p>` : '';

@@ -52,3 +52,7 @@
 .block { box-shadow: 0 0 18px currentColor; }
 .pick { background: transparent !important; box-shadow: inset 0 0 0 1.5px currentColor; }
 .pick.over { color: #7db8ff; } .pick.under { color: #ff8a9c; }
+.ou.exact { --c: #ffd447; background: var(--glass); color: #fff; border: 4px solid var(--c); text-shadow: 0 0 8px var(--c), 0 0 22px var(--c); box-shadow: 0 0 20px #ffc400, inset 0 0 20px rgba(255, 212, 71, 0.4); }
+.ou.exact:active { transform: scale(0.97); box-shadow: 0 0 40px var(--c), inset 0 0 30px var(--c); }
+.locked.exact { --c: #ffd447; background: var(--glass); border: 3px solid var(--c); box-shadow: 0 0 18px var(--c), inset 0 0 16px var(--c); }
+.pick.exact { color: #ffd447; background: none; }

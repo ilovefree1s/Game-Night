@@ -67,7 +67,7 @@ create table ou.votes (
   match_no  int not null,
   round_no  int not null,
   player_id uuid not null,
-  choice    text not null check (choice in ('over', 'under')),
+  choice    text not null check (choice in ('over', 'under', 'exact')),
   wager     int not null default 100,
   primary key (room_id, match_no, round_no, player_id)
 );
@@ -300,32 +300,30 @@ begin
       exact_count = exact_count + (case when exact then 1 else 0 end)
     where id = r.hot_seat_id;
 
-    if not exact then
-      correct := case when q.answer > r.guess then 'over' else 'under' end;
-      for v in
-        select vt.player_id, vt.choice, vt.wager from ou.votes vt
-         where vt.room_id = rid and vt.match_no = r.match_no and vt.round_no = r.round_no
-      loop
-        select score into cur from ou.players where id = v.player_id;
-        if cur is null then continue; end if;
-        if v.choice = correct then
-          d := v.wager * mult;
-        elsif wagering then
-          d := -least(v.wager * mult, cur);   -- scores never drop below zero
-        else
-          d := 0;
-        end if;
-        update ou.players set
-          score = score + d,
-          last_delta = d,
-          correct_votes = correct_votes + (case when v.choice = correct then 1 else 0 end),
-          wagered = wagered + (case when wagering then v.wager * mult else 0 end)
-        where id = v.player_id;
-        votes := votes || jsonb_build_object(
-          'player_id', v.player_id, 'choice', v.choice, 'wager', v.wager,
-          'correct', v.choice = correct, 'delta', d);
-      end loop;
-    end if;
+    correct := case when exact then 'exact' when q.answer > r.guess then 'over' else 'under' end;
+    for v in
+      select vt.player_id, vt.choice, vt.wager from ou.votes vt
+       where vt.room_id = rid and vt.match_no = r.match_no and vt.round_no = r.round_no
+    loop
+      select score into cur from ou.players where id = v.player_id;
+      if cur is null then continue; end if;
+      if v.choice = correct then
+        d := v.wager * mult;
+      elsif wagering then
+        d := -least(v.wager * mult, cur);   -- scores never drop below zero
+      else
+        d := 0;
+      end if;
+      update ou.players set
+        score = score + d,
+        last_delta = d,
+        correct_votes = correct_votes + (case when v.choice = correct then 1 else 0 end),
+        wagered = wagered + (case when wagering then v.wager * mult else 0 end)
+      where id = v.player_id;
+      votes := votes || jsonb_build_object(
+        'player_id', v.player_id, 'choice', v.choice, 'wager', v.wager,
+        'correct', v.choice = correct, 'delta', d);
+    end loop;
   end if;
 
   update ou.rooms set
@@ -636,7 +634,7 @@ end $$;
 
 create or replace function public.ou_submit_guess(p_code text, p_token uuid, p_guess numeric) returns jsonb
 language plpgsql security definer set search_path = ou, public, pg_temp as $$
-declare a record; r ou.rooms; q ou.questions;
+declare a record; r ou.rooms;
 begin
   a := ou.auth(p_code, p_token);
   perform ou.tick(a.rid);
@@ -649,14 +647,10 @@ begin
   end if;
 
   update ou.rooms set guess = p_guess where id = a.rid;
-  select * into q from ou.questions where id = r.question_id;
-  if p_guess = q.answer then
-    perform ou.finish_round(a.rid);      -- exact: bonus awarded, no Over/Under vote
-  else
-    update ou.rooms set phase = 'vote',
-      phase_ends_at = now() + make_interval(secs => (r.settings->>'vote_timer')::int)
-    where id = a.rid;
-  end if;
+  -- An exact guess goes to the vote like any other, so nobody can tell; calling it "spot on" is one of the choices.
+  update ou.rooms set phase = 'vote',
+    phase_ends_at = now() + make_interval(secs => (r.settings->>'vote_timer')::int)
+  where id = a.rid;
   perform ou.bump(a.rid);
   return ou.state(a.rid, a.pid);
 end $$;
@@ -671,7 +665,7 @@ begin
   select * into r from ou.rooms where id = a.rid for update;
   if r.phase <> 'vote' then raise exception 'Too late! Voting has closed.'; end if;
   if r.hot_seat_id = a.pid then raise exception 'The Hot Seat player does not vote.'; end if;
-  if p_choice is null or p_choice not in ('over', 'under') then raise exception 'Pick OVER or UNDER.'; end if;
+  if p_choice is null or p_choice not in ('over', 'under', 'exact') then raise exception 'Pick OVER, UNDER or SPOT ON.'; end if;
   if coalesce((r.settings->>'wagering')::boolean, false) and p_wager in (100, 200, 300) then w := p_wager; end if;
 
   insert into ou.votes (room_id, match_no, round_no, player_id, choice, wager)

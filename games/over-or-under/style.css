@@ -290,3 +290,8 @@ body.offline::after { content: 'Reconnecting…'; position: fixed; top: calc(8px
 .lobby-h { font: 400 38px/1.05 var(--display); }
 .lobby-how { color: var(--ink-dim); }
 .lobby-how b { color: var(--ink); }
+
+/* SPOT ON: the guess is exactly right */
+.ou.exact { grid-column: 1 / -1; grid-auto-flow: column; justify-content: center; align-items: center; gap: 12px; padding: 16px 8px; background: var(--gold); color: var(--gold-ink); }
+.ou.exact i { font-size: 0.9em; }
+.t-exact { color: #ffd447; }

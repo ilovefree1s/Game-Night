@@ -171,7 +171,7 @@ end $$;
 
 create or replace function public.ou_submit_guess(p_code text, p_token uuid, p_guess numeric) returns jsonb
 language plpgsql security definer set search_path = ou, public, pg_temp as $$
-declare a record; r ou.rooms; q ou.questions;
+declare a record; r ou.rooms;
 begin
   a := ou.auth(p_code, p_token);
   perform ou.tick(a.rid);
@@ -184,14 +184,10 @@ begin
   end if;
 
   update ou.rooms set guess = p_guess where id = a.rid;
-  select * into q from ou.questions where id = r.question_id;
-  if p_guess = q.answer then
-    perform ou.finish_round(a.rid);      -- exact: bonus awarded, no Over/Under vote
-  else
-    update ou.rooms set phase = 'vote',
-      phase_ends_at = now() + make_interval(secs => (r.settings->>'vote_timer')::int)
-    where id = a.rid;
-  end if;
+  -- An exact guess goes to the vote like any other, so nobody can tell; calling it "spot on" is one of the choices.
+  update ou.rooms set phase = 'vote',
+    phase_ends_at = now() + make_interval(secs => (r.settings->>'vote_timer')::int)
+  where id = a.rid;
   perform ou.bump(a.rid);
   return ou.state(a.rid, a.pid);
 end $$;
@@ -206,7 +202,7 @@ begin
   select * into r from ou.rooms where id = a.rid for update;
   if r.phase <> 'vote' then raise exception 'Too late! Voting has closed.'; end if;
   if r.hot_seat_id = a.pid then raise exception 'The Hot Seat player does not vote.'; end if;
-  if p_choice is null or p_choice not in ('over', 'under') then raise exception 'Pick OVER or UNDER.'; end if;
+  if p_choice is null or p_choice not in ('over', 'under', 'exact') then raise exception 'Pick OVER, UNDER or SPOT ON.'; end if;
   if coalesce((r.settings->>'wagering')::boolean, false) and p_wager in (100, 200, 300) then w := p_wager; end if;
 
   insert into ou.votes (room_id, match_no, round_no, player_id, choice, wager)
