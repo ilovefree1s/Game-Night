@@ -46,6 +46,7 @@ create table link.rooms (
   rounds      int not null default 3,
   teams       int not null default 2,
   clock       int not null default 20,
+  untimed     boolean not null default false,   -- host option: no timer (1v1, Lives and every Bridge)
   round       int not null default 0,
   start_id    int,
   finish_id   int,
@@ -459,6 +460,33 @@ begin
   if changed then perform link.bump(rid); end if;
 end $$;
 
+-- ---------------------------------------------------------------- no timer
+-- With the timer off, a turn (or a race) never gets a deadline. In 1v1 both players are kept at 5 seconds in the
+-- bank, so a busted word (which costs 5) loses the game.
+create or replace function link.no_timer() returns trigger language plpgsql as $$
+begin
+  if new.untimed and new.phase = 'play' and new.mode in ('solo', 'duel', 'bridge', 'bridge_ffa', 'bridge_team') then
+    new.deadline := null;
+    new.remain_ms := null;
+    if new.mode = 'duel' then update link.players set bank_ms = 5000 where room_id = new.id and in_game and duelist; end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists no_timer on link.rooms;
+create trigger no_timer before update on link.rooms for each row execute function link.no_timer();
+
+-- giving up a turn: costs a life in Lives, loses the game in 1v1
+create or replace function link.give_up(rid uuid) returns void language plpgsql as $$
+declare rm link.rooms;
+begin
+  select * into rm from link.rooms where id = rid for update;
+  if not rm.untimed or rm.phase <> 'play' or rm.turn_pid is null then return; end if;
+  if rm.mode = 'duel' then perform link.end_duel(rid, rm.turn_pid);
+  elsif rm.mode = 'solo' then perform link.lose_life(rm.turn_pid); perform link.next_turn(rid);
+  else return; end if;
+  perform link.bump(rid);
+end $$;
+
 -- ---------------------------------------------------------------- what each phone sees
 create function link.state(rid uuid, pid uuid) returns jsonb language plpgsql stable as $$
 declare rm link.rooms; me link.players; open_all boolean;
@@ -469,7 +497,7 @@ begin
   return jsonb_build_object(
     'now', link.ms(clock_timestamp()), 'me', pid,
     'room', jsonb_build_object('id', rm.id, 'code', rm.code, 'phase', rm.phase, 'version', rm.version, 'host_id', rm.host_id,
-      'mode', rm.mode, 'rounds', rm.rounds, 'teams', rm.teams, 'clock', rm.clock, 'round', rm.round, 'turn_pid', rm.turn_pid, 'pending_id', rm.pending_id,
+      'mode', rm.mode, 'rounds', rm.rounds, 'teams', rm.teams, 'clock', rm.clock, 'untimed', rm.untimed, 'round', rm.round, 'turn_pid', rm.turn_pid, 'pending_id', rm.pending_id,
       'start', (select word from link.starts where id = rm.start_id),
       'finish', (select word from link.finishes where id = rm.finish_id), 'finisher', rm.finisher, 'remain_ms', rm.remain_ms,
       'fuse_ms', rm.fuse_ms, 'passer', rm.passer, 'held_link', rm.held_link, 'boomed', rm.boomed,
@@ -554,6 +582,11 @@ language plpgsql security definer set search_path = link, public, pg_temp as $$
 declare a record;
 begin
   a := link.auth(p_code, p_token);
+  -- no timer to move things on, so someone whose phone has been gone for 45 seconds gives up their turn
+  if exists (select 1 from link.rooms r join link.players p on p.id = r.turn_pid
+              where r.id = a.rid and r.untimed and r.phase = 'play' and p.last_seen < now() - interval '45 seconds') then
+    perform link.give_up(a.rid);
+  end if;
   perform link.tick(a.rid);
   return link.state(a.rid, a.pid);
 end $$;
@@ -621,6 +654,31 @@ begin
   if p_clock not in (20, 30, 40) then raise exception 'Pick 20, 30 or 40 seconds.'; end if;
   update link.rooms set clock = p_clock where id = a.rid;
   perform link.bump(a.rid);
+  return link.state(a.rid, a.pid);
+end $$;
+
+create or replace function public.link_set_timer(p_code text, p_token uuid, p_on boolean) returns jsonb
+language plpgsql security definer set search_path = link, public, pg_temp as $$
+declare a record; rm link.rooms;
+begin
+  a := link.auth(p_code, p_token);
+  select * into rm from link.rooms where id = a.rid for update;
+  if rm.host_id is distinct from a.pid then raise exception 'Only the host can change settings.'; end if;
+  if rm.phase not in ('lobby', 'done') then raise exception 'Settings can only be changed between games.'; end if;
+  update link.rooms set untimed = not coalesce(p_on, true) where id = a.rid;
+  perform link.bump(a.rid);
+  return link.state(a.rid, a.pid);
+end $$;
+
+create or replace function public.link_give_up(p_code text, p_token uuid) returns jsonb
+language plpgsql security definer set search_path = link, public, pg_temp as $$
+declare a record; rm link.rooms;
+begin
+  a := link.auth(p_code, p_token);
+  select * into rm from link.rooms where id = a.rid for update;
+  if rm.phase <> 'play' or rm.turn_pid is distinct from a.pid then raise exception 'It''s not your turn.'; end if;
+  if rm.starts_at > now() then raise exception 'Wait for GO!'; end if;
+  perform link.give_up(a.rid);
   return link.state(a.rid, a.pid);
 end $$;
 

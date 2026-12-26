@@ -326,3 +326,5 @@ body.kb .bb-b { font-size: min(72px, calc(var(--vvh, 500px) * 0.13), calc((min(1
 body.kb .hud-n b { font-size: 42px; }
 body.kb .wfield input, body.kb .wfield .pre { font-size: 24px; }
 body.kb .wfield input { padding: 11px 0; }
+
+.giveup { align-self: center; font-size: 15px; padding: 6px 12px; }
