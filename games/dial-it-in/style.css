@@ -119,10 +119,10 @@ body.short .ends { font-size: 15px; margin-top: -2px; }
 body.mid .clue.long { font-size: 22px; }
 
 /* the points */
-.list { display: grid; gap: 6px; opacity: 0; transition: opacity 0.3s; }
+.list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; opacity: 0; transition: opacity 0.3s; }
 .list.on { opacity: 1; }
 .hd { display: flex; justify-content: flex-end; gap: 14px; padding-right: 14px; font-size: 13px; }
-.r { display: flex; align-items: center; gap: 10px; border-radius: 14px; padding: 5px 14px; }
+.r { min-width: 0; display: flex; align-items: center; gap: 10px; border-radius: 14px; padding: 5px 14px; }
 .r small { flex: none; font-size: 14px; }
 .r > b { flex: none; min-width: 34px; text-align: right; font-weight: 400; font-size: 24px; }
 .r > i { flex: none; min-width: 34px; text-align: right; font-style: normal; font-weight: 700; font-size: 17px; font-variant-numeric: tabular-nums; }
