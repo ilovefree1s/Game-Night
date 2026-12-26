@@ -127,7 +127,14 @@
   const serverNow = () => Date.now() + offset;
   const inGame = () => S.players.filter((p) => p.in_game);
   const alive = () => S.players.filter((p) => p.in_game && p.alive);
-  const holding = () => S && S.room.phase === 'play' && S.room.holder_id === S.me;
+  // The bomb a player is holding: which one it is, who gave it to them, and how many times it's been passed.
+  const bombOf = (st, id) => {
+    const r = st && st.room; if (!r || r.phase !== 'play') return null;
+    if (r.holder_id === id) return { key: 1, prev: r.prev_holder_id, passes: r.passes };
+    if (r.holder2_id && r.holder2_id === id) return { key: 2, prev: r.prev2_id, passes: r.passes2 };
+    return null;
+  };
+  const holding = () => !!(S && bombOf(S, S.me));
   const face = (p, cls = '') => `<span class="face ${cls}" style="--c:${COLORS[p.slot % 12]}">${esc((p.nickname || '?').trim().charAt(0).toUpperCase())}</span>`;
 
   function accept(state) {
@@ -189,10 +196,9 @@
 
   function react(prev, next) {
     const a = prev && prev.room; const b = next.room;
-    const mine = b.phase === 'play' && b.holder_id === next.me;
-    const wasMine = !!a && a.phase === 'play' && a.holder_id === next.me;
+    const mine = bombOf(next, next.me); const wasMine = bombOf(prev, next.me);
     if (b.phase === 'play' && (!a || a.phase !== 'play' || a.round_no !== b.round_no)) { litAt = Date.now(); if (a) sfx.lit(); }
-    if (mine && (!wasMine || a.passes !== b.passes)) { newChallenge(); sfx.caught(); buzz([120, 60, 120]); }
+    if (mine && (!wasMine || a.round_no !== b.round_no || wasMine.key !== mine.key || wasMine.passes !== mine.passes)) { newChallenge(); sfx.caught(); buzz([120, 60, 120]); }
     if (!mine) {
       if (wasMine && b.phase === 'play') sfx.thrown();
       ch = null; stage = '';
@@ -250,12 +256,13 @@
   function solved() { sfx.good(); throwIt(); }
   async function throwIt() {
     stage = 'thrown'; render();
-    const others = alive().filter((p) => p.id !== S.me);
-    const pool = others.length > 1 ? others.filter((p) => p.id !== S.room.prev_holder_id) : others;
+    const held = bombOf(S, S.me); if (!held) return;
+    const others = alive().filter((p) => p.id !== S.me && !bombOf(S, p.id));      // never to someone who already has a bomb
+    const pool = others.length > 1 ? others.filter((p) => p.id !== held.prev) : others;
     if (!pool.length) return;
-    const passes = S.room.passes;
+    const same = () => { const h = bombOf(S, S.me); return !!h && h.key === held.key && h.passes === held.passes; };
     const ok = await act('bomb_pass', { p_target: pool[rnd(pool.length)].id });
-    if (!ok && holding() && S.room.passes === passes) setTimeout(() => { if (holding() && S.room.passes === passes && stage === 'thrown') throwIt(); }, 500);
+    if (!ok && same()) setTimeout(() => { if (same() && stage === 'thrown') throwIt(); }, 500);
   }
   function challengeTap(v) {
     if (!ch || stage !== 'challenge' || Date.now() < lockUntil) return;
@@ -286,6 +293,7 @@
           <li>To get rid of it, beat a <b>quick challenge</b>: tap it, cut the right wire, do the sum… and it flies to a <b>random player</b>.</li>
           <li>It never goes straight back to whoever gave it to you, unless only two are left.</li>
           <li>Nobody knows how long the fuse is. Whoever is holding it when it <b>blows</b> is out.</li>
+          <li>With <b>2 bombs</b>, two people play at once. Nobody can hold both, and the first one to blow ends the round. It drops to 1 bomb when 4 or fewer are left.</li>
           <li>Last one standing wins. (Or play a set number of rounds: fewest blow-ups wins. If it's a tie, the tied players keep going: blow up and you're out.)</li>
         </ol>
       </details>
@@ -365,8 +373,9 @@
         <div class="opt"><span>Game</span>${seg('mode', r.mode, [['last', 'Last one standing'], ['rounds', 'Set rounds']])}</div>
         ${r.mode === 'rounds' ? `<div class="opt"><span>Rounds · fewest blow-ups wins</span>${seg('rounds', r.rounds_total, [[3, '3'], [5, '5'], [7, '7'], [10, '10']])}</div>` : ''}
         <div class="opt"><span>Fuse</span>${seg('fuse', r.fuse, [['short', 'Short'], ['medium', 'Medium'], ['long', 'Long']])}</div>
+        ${r.bombs ? `<div class="opt"><span>Bombs${r.bombs === 2 ? ' · drops to 1 when 4 or fewer are left' : ''}</span>${seg('bombs', r.bombs, [[1, '1 bomb'], [2, '2 bombs']])}</div>` : ''}
         <button class="btn primary" data-act="start" ${n < 2 ? 'disabled' : ''}>${n < 2 ? 'Need 1 more player' : 'Light the fuse'}</button>`
-      : `<p class="dim center"><b>${r.mode === 'last' ? 'Last one standing' : `${r.rounds_total} rounds`}</b> · <b>${FUSE[r.fuse]}</b></p>
+      : `<p class="dim center"><b>${r.mode === 'last' ? 'Last one standing' : `${r.rounds_total} rounds`}</b> · <b>${FUSE[r.fuse]}</b>${r.bombs === 2 ? ' · <b>2 bombs</b>' : ''}</p>
          <p class="dim center">Waiting for <b>${esc(player(r.host_id).nickname)}</b> to light the fuse…</p>`}`;
   }
 
@@ -380,19 +389,20 @@
     }
     return `<div class="stage"><p class="eyebrow">${me().in_game && me().alive ? 'Get ready' : 'Watching'}</p>
       <div class="big-num" id="count">3</div>
-      <p class="dim">The bomb is about to land on someone…</p></div>`;
+      <p class="dim">${S.room.bombs === 2 && alive().filter((p) => p.connected).length >= 5 ? 'Two bombs are about to land…' : 'The bomb is about to land on someone…'}</p></div>`;
   }
 
   function playHtml() {
     const r = S.room;
     if (holding() && ch) return stage === 'challenge' ? challengeHtml() : throwHtml();
-    const h = player(r.holder_id); const m = me(); const playing = m.in_game && m.alive;
-    return `<div class="holder">${BOMB('small beat')}
-        <p class="eyebrow">${playing ? (r.prev_holder_id === S.me ? 'Phew. For now.' : 'Stay ready') : m.in_game ? "You're out" : 'Watching'}</p>
-        <h1>${esc(h.nickname)} has the bomb</h1>
-        <p class="dim passes">${r.passes} pass${r.passes === 1 ? '' : 'es'} so far</p></div>
+    const hs = [r.holder_id, r.holder2_id].filter(Boolean).map(player); const m = me(); const passes = r.passes + (r.holder2_id ? r.passes2 : 0);
+    const gave = r.prev_holder_id === S.me || (r.holder2_id && r.prev2_id === S.me); const playing = m.in_game && m.alive;
+    return `<div class="holder"><div class="bombs">${hs.map(() => BOMB('small beat')).join('')}</div>
+        <p class="eyebrow">${playing ? (gave ? 'Phew. For now.' : 'Stay ready') : m.in_game ? "You're out" : 'Watching'}</p>
+        <h1>${hs.length > 1 ? `${esc(hs[0].nickname)} & ${esc(hs[1].nickname)} have bombs` : `${esc(hs[0].nickname)} has the bomb`}</h1>
+        <p class="dim passes">${passes} pass${passes === 1 ? '' : 'es'} so far</p></div>
       <h3>${knockout() ? 'Still standing' : 'Players'} <span>${knockout() ? alive().length : inGame().length}</span></h3>
-      ${roster(inGame(), { cls: (p) => (p.id === r.holder_id ? 'has-bomb' : scoreCls(p)), mark: (p) => (p.id === r.holder_id ? '<span class="tag bad">Bomb</span>' : '') + scoreMark(p) })}`;
+      ${roster(inGame(), { cls: (p) => (bombOf(S, p.id) ? 'has-bomb' : scoreCls(p)), mark: (p) => (bombOf(S, p.id) ? '<span class="tag bad">Bomb</span>' : '') + scoreMark(p) })}`;
   }
 
   function boomHtml() {
@@ -501,6 +511,7 @@
     if (d.opt) {
       sfx.tap();
       const v = d.val;
+      if (d.opt === 'bombs') { act('bomb_set_bombs', { p_bombs: Number(v) }); return; }
       act('bomb_set_options', d.opt === 'mode' ? { p_mode: v } : d.opt === 'fuse' ? { p_fuse: v } : { p_rounds: Number(v) });
       return;
     }

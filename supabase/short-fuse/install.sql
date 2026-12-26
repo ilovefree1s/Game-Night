@@ -19,6 +19,15 @@ create table bomb.rooms (
   passes        int not null default 0,
   explode_at    timestamptz,                     -- secret
   phase_ends_at timestamptz,
+  bombs         int not null default 1,          -- host option: 1 or 2 bombs at once (back to 1 once 4 or fewer are left)
+  holder2_id    uuid,                            -- the second bomb, null when there is only one
+  prev2_id      uuid,
+  passes2       int not null default 0,
+  explode2_at   timestamptz,                     -- secret
+  got_at        timestamptz,                     -- when the current holder was given the bomb
+  seen_at       timestamptz,                     -- when their phone was told about it (null = it hasn't been yet)
+  got2_at       timestamptz,
+  seen2_at      timestamptz,
   loser_id      uuid,                            -- who the bomb just went off on
   winner_ids    uuid[] not null default '{}',
   tiebreak      boolean not null default false,  -- set rounds ended level: the tied players play on, blow up and you're out
@@ -115,12 +124,13 @@ end $$;
 
 -- ---------------------------------------------------------------- game flow
 
--- Lights a new bomb: a random player gets it, with a secret fuse length.
+-- Lights a new bomb (or two): a random player gets it, with a secret fuse length.
 create function bomb.light(rid uuid) returns void language plpgsql as $$
 declare
   rm bomb.rooms;
   lo int; hi int;
   h uuid;
+  h2 uuid;
 begin
   select * into rm from bomb.rooms where id = rid;
   if rm.fuse = 'short' then lo := 10; hi := 25;
@@ -128,20 +138,28 @@ begin
   else lo := 20; hi := 45; end if;
   select id into h from bomb.players
    where room_id = rid and in_game and alive and not has_left
-   order by bomb.connected(last_seen) desc, random() limit 1;
+   order by (last_seen > now() - interval '4 seconds') desc, bomb.connected(last_seen) desc, random() limit 1;
+  if rm.bombs = 2 and (select count(*) from bomb.players
+       where room_id = rid and in_game and alive and not has_left and bomb.connected(last_seen)) >= 5 then
+    select id into h2 from bomb.players
+     where room_id = rid and in_game and alive and not has_left and id <> h
+     order by (last_seen > now() - interval '4 seconds') desc, bomb.connected(last_seen) desc, random() limit 1;
+  end if;
   update bomb.rooms set phase = 'play', holder_id = h, prev_holder_id = null, passes = 0, loser_id = null,
+    holder2_id = h2, prev2_id = null, passes2 = 0, got_at = now(), seen_at = null, got2_at = now(), seen2_at = null,
+    explode2_at = case when h2 is not null then now() + make_interval(secs => lo + random() * (hi - lo)) end,
     explode_at = now() + make_interval(secs => lo + random() * (hi - lo)), phase_ends_at = null
   where id = rid;
 end $$;
 
--- The bomb goes off on whoever is holding it.
+-- The bomb goes off on whoever is holding it. With two bombs, the first to blow ends the round.
 create function bomb.explode(rid uuid) returns void language plpgsql as $$
 declare rm bomb.rooms;
 begin
   select * into rm from bomb.rooms where id = rid;
   update bomb.players set strikes = strikes + (case when rm.tiebreak then 0 else 1 end),
     alive = (rm.mode <> 'last' and not rm.tiebreak) where id = rm.holder_id;
-  update bomb.rooms set phase = 'boom', loser_id = rm.holder_id, explode_at = null,
+  update bomb.rooms set phase = 'boom', loser_id = rm.holder_id, explode_at = null, holder2_id = null, explode2_at = null,
     phase_ends_at = now() + interval '6 seconds' where id = rid;
 end $$;
 
@@ -179,6 +197,10 @@ create function bomb.tick(rid uuid) returns void language plpgsql as $$
 declare
   rm bomb.rooms;
   h bomb.players;
+  hid uuid;
+  due timestamptz;
+  got timestamptz;
+  seen timestamptz;
   nxt uuid;
   changed boolean := false;
 begin
@@ -196,19 +218,38 @@ begin
   elsif rm.phase = 'boom' and now() >= rm.phase_ends_at then
     perform bomb.after_boom(rid); changed := true;
   elsif rm.phase = 'play' then
-    select * into h from bomb.players where id = rm.holder_id;
-    if now() >= rm.explode_at or h.id is null or h.has_left then
-      perform bomb.explode(rid); changed := true;             -- time's up (walking out with the bomb counts too)
-    elsif h.last_seen < now() - interval '8 seconds' then
-      -- The holder's phone has gone quiet: the bomb rolls to someone who is still here.
-      select id into nxt from bomb.players
-       where room_id = rid and in_game and alive and not has_left and id <> h.id and bomb.connected(last_seen)
-       order by random() limit 1;
-      if nxt is not null then
-        update bomb.rooms set holder_id = nxt, prev_holder_id = h.id, passes = passes + 1 where id = rid;
-        changed := true;
+    for k in 1..2 loop
+      hid := case when k = 1 then rm.holder_id else rm.holder2_id end;
+      due := case when k = 1 then rm.explode_at else rm.explode2_at end;
+      continue when k = 2 and hid is null;
+      select * into h from bomb.players where id = hid;
+      got := case when k = 1 then rm.got_at else rm.got2_at end;
+      seen := case when k = 1 then rm.seen_at else rm.seen2_at end;
+      -- It never blows on a phone that hasn't shown it: the holder's phone must have had it for a full second
+      -- (that leaves well over half a second on screen after the reply gets there).
+      if h.id is null or h.has_left or (now() >= due and (now() >= seen + interval '1 second' or now() >= got + interval '12 seconds')) then
+        if k = 2 then
+          update bomb.rooms set holder_id = holder2_id, prev_holder_id = prev2_id, passes = passes2 where id = rid;
+        end if;
+        perform bomb.explode(rid); changed := true;             -- time's up (walking out with the bomb counts too)
+        exit;
+      elsif h.last_seen < now() - interval '8 seconds' or (seen is null and got < now() - interval '4 seconds') then
+        -- The holder's phone has gone quiet: the bomb rolls to someone who is still here and has no bomb.
+        select id into nxt from bomb.players
+         where room_id = rid and in_game and alive and not has_left and bomb.connected(last_seen)
+           and id <> h.id and id is distinct from rm.holder_id and id is distinct from rm.holder2_id
+         order by random() limit 1;
+        if nxt is not null then
+          if k = 1 then
+            update bomb.rooms set holder_id = nxt, prev_holder_id = h.id, passes = passes + 1, got_at = now(), seen_at = null where id = rid;
+          else
+            update bomb.rooms set holder2_id = nxt, prev2_id = h.id, passes2 = passes2 + 1, got2_at = now(), seen2_at = null where id = rid;
+          end if;
+          select * into rm from bomb.rooms where id = rid;
+          changed := true;
+        end if;
       end if;
-    end if;
+    end loop;
   end if;
 
   if changed then perform bomb.bump(rid); end if;
@@ -226,6 +267,7 @@ begin
       'mode', rm.mode, 'rounds_total', rm.rounds_total, 'fuse', rm.fuse, 'round_no', rm.round_no,
       'holder_id', rm.holder_id, 'prev_holder_id', rm.prev_holder_id, 'passes', rm.passes,
       'loser_id', rm.loser_id, 'winner_ids', to_jsonb(rm.winner_ids), 'tiebreak', rm.tiebreak,
+      'bombs', rm.bombs, 'holder2_id', rm.holder2_id, 'prev2_id', rm.prev2_id, 'passes2', rm.passes2,
       'phase_ends_at', case when rm.phase_ends_at is null then null else bomb.ms(rm.phase_ends_at) end),
     'players', (
       select coalesce(jsonb_agg(jsonb_build_object(
@@ -307,6 +349,9 @@ declare a record;
 begin
   a := bomb.auth(p_code, p_token);
   perform bomb.tick(a.rid);
+  -- This reply is what puts the bomb on the holder's screen, so note the time.
+  update bomb.rooms set seen_at = now() where id = a.rid and phase = 'play' and holder_id = a.pid and seen_at is null;
+  update bomb.rooms set seen2_at = now() where id = a.rid and phase = 'play' and holder2_id = a.pid and seen2_at is null;
   return bomb.state(a.rid, a.pid);
 end $$;
 
@@ -325,6 +370,21 @@ begin
     fuse = case when p_fuse in ('short', 'medium', 'long') then p_fuse else fuse end,
     rounds_total = case when p_rounds in (3, 5, 7, 10) then p_rounds else rounds_total end
   where id = a.rid;
+  perform bomb.bump(a.rid);
+  return bomb.state(a.rid, a.pid);
+end $$;
+
+-- Host option: one bomb or two.
+create or replace function public.bomb_set_bombs(p_code text, p_token uuid, p_bombs int) returns jsonb
+language plpgsql security definer set search_path = bomb, public, pg_temp as $$
+declare a record; rm bomb.rooms;
+begin
+  a := bomb.auth(p_code, p_token);
+  select * into rm from bomb.rooms where id = a.rid for update;
+  if rm.host_id is distinct from a.pid then raise exception 'Only the host can change settings.'; end if;
+  if rm.phase <> 'lobby' then raise exception 'Settings can only be changed in the lobby.'; end if;
+  if p_bombs not in (1, 2) then raise exception 'Pick 1 or 2 bombs.'; end if;
+  update bomb.rooms set bombs = p_bombs where id = a.rid;
   perform bomb.bump(a.rid);
   return bomb.state(a.rid, a.pid);
 end $$;
@@ -350,7 +410,7 @@ begin
 end $$;
 
 -- Get rid of the bomb. It lands on a random player who is still in, never straight back on
--- the player who just gave it to you (unless only two of you are left). p_target is ignored.
+-- the player who just gave it to you (unless only two of you are left), and never on someone who already has a bomb. p_target is ignored.
 create or replace function public.bomb_pass(p_code text, p_token uuid, p_target uuid default null) returns jsonb
 language plpgsql security definer set search_path = bomb, public, pg_temp as $$
 declare
@@ -358,20 +418,31 @@ declare
   rm bomb.rooms;
   t bomb.players;
   n int;
+  second boolean;
+  other uuid;
+  prev uuid;
 begin
   a := bomb.auth(p_code, p_token);
   perform bomb.tick(a.rid);
   select * into rm from bomb.rooms where id = a.rid for update;
-  if rm.phase <> 'play' or rm.holder_id is distinct from a.pid then
+  if rm.phase <> 'play' or (rm.holder_id is distinct from a.pid and rm.holder2_id is distinct from a.pid) then
     return bomb.state(a.rid, a.pid);            -- too late: it already went off, or it is not yours any more
   end if;
-  select count(*) into n from bomb.players where room_id = a.rid and in_game and alive and not has_left;
+  second := rm.holder_id is distinct from a.pid;
+  other := case when second then rm.holder_id else rm.holder2_id end;     -- already has a bomb, so can't get this one
+  prev := case when second then rm.prev2_id else rm.prev_holder_id end;
+  select count(*) into n from bomb.players
+   where room_id = a.rid and in_game and alive and not has_left and id <> a.pid and id is distinct from other;
   select * into t from bomb.players
-   where room_id = a.rid and in_game and alive and not has_left and id <> a.pid
-     and (n <= 2 or id is distinct from rm.prev_holder_id)
-   order by bomb.connected(last_seen) desc, random() limit 1;
+   where room_id = a.rid and in_game and alive and not has_left and id <> a.pid and id is distinct from other
+     and (n <= 1 or id is distinct from prev)
+   order by (last_seen > now() - interval '4 seconds') desc, bomb.connected(last_seen) desc, random() limit 1;
   if t.id is null then return bomb.state(a.rid, a.pid); end if;
-  update bomb.rooms set holder_id = t.id, prev_holder_id = a.pid, passes = passes + 1 where id = a.rid;
+  if second then
+    update bomb.rooms set holder2_id = t.id, prev2_id = a.pid, passes2 = passes2 + 1, got2_at = now(), seen2_at = null where id = a.rid;
+  else
+    update bomb.rooms set holder_id = t.id, prev_holder_id = a.pid, passes = passes + 1, got_at = now(), seen_at = null where id = a.rid;
+  end if;
   perform bomb.bump(a.rid);
   return bomb.state(a.rid, a.pid);
 end $$;
@@ -401,7 +472,8 @@ begin
   if rm.phase <> 'lobby' then
     update bomb.players set in_game = false, alive = false, strikes = 0 where room_id = a.rid;
     update bomb.rooms set phase = 'lobby', round_no = 0, holder_id = null, prev_holder_id = null, loser_id = null,
-      winner_ids = '{}', tiebreak = false, explode_at = null, phase_ends_at = null where id = a.rid;
+      winner_ids = '{}', tiebreak = false, explode_at = null,
+      holder2_id = null, prev2_id = null, explode2_at = null, phase_ends_at = null where id = a.rid;
     perform bomb.bump(a.rid);
   end if;
   return bomb.state(a.rid, a.pid);

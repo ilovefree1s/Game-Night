@@ -70,6 +70,7 @@ input { width: 100%; padding: 15px; border-radius: 16px; font-size: 21px; font-w
 .bomb { display: block; width: 150px; height: 150px; margin: 0 auto; }
 .bomb.small { width: 76px; height: 76px; }
 .holder { display: grid; justify-items: center; gap: 8px; text-align: center; padding: 18px 12px; border-radius: 22px; }
+.bombs { display: flex; gap: 14px; justify-content: center; }
 .holder h1 { overflow-wrap: anywhere; }
 .passes { font-variant-numeric: tabular-nums; }
 
