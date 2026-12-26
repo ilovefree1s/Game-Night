@@ -226,12 +226,12 @@ begin
       select * into h from bomb.players where id = hid;
       got := case when k = 1 then rm.got_at else rm.got2_at end;
       seen := case when k = 1 then rm.seen_at else rm.seen2_at end;
-      -- It never blows on a phone that hasn't shown it: the holder's phone must have had it for a full second.
+      -- It never blows on a phone that hasn't shown it: the holder's phone must have had it for half a second.
       -- And it is the holder's phone that sets it off (bomb_blow), so a challenge finished before the BOOM showed
       -- up always counts, even on slow wifi. The server only steps in if that phone hasn't said anything for 2.5 seconds.
       if h.id is null or h.has_left
-         or (seen is not null and now() >= greatest(due, seen + interval '1 second') + interval '2.5 seconds')
-         or (now() >= due and now() >= got + interval '12 seconds') then
+         or (seen is not null and now() >= greatest(due, seen + interval '0.5 seconds') + interval '2.5 seconds')
+         or (seen is null and now() >= due and now() >= got + interval '12 seconds') then
         if k = 2 then
           update bomb.rooms set holder_id = holder2_id, prev_holder_id = prev2_id, passes = passes2 where id = rid;
         end if;
@@ -268,8 +268,8 @@ begin
     'me', pid,
     -- told only to whoever is holding it: your time is up
     'fuse_up', rm.phase = 'play' and (
-      (rm.holder_id = pid and now() >= greatest(rm.explode_at, rm.seen_at + interval '1 second') and rm.seen_at is not null)
-      or (rm.holder2_id = pid and now() >= greatest(rm.explode2_at, rm.seen2_at + interval '1 second') and rm.seen2_at is not null)),
+      (rm.holder_id = pid and now() >= greatest(rm.explode_at, rm.seen_at + interval '0.5 seconds') and rm.seen_at is not null)
+      or (rm.holder2_id = pid and now() >= greatest(rm.explode2_at, rm.seen2_at + interval '0.5 seconds') and rm.seen2_at is not null)),
     'room', jsonb_build_object(
       'id', rm.id, 'code', rm.code, 'phase', rm.phase, 'version', rm.version, 'host_id', rm.host_id,
       'mode', rm.mode, 'rounds_total', rm.rounds_total, 'fuse', rm.fuse, 'round_no', rm.round_no,
@@ -495,11 +495,9 @@ begin
    order by (last_seen > now() - interval '4 seconds') desc, bomb.connected(last_seen) desc, random() limit 1;
   if t.id is null then return bomb.state(a.rid, a.pid); end if;
   if second then
-    update bomb.rooms set holder2_id = t.id, prev2_id = a.pid, passes2 = passes2 + 1, got2_at = now(), seen2_at = null,
-      explode2_at = case when explode2_at <= now() then now() + make_interval(secs => 2 + 2 * random()) else explode2_at end where id = a.rid;
+    update bomb.rooms set holder2_id = t.id, prev2_id = a.pid, passes2 = passes2 + 1, got2_at = now(), seen2_at = null where id = a.rid;
   else
-    update bomb.rooms set holder_id = t.id, prev_holder_id = a.pid, passes = passes + 1, got_at = now(), seen_at = null,
-      explode_at = case when explode_at <= now() then now() + make_interval(secs => 2 + 2 * random()) else explode_at end where id = a.rid;
+    update bomb.rooms set holder_id = t.id, prev_holder_id = a.pid, passes = passes + 1, got_at = now(), seen_at = null where id = a.rid;
   end if;
   perform bomb.bump(a.rid);
   return bomb.state(a.rid, a.pid);

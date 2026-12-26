@@ -204,7 +204,10 @@
       ch = null; stage = '';
     }
     // My time's up. If I haven't finished the challenge, it goes off here; if I have, my pass is already on its way.
-    if (next.fuse_up && mine && stage === 'challenge') setTimeout(() => { if (holding() && stage === 'challenge') blowIt('bomb_blow'); }, 0);
+    if (next.fuse_up && mine && stage === 'challenge') {
+      const key = `${b.round_no}:${mine.key}:${mine.passes}`; const same = () => { const h = S && bombOf(S, S.me); return !!h && `${S.room.round_no}:${h.key}:${h.passes}` === key; };
+      setTimeout(() => { if (same() && stage === 'challenge') blowIt('bomb_blow'); }, Math.max(0, 500 - (performance.now() - gotAt)));      // never less than half a second on this screen
+    }
     if (!a) return;
     if (b.phase === 'boom' && a.phase !== 'boom') {
       sfx.boom(); buzz(b.loser_id === next.me ? [600, 120, 600, 120, 900] : [250]);
@@ -230,7 +233,9 @@
     requestAnimationFrame(needle);
   }
 
+  let gotAt = 0;                      // when this bomb showed up on this screen
   function newChallenge() {
+    gotAt = performance.now();
     swipeFrom = null;
     const kinds = ['tap', 'wire', 'math', 'order', 'hold', 'odd', 'swipe', 'count', 'stop'].filter((k) => k !== lastKind);
     const forced = params.get('ch');
