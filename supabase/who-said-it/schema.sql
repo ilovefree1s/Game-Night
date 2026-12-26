@@ -1,9 +1,11 @@
 -- Who Said It: a party game for 3 to 12 players. Server-side rules for Supabase (Postgres).
 -- Safe to re-run: it rebuilds only this game's own schema (games in progress are wiped).
--- Everyone answers the same question in secret. Answers come up one at a time with no name, and everyone picks who
--- wrote it: 2 points for a right pick, and the writer gets 1 for each person they fooled.
+-- Everyone answers the same question in secret. Then all the answers show up with no names and everyone matches a
+-- face to each one. Only when every guess is in are the writers revealed, one at a time: 2 points for each right
+-- match, and the writer gets 1 for each person they fooled.
 
 drop schema if exists said cascade;
+drop function if exists public.said_pick(text, uuid, uuid, int, int);
 create schema said;
 
 create table said.questions (
@@ -15,17 +17,17 @@ create table said.rooms (
   id            uuid primary key default gen_random_uuid(),
   code          text unique not null,
   host_id       uuid,
-  phase         text not null default 'lobby',  -- lobby | write | guess | reveal | over
+  phase         text not null default 'lobby',  -- lobby | write | match | reveal | tally | over
   questions     int not null default 5,
-  timed         boolean not null default true,  -- 60 seconds to answer, 20 to guess
+  timed         boolean not null default true,  -- 60 seconds to answer, 90 to match
   round_no      int not null default 0,         -- which question we're on
   question_id   int,
   authors       uuid[] not null default '{}',   -- whose answers get shown for this question, in order. Never sent to phones.
-  a_no          int not null default 0,         -- which of those we're on
+  a_no          int not null default 0,         -- which of those is being revealed
   used          int[] not null default '{}',
   revealed_at   timestamptz,
   phase_ends_at timestamptz,
-  result        jsonb,
+  result        jsonb,                          -- every reveal for this question, worked out when the guessing ends
   version       bigint not null default 0,
   created_at    timestamptz not null default now(),
   updated_at    timestamptz not null default now()
@@ -40,7 +42,9 @@ create table said.players (
   in_game   boolean not null default false,
   score     int not null default 0,
   answer    text,
-  pick      uuid,
+  picks     jsonb not null default '{}',        -- answer number -> who they think wrote it
+  locked    boolean not null default false,
+  gain      int not null default 0,             -- points from this question, added to the score after the last reveal
   shown     int not null default 0,             -- how many of their answers have been used, so everyone gets a turn
   has_left  boolean not null default false,
   last_seen timestamptz not null default now(),
@@ -135,7 +139,7 @@ begin
   end if;
   -- anyone who joined along the way is in from here on
   update said.players set in_game = true where room_id = rid and not in_game and not has_left and said.connected(last_seen);
-  update said.players set answer = null, pick = null where room_id = rid;
+  update said.players set answer = null, picks = '{}', locked = false, gain = 0 where room_id = rid;
   select id into qid from said.questions where id <> all (rm.used) order by random() limit 1;
   if qid is null then                                  -- been through them all: start again
     rm.used := '{}';
@@ -146,27 +150,7 @@ begin
     result = null, revealed_at = null, phase_ends_at = case when timed then now() + interval '60 seconds' end where id = rid;
 end $$;
 
--- Show the next answer. When every writer but one has been revealed, the last answer gives itself away, so it is
--- just shown, with no guessing and no points.
-create function said.next_answer(rid uuid) returns void language plpgsql as $$
-declare rm said.rooms; writers int; len int;
-begin
-  select * into rm from said.rooms where id = rid;
-  len := coalesce(array_length(rm.authors, 1), 0);
-  if rm.a_no >= len then perform said.next_question(rid); return; end if;
-  update said.players set pick = null where room_id = rid;
-  select count(*) into writers from said.players where room_id = rid and in_game and answer is not null;
-  if len >= 2 and rm.a_no + 1 = len and writers = len then
-    update said.rooms set phase = 'reveal', a_no = a_no + 1, revealed_at = now(),
-      phase_ends_at = case when timed then now() + interval '8 seconds' end,
-      result = jsonb_build_object('author', rm.authors[len], 'free', true, 'fooled', 0, 'rows', '[]'::jsonb) where id = rid;
-  else
-    update said.rooms set phase = 'guess', a_no = a_no + 1, result = null, revealed_at = null,
-      phase_ends_at = case when timed then now() + interval '20 seconds' end where id = rid;
-  end if;
-end $$;
-
--- Pens down: line up the answers. Up to 6 a question, from whoever has had the fewest shown.
+-- Pens down: put the answers up. Up to 6 a question, from whoever has had the fewest shown.
 create function said.collect(rid uuid) returns void language plpgsql as $$
 declare ids uuid[];
 begin
@@ -174,32 +158,53 @@ begin
     select id from said.players where room_id = rid and in_game and answer is not null order by shown, random() limit 6) t;
   if ids is null then                                  -- nobody wrote anything
     update said.rooms set phase = 'reveal', revealed_at = now(), phase_ends_at = now() + interval '4 seconds', authors = '{}', a_no = 0,
-      result = jsonb_build_object('none', true, 'rows', '[]'::jsonb) where id = rid;
+      result = '[]'::jsonb where id = rid;
     return;
   end if;
   update said.players set shown = shown + 1 where id = any (ids);
-  update said.rooms set authors = ids, a_no = 0 where id = rid;
-  perform said.next_answer(rid);
+  -- the only answer up is theirs: nothing for them to match
+  if array_length(ids, 1) = 1 then update said.players set locked = true where id = ids[1]; end if;
+  update said.rooms set phase = 'match', authors = ids, a_no = 0,
+    phase_ends_at = case when timed then now() + interval '90 seconds' end where id = rid;
 end $$;
 
+-- Every guess is in: work out the whole question, then start revealing.
 create function said.resolve(rid uuid) returns void language plpgsql as $$
-declare rm said.rooms; who uuid; txt text; rows jsonb; n int; fooled int;
+declare rm said.rooms; all_of jsonb := '[]'::jsonb; who uuid; txt text; rows jsonb; fooled int;
 begin
   select * into rm from said.rooms where id = rid;
-  who := rm.authors[rm.a_no];
-  select answer into txt from said.players where id = who;
-  -- two people wrote the very same thing? Picking either one is right.
-  select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'pick', p.pick, 'ok', p.ok) order by p.ok desc, (p.pick is null), p.joined_at), '[]'::jsonb),
-         count(*), count(*) filter (where p.pick is not null and not p.ok)
-    into rows, n, fooled
-    from (select x.id, x.pick, x.joined_at, coalesce(x.pick = who or said.same(w.answer, txt), false) as ok
-            from said.players x left join said.players w on w.id = x.pick
-           where x.room_id = rid and x.in_game and x.id <> who and (not x.has_left or x.pick is not null)) p;
-  update said.players set score = score + 2 where id in (select (e->>'id')::uuid from jsonb_array_elements(rows) e where (e->>'ok')::boolean);
-  update said.players set score = score + fooled where id = who;
-  update said.rooms set phase = 'reveal', revealed_at = now(),
-    phase_ends_at = case when timed then now() + make_interval(secs => 8.5 + 0.4 * n) end,
-    result = jsonb_build_object('author', who, 'free', false, 'fooled', fooled, 'rows', rows) where id = rid;
+  update said.players set gain = 0 where room_id = rid;
+  for i in 1 .. coalesce(array_length(rm.authors, 1), 0) loop
+    who := rm.authors[i];
+    select answer into txt from said.players where id = who;
+    -- two people wrote the very same thing? Picking either one is right.
+    select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'pick', p.pick, 'ok', p.ok) order by p.ok desc, (p.pick is null), p.joined_at), '[]'::jsonb),
+           count(*) filter (where p.pick is not null and not p.ok)
+      into rows, fooled
+      from (select x.id, w.id as pick, x.joined_at, coalesce(w.id = who or said.same(w.answer, txt), false) as ok
+              from said.players x left join said.players w on w.room_id = rid and w.id::text = x.picks->>(i::text)
+             where x.room_id = rid and x.in_game and x.id <> who and (not x.has_left or x.locked)) p;
+    update said.players set gain = gain + 2 where id in (select (e->>'id')::uuid from jsonb_array_elements(rows) e where (e->>'ok')::boolean);
+    update said.players set gain = gain + fooled where id = who;
+    all_of := all_of || jsonb_build_object('author', who, 'fooled', fooled, 'rows', rows);
+  end loop;
+  update said.rooms set result = all_of, a_no = 0 where id = rid;
+  perform said.next_reveal(rid);
+end $$;
+
+create function said.next_reveal(rid uuid) returns void language plpgsql as $$
+declare rm said.rooms; len int;
+begin
+  select * into rm from said.rooms where id = rid;
+  len := coalesce(array_length(rm.authors, 1), 0);
+  if len = 0 then perform said.next_question(rid); return; end if;
+  if rm.a_no < len then
+    update said.rooms set phase = 'reveal', a_no = a_no + 1, revealed_at = now(),
+      phase_ends_at = case when timed then now() + make_interval(secs => 7.5 + 0.3 * jsonb_array_length(rm.result->rm.a_no->'rows')) end where id = rid;
+  else
+    update said.players set score = score + gain where room_id = rid;
+    update said.rooms set phase = 'tally', revealed_at = now(), phase_ends_at = case when timed then now() + interval '10 seconds' end where id = rid;
+  end if;
 end $$;
 
 -- Timers and housekeeping, run on the server clock whenever any phone checks in.
@@ -219,44 +224,45 @@ begin
          select 1 from said.players where room_id = rid and in_game and not has_left and answer is null and said.connected(last_seen)) then
       perform said.collect(rid); changed := true;
     end if;
-  elsif rm.phase = 'guess' then
-    -- never waits on the writer: that would give them away
+  elsif rm.phase = 'match' then
     if now() > rm.phase_ends_at + interval '1.5 seconds' or not exists (
-         select 1 from said.players where room_id = rid and in_game and not has_left and pick is null
-            and id is distinct from rm.authors[rm.a_no] and said.connected(last_seen)) then
+         select 1 from said.players where room_id = rid and in_game and not has_left and not locked and said.connected(last_seen)) then
       perform said.resolve(rid); changed := true;
     end if;
   elsif rm.phase = 'reveal' and now() >= rm.phase_ends_at then
-    perform said.next_answer(rid); changed := true;
+    perform said.next_reveal(rid); changed := true;
+  elsif rm.phase = 'tally' and now() >= rm.phase_ends_at then
+    perform said.next_question(rid); changed := true;
   end if;
   if changed then perform said.bump(rid); end if;
 end $$;
 
+-- What one phone gets to see. While matching, it gets the answers and which one is its own, never whose the rest are.
 create function said.state(rid uuid, pid uuid) returns jsonb language plpgsql stable as $$
-declare rm said.rooms; live boolean; ans boolean;
+declare rm said.rooms; n int;
 begin
   select * into rm from said.rooms where id = rid;
-  live := rm.phase in ('write', 'guess', 'reveal');
-  ans := rm.a_no > 0 and rm.phase in ('guess', 'reveal');
+  n := coalesce(array_length(rm.authors, 1), 0);
   return jsonb_build_object(
     'now', said.ms(clock_timestamp()),
     'me', pid,
     'room', jsonb_build_object(
       'id', rm.id, 'code', rm.code, 'phase', rm.phase, 'version', rm.version, 'host_id', rm.host_id,
       'questions', rm.questions, 'timed', rm.timed, 'round_no', rm.round_no,
-      'q', case when live then (select q from said.questions where id = rm.question_id) end,
-      'a_no', rm.a_no, 'answers', coalesce(array_length(rm.authors, 1), 0),
-      'text', case when ans then (select answer from said.players where id = rm.authors[rm.a_no]) end,
-      'mine', ans and rm.authors[rm.a_no] = pid,
-      'out', case when ans then to_jsonb(rm.authors[1:rm.a_no - 1]) else '[]'::jsonb end,
+      'q', case when rm.phase in ('write', 'match', 'reveal', 'tally') then (select q from said.questions where id = rm.question_id) end,
+      'a_no', rm.a_no, 'answers', n,
+      'texts', case when rm.phase in ('match', 'reveal') then (
+        select coalesce(jsonb_agg(p.answer order by a.i), '[]'::jsonb) from unnest(rm.authors) with ordinality a(id, i) join said.players p on p.id = a.id) end,
+      'mine', case when rm.phase = 'match' then array_position(rm.authors, pid) end,
       'phase_ends_at', said.ms(rm.phase_ends_at), 'revealed_at', said.ms(rm.revealed_at),
-      'result', case when rm.phase = 'reveal' then rm.result end),
+      'result', case when rm.phase = 'reveal' and rm.a_no > 0 then rm.result->(rm.a_no - 1) end),
     'my_answer', (select answer from said.players where id = pid),
-    'my_pick', (select pick from said.players where id = pid),
+    'my_picks', (select picks from said.players where id = pid),
     'players', (
       select coalesce(jsonb_agg(jsonb_build_object(
         'id', p.id, 'nickname', p.nickname, 'slot', p.slot, 'in_game', p.in_game, 'score', p.score,
-        'wrote', p.answer is not null, 'picked', p.pick is not null, 'connected', said.connected(p.last_seen), 'left', p.has_left
+        'wrote', p.answer is not null, 'locked', p.locked, 'gain', case when rm.phase = 'tally' then p.gain end,
+        'connected', said.connected(p.last_seen), 'left', p.has_left
       ) order by p.joined_at, p.id), '[]'::jsonb)
       from said.players p where p.room_id = rid and (not p.has_left or (p.in_game and rm.phase <> 'lobby' and (p.score > 0 or p.answer is not null)))));
 end $$;
@@ -386,24 +392,28 @@ begin
   return said.state(a.rid, a.pid);
 end $$;
 
--- Tap a face. You can change your mind until the last pick is in.
-create or replace function public.said_pick(p_code text, p_token uuid, p_who uuid, p_round int, p_a int) returns jsonb
+-- Lock in all your matches at once: {"1": who, "3": who, ...}. Your own answer, strangers and repeats are dropped.
+create or replace function public.said_match(p_code text, p_token uuid, p_picks jsonb, p_round int) returns jsonb
 language plpgsql security definer set search_path = said, public, pg_temp as $$
-declare a record; rm said.rooms;
+declare a record; rm said.rooms; good jsonb := '{}'::jsonb; seen uuid[] := '{}'; w uuid;
 begin
   a := said.auth(p_code, p_token);
   select * into rm from said.rooms where id = a.rid for update;
-  if rm.phase = 'guess' and rm.round_no = p_round and rm.a_no = p_a and p_who <> a.pid
-     and exists (select 1 from said.players where id = p_who and room_id = a.rid and in_game and answer is not null)
-     and p_who <> all (rm.authors[1:rm.a_no - 1]) then
-    update said.players set pick = p_who where id = a.pid and in_game;
+  if rm.phase = 'match' and rm.round_no = p_round and exists (select 1 from said.players where id = a.pid and in_game and not locked) then
+    for i in 1 .. array_length(rm.authors, 1) loop
+      select id into w from said.players where room_id = a.rid and in_game and answer is not null and id::text = p_picks->>(i::text);
+      if w is not null and w <> a.pid and rm.authors[i] <> a.pid and w <> all (seen) then
+        good := good || jsonb_build_object(i::text, w); seen := seen || w;
+      end if;
+    end loop;
+    update said.players set picks = good, locked = true where id = a.pid;
     perform said.bump(a.rid);
     perform said.tick(a.rid);
   end if;
   return said.state(a.rid, a.pid);
 end $$;
 
--- Host moves things along: pens down, show the writer without the stragglers, or go to the next answer.
+-- Host moves things along: pens down, reveal without the stragglers, next reveal, next question.
 create or replace function public.said_next(p_code text, p_token uuid, p_round int, p_a int, p_phase text) returns jsonb
 language plpgsql security definer set search_path = said, public, pg_temp as $$
 declare a record; rm said.rooms;
@@ -411,10 +421,11 @@ begin
   a := said.auth(p_code, p_token);
   select * into rm from said.rooms where id = a.rid for update;
   if rm.host_id is distinct from a.pid then raise exception 'Only the host can do that.'; end if;
-  if rm.round_no = p_round and rm.a_no = p_a and rm.phase = p_phase and rm.phase in ('write', 'guess', 'reveal') then
+  if rm.round_no = p_round and rm.a_no = p_a and rm.phase = p_phase and rm.phase in ('write', 'match', 'reveal', 'tally') then
     if rm.phase = 'write' then perform said.collect(a.rid);
-    elsif rm.phase = 'guess' then perform said.resolve(a.rid);
-    else perform said.next_answer(a.rid); end if;
+    elsif rm.phase = 'match' then perform said.resolve(a.rid);
+    elsif rm.phase = 'reveal' then perform said.next_reveal(a.rid);
+    else perform said.next_question(a.rid); end if;
     perform said.bump(a.rid);
   end if;
   return said.state(a.rid, a.pid);
@@ -428,7 +439,7 @@ begin
   select * into rm from said.rooms where id = a.rid for update;
   if rm.host_id is distinct from a.pid then raise exception 'Only the host can start a new game.'; end if;
   if rm.phase = 'over' then
-    update said.players set in_game = false, score = 0, answer = null, pick = null, shown = 0 where room_id = a.rid;
+    update said.players set in_game = false, score = 0, answer = null, picks = '{}', locked = false, gain = 0, shown = 0 where room_id = a.rid;
     update said.rooms set phase = 'lobby', round_no = 0, question_id = null, authors = '{}', a_no = 0, result = null, phase_ends_at = null where id = a.rid;
     perform said.bump(a.rid);
   end if;

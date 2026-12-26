@@ -1,6 +1,6 @@
 /* Who Said It: game client.
-   Everyone answers the same question in secret, then guesses who wrote each answer. Who wrote what stays on the
-   server (supabase/who-said-it/install.sql) until each reveal. */
+   Everyone answers the same question in secret, then matches a face to every answer at once. Who wrote what stays on
+   the server (supabase/who-said-it/install.sql) until all the guesses are in. */
 (() => {
   'use strict';
 
@@ -119,7 +119,9 @@
   let openLobby = null;
   let sent = '';                       // the question I've already sent an answer for
   let draft = '';                      // what I've typed, kept safe if the screen is redrawn
-  let mine = null;                     // the face I just tapped, shown right away while it's on its way
+  let picks = {}; let picksFor = '';   // my matches so far (answer number -> player), and which question they're for
+  let sel = 0;                         // the answer I'm matching right now
+  let locking = false;
 
   const player = (id) => (S && S.players.find((p) => p.id === id)) || { nickname: 'Someone', slot: 0, score: 0 };
   const me = () => player(S.me);
@@ -131,6 +133,9 @@
   const names = (list) => { const n = list.map((p) => `<b>${p.id === S.me ? 'you' : esc(p.nickname)}</b>`); return n.length < 2 ? n.join('') : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`; };
   const wrote = () => S.my_answer !== null || sent === String(S.room.round_no);
   const spotKey = (r) => `${r.round_no}:${r.a_no}`;
+  const locked = () => me().locked || locking;
+  const open = () => S.room.texts.map((_, i) => i + 1).filter((k) => k !== S.room.mine);      // the answers I have to match
+  const nextBlank = () => { const o = open(); return o.find((k) => k > sel && !picks[k]) || o.find((k) => !picks[k]) || 0; };
 
   function accept(state) {
     if (S && state.room.id === S.room.id && state.room.version < S.room.version) return;
@@ -169,14 +174,14 @@
 
   function leaveLocal() {
     if (channel && sb) { sb.removeChannel(channel); channel = null; }
-    S = null; code = null; store.set('code', null); regions = {}; lastScreen = ''; sent = ''; draft = ''; mine = null; render();
+    S = null; code = null; store.set('code', null); regions = {}; lastScreen = ''; sent = ''; draft = ''; picks = {}; picksFor = ''; locking = false; render();
   }
 
   // Check in every second during a round, slower otherwise.
   let beatNo = 0;
   setInterval(() => {
     beatNo++;
-    if ((S && ['write', 'guess', 'reveal'].includes(S.room.phase)) || beatNo % 3 === 0) refresh();
+    if ((S && ['write', 'match', 'reveal', 'tally'].includes(S.room.phase)) || beatNo % 3 === 0) refresh();
   }, 900);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
   window.addEventListener('online', refresh);
@@ -191,12 +196,20 @@
   function react(prev, next) {
     const a = prev && prev.room; const b = next.room;
     if (!a || a.round_no !== b.round_no || b.phase !== 'write') { sent = ''; if (!a || a.round_no !== b.round_no) draft = ''; }
-    if (!a || spotKey(a) !== spotKey(b) || b.phase !== 'guess') mine = null;
+    if (b.phase === 'match') {
+      const key = `${b.code}:${b.round_no}`;
+      if (picksFor !== key) {                               // a new board, or this page was reloaded in the middle of one
+        picksFor = key; picks = {}; sel = 0; locking = false;
+        try { const kept = JSON.parse(store.get('picks') || 'null'); if (kept && kept.key === key) picks = kept.picks; } catch { /* start blank */ }
+        sel = nextBlank();
+      }
+    } else { locking = false; if (b.phase !== 'reveal') { picksFor = ''; store.set('picks', null); } }
     if (!a) return;
     if (b.phase === 'write' && a.round_no !== b.round_no) { sfx.ask(); buzz(60); }
-    if (b.phase === 'guess' && spotKey(a) !== spotKey(b)) { sfx.card(); buzz(40); }
-    if (a.phase === b.phase && spotKey(a) === spotKey(b) && (b.phase === 'write' || b.phase === 'guess')) {
-      const n = (st) => st.players.filter((p) => (b.phase === 'write' ? p.wrote : p.picked) && p.id !== st.me).length;
+    if (b.phase === 'match' && a.phase !== 'match') { sfx.card(); buzz(40); }
+    if (b.phase === 'tally' && a.phase !== 'tally') { const g = next.players.find((p) => p.id === next.me); (g && g.gain ? sfx.good : sfx.miss)(); }
+    if (a.phase === b.phase && a.round_no === b.round_no && (b.phase === 'write' || b.phase === 'match')) {
+      const n = (st) => st.players.filter((p) => (b.phase === 'write' ? p.wrote : p.locked) && p.id !== st.me).length;
       if (n(next) > n(prev)) sfx.other();
     }
     if (b.phase === 'over' && a.phase !== 'over') sfx.win();
@@ -219,10 +232,9 @@
       <details class="how"><summary>How to play</summary>
         <ol>
           <li>Everyone gets the same question and types an answer in secret.</li>
-          <li>The answers come up one at a time, with no name. Read it out loud, then tap the face of who you think wrote it.</li>
-          <li>If it's yours, your phone tells you. Tap anyone, and keep a straight face.</li>
-          <li>A right pick is <b>2</b> points. The writer gets <b>1</b> point for each person they fooled.</li>
-          <li>The last answer gives itself away, so it's just for laughs: no points.</li>
+          <li>All the answers show up with no names. Match a face to each one, then lock it in. Yours is marked, but only on your phone.</li>
+          <li>Once everyone's guesses are in, the writers are revealed one at a time.</li>
+          <li>Each right match is <b>2</b> points. The writer gets <b>1</b> point for each person they fooled.</li>
           <li>Most points after the last question wins. Best with 4 or more.</li>
         </ol>
       </details>
@@ -269,7 +281,7 @@
     const r = S.room;
     if (r.phase === 'lobby') return 'Lobby';
     if (r.phase === 'over') return 'Game over';
-    return r.a_no ? `Question ${r.round_no} of ${r.questions} · Answer ${r.a_no} of ${r.answers}` : `Question ${r.round_no} of ${r.questions}`;
+    return r.phase === 'reveal' && r.a_no ? `Question ${r.round_no} of ${r.questions} · Answer ${r.a_no} of ${r.answers}` : `Question ${r.round_no} of ${r.questions}`;
   }
   const topbar = () => `<header class="topbar">
     <button class="chip" data-act="leave" aria-label="Leave game">✕</button>
@@ -316,32 +328,50 @@
     return `${doneRow(list, ok)}<p class="dim center">${left.length ? left.length < 6 ? `Waiting on ${names(left)}` : `Waiting on ${left.length} more` : 'Shuffling the answers…'}</p>`;
   }
 
-  // ------------------------------------------------------------------ guessing
-  // The line under the answer is the same size for everyone, so a glance at your phone doesn't give you away.
-  function guessHtml() {
-    const r = S.room; const list = inGame().filter((p) => p.wrote && p.id !== S.me); const on = mine || S.my_pick; const play = me().in_game;
-    return `${bar()}<div class="q mini">${esc(r.q)}</div><div class="note ${size(r.text, 40, 70)}">${esc(r.text)}</div>
-      <p class="sec">${!play ? "You're in from the next question. Read along!" : r.mine ? "<b>Shh, this one's yours.</b> Tap anyone, so nobody notices." : '<b>Who said it?</b> Tap a face. You can change your mind.'}</p>
-      <div class="faces ${list.length > 6 ? 'many' : ''}">${list.map((p) => { const gone = r.out.includes(p.id); return `<button class="p ${p.id === on ? 'on' : ''} ${gone ? 'gone' : ''}" data-pick="${p.id}" ${gone || !play ? 'disabled' : ''} aria-pressed="${p.id === on}">${face(p)}<span class="who">${esc(p.nickname)}</span></button>`; }).join('')}</div>`;
+  // ------------------------------------------------------------------ matching: tap an answer, tap a face
+  const chip = (id) => (id ? `<span class="slot full">${face(player(id))}<span class="who">${esc(player(id).nickname)}</span></span>` : '<span class="slot">?</span>');
+  function matchHtml() {
+    const r = S.room; const live = me().in_game && !locked(); const now = me().locked ? S.my_picks : picks;
+    return `${bar()}<div class="q mini">${esc(r.q)}</div>
+      <p class="eyebrow center">${!me().in_game ? "You're in from the next question" : live ? 'Who said what?' : "You're locked in"}</p>
+      <div id="rows">${r.texts.map((t, i) => {
+        const k = i + 1; if (k === r.mine) return `<div class="an own"><span class="tx ${size(t, 45, 75)}">${esc(t)}</span><span class="yours">Yours</span></div>`;
+        return `<button class="an ${live && k === sel ? 'sel' : ''}" data-slot="${k}" ${live ? '' : 'disabled'} aria-pressed="${k === sel}"><span class="tx ${size(t, 45, 75)}">${esc(t)}</span>${me().in_game ? chip(now[k]) : ''}</button>`;
+      }).join('')}</div>`;
   }
-  function guessFoot() {
-    const list = here(); const left = list.filter((p) => !p.picked && !(p.id === S.me && mine));
-    return `<p class="dim center">${list.length - left.length} of ${list.length} have picked${left.length > 1 && left.length < 5 ? `<br>Waiting on ${names(left)}` : ''}</p>`;
+  function matchFoot() {
+    const list = here(); const ok = (p) => p.locked || (p.id === S.me && locking); const left = list.filter((p) => !ok(p));
+    if (!me().in_game || locked()) return `${doneRow(list, ok)}<p class="dim center">${left.length ? left.length < 6 ? `Waiting on ${names(left)}` : `Waiting on ${left.length} more` : 'Here we go…'}</p>`;
+    const people = inGame().filter((p) => p.wrote && p.id !== S.me); const todo = open().filter((k) => !picks[k]).length;
+    return `<div class="faces n${Math.min(6, people.length > 6 ? Math.ceil(people.length / 2) : people.length)}">${people.map((p) => {
+      const at = Number(Object.keys(picks).find((k) => picks[k] === p.id) || 0);
+      return `<button class="p ${at ? 'usedup' : ''} ${at && at === sel ? 'on' : ''}" data-pick="${p.id}">${face(p)}<span class="who">${esc(p.nickname)}</span></button>`;
+    }).join('')}</div>
+      <button class="btn primary" data-act="lock" ${todo ? 'disabled' : ''}>${todo ? `${todo} to go` : 'Lock it in'}</button>
+      <p class="dim center tiny">${list.length - left.length} of ${list.length} locked in</p>`;
   }
 
   // ------------------------------------------------------------------ the reveal: a drumroll, the writer, then who fell for it
-  const step = () => { const t = serverNow() - S.room.revealed_at; return S.room.result.none || t > 2600 ? 2 : t > 1400 ? 1 : 0; };
+  const step = () => { const t = serverNow() - S.room.revealed_at; return !S.room.result || t > 2600 ? 2 : t > 1400 ? 1 : 0; };
   function revealHtml() {
     const r = S.room; const res = r.result; const k = step();
-    if (res.none) return `<div class="stage"><h1>Nobody answered</h1><p class="dim">On to the next one.</p></div>`;
-    const w = player(res.author); const by = (id) => (id === S.me ? 'you' : esc(player(id).nickname));
-    const row = (p, note, pts, cls) => `<li class="r ${cls}">${face(p)}<span class="who">${esc(p.nickname)}</span><small>${note}</small><b>${pts ? '+' + pts : '0'}</b><i>${p.score}</i></li>`;
-    return `<div class="q mini">${esc(r.q)}</div><div class="note slim ${size(r.text, 40, 70)}">${esc(r.text)}</div>
-      ${k ? `<div class="au"><p class="eyebrow">${res.free ? 'That only leaves' : 'It was'}</p>${face(w, 'big')}<h1 class="who">${esc(w.nickname)}</h1></div>`
-        : `<div class="au wait"><p class="eyebrow">${res.free ? 'Last one' : 'It was'}</p><span class="face big">?</span><h1>…</h1></div>`}
-      ${res.free ? `<p class="dim center">${k === 2 ? 'No points for this one. It gave itself away.' : '&nbsp;'}</p>` : `<ul class="list ${k === 2 ? 'on' : ''}"><li class="hd"><small>This answer</small><small>Total</small></li>
-        ${res.rows.map((x) => row(player(x.id), x.pick ? `picked ${by(x.pick)}` : "didn't pick", x.ok ? 2 : 0, x.ok ? 'ok' : 'z')).join('')}
-        ${row(w, res.fooled ? `fooled ${res.fooled} ${res.fooled === 1 ? 'person' : 'people'}` : 'fooled nobody', res.fooled, 'by')}</ul>`}`;
+    if (!res) return '<div class="stage"><h1>Nobody answered</h1><p class="dim">On to the next one.</p></div>';
+    const w = player(res.author); const text = r.texts[r.a_no - 1]; const by = (id) => (id === S.me ? 'you' : esc(player(id).nickname));
+    const row = (p, note, pts, cls) => `<li class="r ${cls}">${face(p)}<span class="who">${esc(p.nickname)}</span><small>${note}</small><b>${pts ? '+' + pts : '0'}</b></li>`;
+    return `<div class="q mini">${esc(r.q)}</div><div class="note slim ${size(text, 40, 70)}">${esc(text)}</div>
+      ${k ? `<div class="au"><p class="eyebrow">It was</p>${face(w, 'big')}<h1 class="who">${esc(w.nickname)}</h1></div>`
+        : '<div class="au wait"><p class="eyebrow">It was</p><span class="face big">?</span><h1>…</h1></div>'}
+      <ul class="list ${k === 2 ? 'on' : ''}">
+        ${res.rows.map((x) => row(player(x.id), x.pick ? `said ${by(x.pick)}` : 'no guess', x.ok ? 2 : 0, x.ok ? 'ok' : 'z')).join('')}
+        ${row(w, res.fooled ? `fooled ${res.fooled} ${res.fooled === 1 ? 'person' : 'people'}` : 'fooled nobody', res.fooled, 'by')}</ul>`;
+  }
+
+  // ------------------------------------------------------------------ points for the whole question
+  function tallyHtml() {
+    const list = [...inGame()].sort((a, b) => b.score - a.score || b.gain - a.gain); const top = list.length ? list[0].score : 0;
+    return `<p class="eyebrow center">After question ${S.room.round_no} of ${S.room.questions}</p><h1 class="center">Points</h1>
+      <ul class="list on"><li class="hd"><small>This question</small><small>Total</small></li>
+      ${list.map((p) => `<li class="r ${p.score === top && top ? 'ok' : ''}">${face(p)}<span class="who">${esc(p.nickname)}</span><small>${p.id === S.me ? '(you)' : ''}</small><b>${p.gain ? '+' + p.gain : '0'}</b><i>${p.score}</i></li>`).join('')}</ul>`;
   }
 
   function overHtml() {
@@ -355,10 +385,11 @@
   // The host can move a stuck round along.
   function hostHtml() {
     const r = S.room;
-    if (!isHost()) return r.phase === 'reveal' && !r.timed && step() === 2 ? `<p class="dim center">Waiting for <b>${esc(player(r.host_id).nickname)}</b> to go on…</p>` : '';
-    if (r.phase === 'reveal') return step() === 2 ? `<button class="btn primary" data-act="next">${r.a_no < r.answers ? 'Next answer' : r.round_no < r.questions ? 'Next question' : 'See who won'}</button>` : '';
+    const shown = (r.phase === 'reveal' && step() === 2) || r.phase === 'tally';
+    if (!isHost()) return shown && !r.timed ? `<p class="dim center">Waiting for <b>${esc(player(r.host_id).nickname)}</b> to go on…</p>` : '';
+    if (shown) return `<button class="btn primary" data-act="next">${r.phase === 'tally' || !r.result ? (r.round_no < r.questions ? 'Next question' : 'See who won') : r.a_no < r.answers ? 'Next answer' : 'See the points'}</button>`;
     if (r.phase === 'write' && wrote()) return '<button class="link" data-act="next" data-ask="Tap again to go on without them">Go on without them</button>';
-    if (r.phase === 'guess' && (S.my_pick || mine)) return '<button class="link" data-act="next" data-ask="Tap again to reveal">Reveal it now</button>';
+    if (r.phase === 'match' && (locked() || !me().in_game)) return '<button class="link" data-act="next" data-ask="Tap again to start the reveal">Start the reveal now</button>';
     return '';
   }
 
@@ -401,10 +432,12 @@
     const ph = S.room.phase;
     screen(`game:${ph}:${S.room.round_no}:${S.room.a_no}`, '<div id="r-top"></div><section><div id="r-main"></div><div id="r-foot"></div><div id="r-host"></div></section>');
     patch('r-top', topbar());
-    patch('r-main', ({ lobby: lobbyHtml, write: writeHtml, guess: guessHtml, reveal: revealHtml, over: overHtml }[ph])());
+    const was = $('#rows') ? $('#rows').scrollTop : 0;
+    patch('r-main', ({ lobby: lobbyHtml, write: writeHtml, match: matchHtml, reveal: revealHtml, tally: tallyHtml, over: overHtml }[ph])());
+    if ($('#rows')) $('#rows').scrollTop = was;
     const box = $('#ans-in'); if (box && !box.value && draft) box.value = draft;
-    patch('r-foot', ph === 'write' ? writeFoot() : ph === 'guess' ? guessFoot() : '');
-    patch('r-host', ['write', 'guess', 'reveal'].includes(ph) ? hostHtml() : '');
+    patch('r-foot', ph === 'write' ? writeFoot() : ph === 'match' ? matchFoot() : '');
+    patch('r-host', ['write', 'match', 'reveal', 'tally'].includes(ph) ? hostHtml() : '');
   }
 
   // Clock work: the time bar, last-second sends, and the steps of the reveal.
@@ -412,19 +445,20 @@
   setInterval(() => {
     if (!S) return;
     const r = S.room;
-    if ((r.phase === 'write' || r.phase === 'guess') && r.phase_ends_at) {
+    if ((r.phase === 'write' || r.phase === 'match') && r.phase_ends_at) {
       const ms = Math.max(0, r.phase_ends_at - serverNow()); const s = Math.ceil(ms / 1000); const el = $('#bar');
-      if (el) { el.style.transform = `scaleX(${Math.min(1, ms / (r.phase === 'write' ? 60000 : 20000))})`; el.classList.toggle('low', s <= (r.phase === 'write' ? 10 : 5)); }
-      const todo = me().in_game && (r.phase === 'write' ? !wrote() : !S.my_pick && !mine);
+      if (el) { el.style.transform = `scaleX(${Math.min(1, ms / (r.phase === 'write' ? 60000 : 90000))})`; el.classList.toggle('low', s <= 10); }
+      const todo = me().in_game && (r.phase === 'write' ? !wrote() : !locked());
       if (s !== lastSec) { lastSec = s; if (s <= 5 && s > 0 && todo) sfx.tick(); if (!s) refresh(); }
       if (!ms && r.phase === 'write' && todo && $('#ans-in') && $('#ans-in').value.trim()) sendAnswer();      // out of time: send what's there
+      if (!ms && r.phase === 'match' && todo) lockIn();
     } else if (r.phase === 'reveal') {
       const k = `${spotKey(r)}:${step()}`;
       if (k !== lastStep) {
         lastStep = k; render();
-        if (r.result.none) sfx.miss();
+        if (!r.result) sfx.miss();
         else if (step() === 0) sfx.roll(); else if (step() === 1) { sfx.show(); buzz(r.result.author === S.me ? [80, 50, 160] : 60); }
-        else if (!r.result.free) { const x = r.result.rows.find((y) => y.id === S.me); ((x ? x.ok : r.result.author === S.me && r.result.fooled) ? sfx.good : sfx.miss)(); }
+        else { const x = r.result.rows.find((y) => y.id === S.me); ((x ? x.ok : r.result.author === S.me && r.result.fooled) ? sfx.good : sfx.miss)(); }
       }
     }
   }, 60);
@@ -437,11 +471,20 @@
     const round = S.room.round_no; draft = v; sent = String(round); sfx.lock(); buzz(40); el.blur(); render();
     if (!await act('said_answer', { p_answer: v, p_round: round }) && S && S.room.phase === 'write' && S.room.round_no === round) { sent = ''; render(); }
   }
-  async function pick(id) {
-    if (!S || S.room.phase !== 'guess' || !me().in_game || (mine || S.my_pick) === id) return;
-    const at = spotKey(S.room); mine = id; sfx.pick(); buzz(25); render();
-    await act('said_pick', { p_who: id, p_round: S.room.round_no, p_a: S.room.a_no });
-    if (S && spotKey(S.room) === at && mine === id) { mine = null; render(); }
+  // Give the chosen answer this face. A face already on another answer moves over; tapping it again takes it back.
+  function pick(id) {
+    if (!S || S.room.phase !== 'match' || !me().in_game || locked()) return;
+    if (!sel) sel = Number(Object.keys(picks).find((k) => picks[k] === id)) || open()[0] || 0;
+    if (!sel) return;
+    if (picks[sel] === id) delete picks[sel];
+    else { for (const k of Object.keys(picks)) if (picks[k] === id) delete picks[k]; picks[sel] = id; sel = nextBlank(); }
+    store.set('picks', JSON.stringify({ key: picksFor, picks })); sfx.pick(); buzz(25); render();
+    const el = $(`[data-slot="${sel}"]`); if (el) el.scrollIntoView({ block: 'nearest' });
+  }
+  async function lockIn() {
+    if (!S || S.room.phase !== 'match' || !me().in_game || locked()) return;
+    const round = S.room.round_no; locking = true; sfx.lock(); buzz(40); render();
+    if (!await act('said_match', { p_picks: picks, p_round: round }) && S && S.room.phase === 'match') { locking = false; render(); }
   }
   app.addEventListener('input', (ev) => { if (ev.target.id === 'ans-in') draft = ev.target.value; });
   app.addEventListener('submit', (ev) => { if (ev.target.id === 'ans-form') { ev.preventDefault(); sendAnswer(); } });
@@ -451,9 +494,11 @@
     const b = ev.target.closest('button'); if (!b || b.disabled) return;
     const d = b.dataset;
     if (d.pick) { pick(d.pick); return; }
+    if (d.slot) { sel = Number(d.slot); sfx.tap(); render(); return; }
     if (d.opt) { sfx.tap(); act('said_set_options', d.opt === 'questions' ? { p_questions: Number(d.val) } : { p_timed: d.val === '1' }); return; }
     switch (d.act) {
       case 'start': sfx.tap(); act('said_start_game', {}, b); break;
+      case 'lock': lockIn(); break;
       case 'next':
         if (d.ask && !d.sure) { d.sure = '1'; const was = b.textContent; b.textContent = d.ask; setTimeout(() => { if (b.isConnected) { delete d.sure; b.textContent = was; } }, 2500); break; }
         sfx.tap(); act('said_next', { p_round: S.room.round_no, p_a: S.room.a_no, p_phase: S.room.phase }, b); break;
