@@ -1,0 +1,405 @@
+<!-- The comic book home screen (live v2.27 to v2.30), kept so it can be put back. Not linked from the site. To use it again, copy its .comic/.pn styles and <nav class="comic"> into index.html; the art is images/home-comic.webp. -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fdf6e3">
+  <title>Game Night</title>
+  <meta name="description" content="Party, board and card games to play together on your phones.">
+  <!-- App icon: lets phones "Add to Home Screen" and open Game Night full screen -->
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="48x48" href="../icons/favicon-48.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="../icons/icon-192.png">
+  <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Game Night">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tilt+Neon&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preload" as="image" href="../images/home-comic.webp">
+  <style>
+    * { box-sizing: border-box; margin: 0; }
+    body { min-height: 100dvh; color: #111; font-family: 'Outfit', system-ui, sans-serif; background: #fdf6e3; padding: env(safe-area-inset-top) 0 calc(6px + env(safe-area-inset-bottom)); }
+    main { max-width: 470px; margin: 0 auto; }
+    a { color: inherit; text-decoration: none; }
+    .top { display: flex; align-items: center; gap: 10px; padding: 0 12px; height: 52px; border-bottom: 3px solid #111; }
+    .version { flex: 1; font: 800 14px 'Outfit', sans-serif; color: #111; }
+
+    /* the comic page: every panel is a slice of the same picture, cut along its own edges */
+    .comic { position: relative; aspect-ratio: 941 / 1672; }
+    .pn { position: absolute; display: block; margin: 0; padding: 0; border: 0; background: url(../images/home-comic.webp) no-repeat; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: transform 0.1s, filter 0.1s; }
+    .pn b { position: absolute; transform: translate(-50%, -50%); font: 800 calc(min(100vw, 470px) * 0.0313)/1 'Outfit', sans-serif; color: #111; white-space: nowrap; }
+    .pn:active, .pn:focus-visible, .pn.hit { transform: scale(0.955); filter: brightness(1.12); outline: none; }
+    .comic.rolling .pn:not(.hit):not(.ttl) { filter: brightness(0.5); }
+    .ttl { cursor: default; } .ttl:active { transform: none; filter: none; }
+    .ttl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+    /* settings: a gear in the corner, and a name prompt the first time anyone visits */
+    .gear { flex: none; width: 38px; height: 38px; border-radius: 50%; border: 0; background: #111; color: #fff; font-size: 19px; cursor: pointer; }
+    .gear:active, .gear:focus-visible { outline: 3px solid #ffd21f; }
+    .hello { display: flex; align-items: center; min-width: 0; padding: 3px 14px 3px 3px; border-radius: 999px; border: 0; background: #111; color: #fff; font: 700 15px 'Outfit', sans-serif; cursor: pointer; }
+    .hello b { display: flex; align-items: center; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hello b:not(:has(img))::before { content: ''; width: 30px; height: 30px; margin-right: 8px; border-radius: 50%; background: linear-gradient(135deg, #ffb35c, #b84cff); flex: none; }
+    .hello .gn-face { width: 30px; height: 30px; margin: 0 8px 0 0; border-width: 2px; }
+    .hello[hidden], .modal[hidden], .ghost-btn[hidden] { display: none; }
+    .modal { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; padding: 22px; background: rgba(6, 4, 10, 0.86);
+      overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+    .modal > .panel { margin: auto; flex: none; }   /* centered when it fits, scrolls when it's taller than the screen */
+    .panel { color: #fff; width: min(100%, 380px); display: grid; gap: 14px; padding: 24px 20px; border-radius: 22px; text-align: center; background: rgba(8, 6, 12, 0.92);
+      border: 3px solid #2de2ff; box-shadow: 0 0 22px #18c6ff, inset 0 0 18px rgba(24, 198, 255, 0.4); }
+    .panel h2 { font: 400 30px/1.05 'Tilt Neon', sans-serif; text-shadow: 0 0 6px #2de2ff, 0 0 18px #18c6ff; }
+    .panel p { color: #b9b3c7; font-size: 16px; }
+    .panel label { display: grid; gap: 6px; font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; color: #b9b3c7; text-align: left; }
+    .panel input { width: 100%; padding: 14px; border-radius: 14px; border: 2px solid rgba(255, 255, 255, 0.3); background: rgba(8, 6, 12, 0.7); color: #fff; font: 600 22px 'Outfit', sans-serif; text-align: center; }
+    .panel input:focus { outline: none; border-color: #ff4fa3; box-shadow: 0 0 14px #ff2d92; }
+    .save { padding: 14px; border-radius: 14px; cursor: pointer; background: rgba(8, 6, 12, 0.6); color: #fff; font: 400 21px 'Tilt Neon', sans-serif; letter-spacing: 0.06em;
+      border: 3px solid #ff4fa3; box-shadow: 0 0 16px #ff2d92, inset 0 0 14px rgba(255, 45, 146, 0.5); text-shadow: 0 0 8px #ff2d92; }
+    /* pick your picture: tap your face and your name fills in */
+    .faces { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px 2px; }
+    .faces button { display: grid; justify-items: center; gap: 5px; padding: 4px 0; background: none; border: 0; color: #b9b3c7; font: 700 12px 'Outfit', sans-serif; cursor: pointer; }
+    .faces img, .faces i { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; box-sizing: border-box; border: 3px solid rgba(255, 255, 255, 0.3); }
+    .faces i { display: grid; place-items: center; font: 400 26px 'Tilt Neon', sans-serif; color: #fff; background: rgba(255, 255, 255, 0.08); }
+    .faces button.on img, .faces button.on i { border-color: #ff4fa3; box-shadow: 0 0 16px #ff2d92; }
+    .faces button.on { color: #fff; }
+    .faces.chosen button:not(.on) { opacity: 0.5; }
+    .panel .not-here { font-size: 13px; margin-top: -6px; }
+    .faces .plus i { border-style: dashed; font-size: 30px; color: #2de2ff; border-color: rgba(45, 226, 255, 0.6); }
+    .add-face { display: grid; gap: 10px; justify-items: stretch; padding: 14px; border-radius: 16px; border: 2px dashed rgba(45, 226, 255, 0.5); }
+    .add-face[hidden], #remove-face[hidden], #edit-face[hidden], .admin-box[hidden], .admin-box [hidden], #admin-claim[hidden] { display: none; }
+    .admin-box { display: grid; gap: 8px; padding: 12px; border-radius: 16px; border: 2px solid rgba(255, 128, 149, 0.55); }
+    .admin-h { margin: 0; font: 700 12px 'Outfit', sans-serif; letter-spacing: 0.12em; text-transform: uppercase; color: #ff8095; }
+    .ghost-btn.danger { color: #ff8095; border-color: rgba(255, 128, 149, 0.6); }
+    .add-face input[readonly] { opacity: 0.7; }
+    .add-face .shot { display: grid; justify-items: center; gap: 8px; font-size: 15px; color: #fff; text-align: center; }
+    #add-crop { width: 200px; height: 200px; border-radius: 50%; border: 3px dashed rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.06); touch-action: none; cursor: pointer; }
+    #add-crop.has { border-style: solid; border-color: #ff4fa3; box-shadow: 0 0 16px #ff2d92; cursor: grab; }
+    #add-zoom { width: 200px; }
+    #add-zoom[hidden], .pick[hidden] { display: none; }
+    .add-face .pick { display: block; text-transform: none; letter-spacing: 0; font-size: 14px; text-align: center; cursor: pointer; }
+    .add-face .err { color: #ff8095; font-size: 14px; min-height: 18px; }
+    .panel.adding > :not(h2):not(.add-face) { display: none; }
+    .vol { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 10px; }
+    .vol span { grid-column: 1 / -1; }
+    .vol output { font: 600 15px 'Outfit', sans-serif; color: #fff; min-width: 44px; text-align: right; letter-spacing: 0; }
+    .panel input[type=range] { -webkit-appearance: none; appearance: none; padding: 0; height: 30px; border: 0; background: none; box-shadow: none; --c: #2de2ff; }
+    .panel input[type=range]:focus { box-shadow: none; }
+    .panel input[type=range]::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--c) var(--fill, 50%), rgba(255, 255, 255, 0.18) var(--fill, 50%)); box-shadow: 0 0 10px color-mix(in srgb, var(--c) 60%, transparent); }
+    .panel input[type=range]::-moz-range-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--c) var(--fill, 50%), rgba(255, 255, 255, 0.18) var(--fill, 50%)); }
+    .panel input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -9px; border-radius: 50%; background: #fff; border: 3px solid var(--c); box-shadow: 0 0 12px var(--c); }
+    .panel input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 3px solid var(--c); box-shadow: 0 0 12px var(--c); }
+    .panel input#music-vol { --c: #ff4fa3; }
+    .ghost-btn { background: none; border: 0; color: #b9b3c7; font: inherit; font-size: 15px; text-decoration: underline; cursor: pointer; padding: 4px; }
+
+    @media (prefers-reduced-motion: reduce) { .pn { transition: none; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="top">
+      <button class="hello" id="hello" type="button" hidden></button>
+      <!-- Version: scripts/bump-version.mjs bumps this every time the site changes, so everyone can tell they have the latest. -->
+      <span class="version" aria-label="Version 2.30">v2.30</span>
+      <button class="gear" id="open-settings" type="button" aria-label="Settings">⚙</button>
+    </header>
+    <!-- The games: one comic page (../images/home-comic.webp), cut into a real button per panel. Players are typed on top.
+         A new game needs its own panel: add its picture and a link below the page. -->
+    <nav class="comic" aria-label="Games">
+      <h1 class="pn ttl" style="left:0%;top:0%;width:100%;height:6.1%;background-size:100% 1639.22%;background-position:0% 0%;clip-path:polygon(0% 0%, 100% 0%, 100% 83.33%, 50.69% 97.06%, 49.95% 90.2%, 0% 100%)"><span>Game Night</span></h1>
+      <a class="pn" href="../games/over-or-under/" data-game="Over or Under" aria-label="Over or Under, 3 to 20 players" style="left:0%;top:5.5%;width:50.16%;height:11.36%;background-size:199.36% 880%;background-position:0% 6.21%;clip-path:polygon(100% 0%, 93.86% 97.89%, 0% 100%, 0% 5.79%)"><b style="left:20.55%;top:81.05%">3–20</b></a>
+      <a class="pn" href="../games/full-moon/" data-game="Full Moon" aria-label="Full Moon, 5 to 16 players" style="left:47.5%;top:5.08%;width:52.5%;height:11.66%;background-size:190.49% 857.44%;background-position:100% 5.75%;clip-path:polygon(100% 0%, 100% 94.36%, 0% 100%, 5.67% 7.69%)"><b style="left:22.27%;top:82.56%">5–16</b></a>
+      <a class="pn" href="../games/fake-it/" data-game="Fake It" aria-label="Fake It, 3 to 12 players" style="left:0%;top:16.99%;width:49.1%;height:11.24%;background-size:203.68% 889.36%;background-position:0% 19.14%;clip-path:polygon(100% 0%, 96.54% 93.09%, 0% 100%, 0% 1.6%)"><b style="left:21%;top:77.66%">3–12</b></a>
+      <a class="pn" href="../games/short-fuse/" data-game="Short Fuse" aria-label="Short Fuse, 2 to 12 players" style="left:47.82%;top:16.27%;width:52.18%;height:11.18%;background-size:191.65% 894.12%;background-position:100% 18.32%;clip-path:polygon(100% 0%, 100% 96.79%, 0% 100%, 3.05% 6.95%)"><b style="left:22%;top:84.49%">2–12</b></a>
+      <a class="pn" href="../games/wrong-question/" data-game="Wrong Question" aria-label="Wrong Question, 3 to 12 players" style="left:0%;top:27.63%;width:49.84%;height:12.02%;background-size:200.64% 831.84%;background-position:0% 31.41%;clip-path:polygon(100% 0%, 92.96% 100%, 0% 99%, 0% 7.46%)"><b style="left:20.68%;top:80.6%">3–12</b></a>
+      <a class="pn" href="../games/clue-crew/" data-game="Clue Crew" aria-label="Clue Crew, 3 to 10 players" style="left:46.87%;top:27.33%;width:53.13%;height:12.26%;background-size:188.2% 815.61%;background-position:100% 31.15%;clip-path:polygon(100% 0%, 100% 95.61%, 0% 100%, 6% 7.32%)"><b style="left:21.4%;top:81.46%">3–10</b></a>
+      <a class="pn" href="../games/link-up/" data-game="Word Link" aria-label="Word Link, 2 to 16 players" style="left:0%;top:39.83%;width:49.31%;height:11.24%;background-size:202.8% 889.36%;background-position:0% 44.88%;clip-path:polygon(100% 0%, 93.97% 92.02%, 0% 100%, 0% 0%)"><b style="left:20.04%;top:79.26%">2–16</b></a>
+      <a class="pn" href="../games/snap-answer/" data-game="Snap Answer" aria-label="Snap Answer, 2 to 12 players" style="left:46.76%;top:39.29%;width:53.24%;height:11.54%;background-size:187.82% 866.32%;background-position:100% 44.42%;clip-path:polygon(100% 0%, 100% 98.96%, 0% 100%, 5.79% 3.63%)"><b style="left:21.36%;top:81.87%">2–12</b></a>
+      <a class="pn" href="../games/in-sync/" data-game="One Mind" aria-label="One Mind, 2 to 8 players" style="left:0%;top:51.08%;width:49.31%;height:10.53%;background-size:202.8% 950%;background-position:0% 57.09%;clip-path:polygon(100% 0%, 94.18% 94.32%, 0% 100%, 0% 2.84%)"><b style="left:20.04%;top:80.11%">2–8</b></a>
+      <a class="pn" href="../games/dial-it-in/" data-game="Dial It In" aria-label="Dial It In, 3 to 12 players" style="left:46.76%;top:50.9%;width:53.24%;height:10.65%;background-size:187.82% 939.33%;background-position:100% 56.96%;clip-path:polygon(100% 0%, 100% 93.26%, 0% 100%, 5.59% 1.69%)"><b style="left:21.56%;top:80.9%">3–12</b></a>
+      <a class="pn" href="../games/who-said-it/" data-game="Who Said It" aria-label="Who Said It, 3 to 12 players" style="left:0%;top:61.72%;width:49.73%;height:9.57%;background-size:201.07% 1045%;background-position:0% 68.25%;clip-path:polygon(100% 0%, 94.02% 93.12%, 0% 100%, 0% 1.25%)"><b style="left:19.66%;top:79.38%">3–12</b></a>
+      <a class="pn" href="../games/tall-tale/" data-game="Tall Tale" aria-label="Tall Tale, 3 to 12 players" style="left:46.97%;top:61%;width:53.03%;height:10.23%;background-size:188.58% 977.78%;background-position:100% 67.95%;clip-path:polygon(100% 0%, 99.8% 95.32%, 0% 100%, 6.21% 6.43%)"><b style="left:21.04%;top:81.29%">3–12</b></a>
+      <a class="pn" href="../games/walled-in/" data-game="Walled In" aria-label="Walled In, 2 to 4 players" style="left:0%;top:71.47%;width:48.57%;height:9.39%;background-size:205.91% 1064.97%;background-position:0% 78.88%;clip-path:polygon(100% 0%, 93.44% 95.54%, 0% 100%, 0% 0.64%)"><b style="left:20.35%;top:79.62%">2–4</b></a>
+      <a class="pn" href="../games/dragons-path/" data-game="Dragon’s Path" aria-label="Dragon’s Path, 2 to 8 players" style="left:45.91%;top:70.93%;width:54.09%;height:9.75%;background-size:184.87% 1025.77%;background-position:100% 78.6%;clip-path:polygon(100% 0%, 100% 96.32%, 0% 100%, 5.7% 4.91%)"><b style="left:22.59%;top:82.21%">2–8</b></a>
+      <a class="pn" href="../games/station-zero/" data-game="Station Zero" aria-label="Station Zero, 1 to 4 players" style="left:0%;top:80.86%;width:48.57%;height:9.63%;background-size:205.91% 1038.51%;background-position:0% 89.48%;clip-path:polygon(100% 0%, 93% 97.52%, 0% 100%, 0% 1.86%)"><b style="left:20.13%;top:80.12%">1–4</b></a>
+      <a class="pn" href="../games/auction/" data-game="82-0 Auction" aria-label="82-0 Auction, 2 to 4 players" style="left:45.59%;top:80.56%;width:54.41%;height:9.93%;background-size:183.79% 1007.23%;background-position:100% 89.44%;clip-path:polygon(100% 0%, 100% 95.18%, 0% 100%, 5.86% 5.42%)"><b style="left:21.09%;top:80.72%">2–4</b></a>
+      <a class="pn" href="../games/football/" data-game="17-0 Auction" aria-label="17-0 Auction, 2 to 4 players" style="left:0%;top:90.73%;width:48.57%;height:9.27%;background-size:205.91% 1078.71%;background-position:0% 100%;clip-path:polygon(100% 0.65%, 92.78% 100%, 0% 100%, 0% 0%)"><b style="left:19.04%;top:80%">2–4</b></a>
+      <button class="pn" id="surprise" type="button" aria-label="Surprise me: open a random game" style="left:45.59%;top:90.19%;width:54.41%;height:9.81%;background-size:183.79% 1019.51%;background-position:100% 100%;clip-path:polygon(100% 0%, 100% 100%, 0% 100%, 6.64% 5.49%)"><b style="left:21.68%;top:81.1%">Any</b></button>
+    </nav>
+  </main>
+  <div class="modal" id="settings" hidden>
+    <form class="panel" id="settings-form" autocomplete="off">
+      <h2 id="settings-title">Settings</h2>
+      <p id="settings-sub"></p>
+      <div class="faces" id="faces" aria-label="Pick your picture"></div>
+      <p class="not-here" id="not-here">Not here? Tap + to add yourself.</p>
+      <div class="add-face" id="add-face" hidden>
+        <div class="shot">
+          <canvas id="add-crop" width="400" height="400" aria-label="Your picture. Drag to move it, pinch to zoom."></canvas>
+          <input id="add-zoom" type="range" min="0" max="100" value="0" aria-label="Zoom" hidden>
+          <span id="add-shot-txt">Tap the circle to take or choose a photo</span>
+          <label class="ghost-btn pick" id="add-pick" hidden>Pick a different photo<input id="add-file" type="file" accept="image/*" hidden></label>
+        </div>
+        <input id="add-name" maxlength="16" placeholder="Your name" autocomplete="off" enterkeyhint="done">
+        <p class="err" id="add-err"></p>
+        <button class="save" type="button" id="add-go">Add me</button>
+        <button class="ghost-btn" type="button" id="add-cancel">Cancel</button>
+      </div>
+      <button class="ghost-btn" type="button" id="edit-face" hidden>Change my name or picture</button>
+      <button class="ghost-btn" type="button" id="remove-face" hidden>Remove my picture</button>
+      <div class="admin-box" id="admin-box" hidden>
+        <p class="admin-h">Admin</p>
+        <button class="ghost-btn danger" type="button" id="admin-del" hidden></button>
+        <button class="ghost-btn" type="button" id="admin-reset" hidden></button>
+        <button class="ghost-btn" type="button" id="admin-restore" hidden></button>
+        <p class="err" id="admin-err"></p>
+      </div>
+      <button class="ghost-btn" type="button" id="admin-claim" hidden>Make this phone the admin</button>
+      <input id="name-in" type="hidden">
+      <label class="vol"><span>Sound effects</span><input id="sfx-vol" type="range" min="0" max="100" step="5"><output id="sfx-out"></output></label>
+      <label class="vol"><span>Music</span><input id="music-vol" type="range" min="0" max="100" step="5"><output id="music-out"></output></label>
+      <button class="save" type="submit">Save</button>
+      <button class="ghost-btn" type="button" id="close-settings">Close</button>
+    </form>
+  </div>
+
+  <script src="../shared/config.js?v=2.30"></script>
+  <script src="../shared/audio.js?v=2.30" data-song="curious-motif.mp3"></script>
+  <script src="../shared/faces.js?v=2.30"></script>
+  <script src="../shared/update.js?v=2.30"></script>
+  <script>
+    // Settings. Your name and volumes are saved on this device and used by every game, so you only set them once.
+    (() => {
+      const KEY = 'gn_name' + (new URLSearchParams(location.search).get('p') || '');
+      const get = () => { try { return (localStorage.getItem(KEY) || '').trim(); } catch { return ''; } };
+      const $ = (id) => document.getElementById(id);
+      const paint = () => {
+        const n = get(); const hello = $('hello');
+        hello.hidden = !n; hello.innerHTML = '';
+        if (n) { const b = document.createElement('b'); b.textContent = n; hello.append(b); hello.setAttribute('aria-label', 'Playing as ' + n + '. Change'); }
+      };
+      const open = (first) => {
+        $('settings-title').textContent = first ? 'Welcome to Game Night' : 'Settings';
+        $('settings-sub').textContent = first ? 'Tap your picture. You only do this once.' : 'Tap your picture.';
+        $('close-settings').hidden = first;      // first time through, a name is required
+        $('name-in').value = get(); $('settings').hidden = false; adding(false); markFace(); checkAdmin();
+        $('not-here').textContent = 'Not here? Tap + to add yourself.';
+        if (!window.GNFaces) $('name-in').focus();
+      };
+      // Profile pictures: tap your face and your name fills in. Anyone without a picture just types a name.
+      // Admin: one phone (the first to claim it from the ?admin=1 link) can delete any profile.
+      let isAdmin = false; let canClaim = false;
+      const wantAdmin = new URLSearchParams(location.search).has('admin');
+      const checkAdmin = () => {
+        if (!window.GNFaces) return;
+        window.GNFaces.adminStatus().then((st) => { isAdmin = !!st.me; canClaim = wantAdmin && !st.me && !st.exists; markFace(); }).catch(() => {});
+      };
+      const markFace = () => {
+        const cur = $('name-in').value.trim().toLowerCase(); let any = false;
+        for (const b of $('faces').children) { const on = !!cur && b.dataset.name.toLowerCase() === cur; b.classList.toggle('on', on); any = any || on; }
+        $('faces').classList.toggle('chosen', any);
+        const f = any && window.GNFaces ? window.GNFaces.find(cur) : null;
+        const change = !!f && window.GNFaces.canChange(f) && (f.mine || f.name.toLowerCase() === get().toLowerCase());          // only your own picture
+        $('edit-face').hidden = !change;
+        $('edit-face').textContent = f && f.builtIn ? 'Change my picture' : 'Change my name or picture';
+        $('remove-face').hidden = !(f && f.mine);
+        if (!$('remove-face').dataset.sure) $('remove-face').textContent = f && f.builtIn ? 'Go back to my old picture' : 'Remove my picture';
+        const hid = window.GNFaces ? window.GNFaces.hidden : [];
+        $('admin-box').hidden = !isAdmin || (!f && !hid.length);
+        $('admin-del').hidden = !f; if (f && !$('admin-del').dataset.sure) $('admin-del').textContent = `Delete ${f.name}'s profile`;
+        $('admin-reset').hidden = !(f && f.swapped); if (f) $('admin-reset').textContent = `Put back ${f.name}'s original picture`;
+        $('admin-restore').hidden = !hid.length; $('admin-restore').textContent = `Bring back deleted family pictures (${hid.join(', ')})`;
+        $('admin-claim').hidden = !canClaim;
+      };
+      const F = window.GNFaces;
+      const blank = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+      const drawFaces = () => {
+        const grid = $('faces'); grid.innerHTML = '';
+        for (const p of (F ? F.list : [])) {
+          const b = document.createElement('button'); b.type = 'button'; b.dataset.name = p.name; if (p.mine) b.dataset.mine = '1';
+          const pic = document.createElement(p.src ? 'img' : 'i');
+          if (p.src) { pic.src = p.src; pic.alt = ''; } else pic.textContent = p.name.charAt(0);
+          b.append(pic, p.name);
+          b.addEventListener('click', () => { $('name-in').value = p.name; markFace(); if (window.GNAudio) window.GNAudio.blip(); });
+          grid.append(b);
+        }
+        // the last spot: add yourself
+        const plus = document.createElement('button'); plus.type = 'button'; plus.className = 'plus'; plus.dataset.name = '';
+        const i = document.createElement('i'); i.textContent = '+'; plus.append(i, 'Add me');
+        plus.addEventListener('click', () => adding(true));
+        grid.append(plus);
+        markFace();
+      };
+      // Adding yourself: a name and a photo. The photo is cut to a small square on this phone before it's sent.
+      // The same form edits a face this phone added: change the name, the photo, or both.
+      // The photo sits behind a round window: drag it to move it, pinch (or use the slider) to zoom.
+      let editing = '';
+      const crop = { img: null, scale: 1, min: 1, x: 0, y: 0 };          // x, y: where the photo's corner sits, in canvas pixels
+      const cv = $('add-crop'); const cx = cv.getContext('2d'); const CS = cv.width;
+      const clampCrop = () => {
+        const c = crop; c.scale = Math.max(c.min, Math.min(c.min * 6, c.scale));
+        const w = c.img.naturalWidth * c.scale; const h = c.img.naturalHeight * c.scale;
+        c.x = Math.min(0, Math.max(CS - w, c.x)); c.y = Math.min(0, Math.max(CS - h, c.y));      // never show a gap
+      };
+      const drawCrop = () => {
+        cx.clearRect(0, 0, CS, CS);
+        const has = !!crop.img; cv.classList.toggle('has', has); $('add-zoom').hidden = !has; $('add-pick').hidden = !has;
+        $('add-shot-txt').textContent = has ? 'Drag to move it. Pinch to zoom.' : 'Tap the circle to take or choose a photo';
+        if (!has) return;
+        clampCrop();
+        cx.drawImage(crop.img, crop.x, crop.y, crop.img.naturalWidth * crop.scale, crop.img.naturalHeight * crop.scale);
+        $('add-zoom').value = Math.round(Math.log(crop.scale / crop.min) / Math.log(6) * 100);
+        $('add-zoom').style.setProperty('--fill', $('add-zoom').value + '%');
+      };
+      const zoomAt = (factor, px, py) => {          // zoom keeping the spot under your fingers still
+        const before = crop.scale; crop.scale = Math.max(crop.min, Math.min(crop.min * 6, before * factor));
+        const k = crop.scale / before; crop.x = px - (px - crop.x) * k; crop.y = py - (py - crop.y) * k; drawCrop();
+      };
+      const loadCrop = (src, after) => {
+        const img = new Image();
+        img.onload = () => {
+          crop.img = img; crop.min = CS / Math.min(img.naturalWidth, img.naturalHeight); crop.scale = crop.min;
+          crop.x = (CS - img.naturalWidth * crop.scale) / 2; crop.y = (CS - img.naturalHeight * crop.scale) * 0.35;      // faces sit a little above the middle
+          drawCrop(); $('add-err').textContent = ''; if (after) after();
+        };
+        img.onerror = () => { $('add-err').textContent = "That photo didn't work. Try another one."; if (after) after(); };
+        img.src = src;
+      };
+      const cropResult = () => {
+        const out = document.createElement('canvas'); out.width = out.height = 128;
+        const k = 128 / CS; const g = out.getContext('2d'); g.imageSmoothingQuality = 'high';
+        g.drawImage(crop.img, crop.x * k, crop.y * k, crop.img.naturalWidth * crop.scale * k, crop.img.naturalHeight * crop.scale * k);
+        return out.toDataURL('image/jpeg', 0.82);
+      };
+      const touches = new Map(); let moved = false;
+      const spot = (ev) => { const r = cv.getBoundingClientRect(); const k = CS / r.width; return { x: (ev.clientX - r.left) * k, y: (ev.clientY - r.top) * k }; };
+      cv.addEventListener('pointerdown', (ev) => { cv.setPointerCapture(ev.pointerId); touches.set(ev.pointerId, spot(ev)); moved = false; });
+      cv.addEventListener('pointermove', (ev) => {
+        if (!touches.has(ev.pointerId) || !crop.img) return;
+        const was = touches.get(ev.pointerId); const now = spot(ev);
+        if (touches.size >= 2) {
+          const other = [...touches.entries()].find(([id]) => id !== ev.pointerId)[1];
+          const d0 = Math.hypot(was.x - other.x, was.y - other.y); const d1 = Math.hypot(now.x - other.x, now.y - other.y);
+          crop.x += (now.x - was.x) / 2; crop.y += (now.y - was.y) / 2;
+          if (d0 > 4) zoomAt(d1 / d0, (now.x + other.x) / 2, (now.y + other.y) / 2); else drawCrop();
+          moved = true;
+        } else {
+          crop.x += now.x - was.x; crop.y += now.y - was.y; drawCrop();
+          if (Math.hypot(now.x - was.x, now.y - was.y) > 1) moved = true;
+        }
+        touches.set(ev.pointerId, now);
+      });
+      const lift = (ev) => { touches.delete(ev.pointerId); };
+      cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift);
+      cv.addEventListener('click', () => { if (!crop.img && !moved) $('add-file').click(); });
+      cv.addEventListener('wheel', (ev) => { if (!crop.img) return; ev.preventDefault(); const p = spot(ev); zoomAt(ev.deltaY < 0 ? 1.1 : 1 / 1.1, p.x, p.y); }, { passive: false });
+      $('add-zoom').addEventListener('input', () => { if (!crop.img) return; zoomAt(crop.min * Math.pow(6, $('add-zoom').value / 100) / crop.scale, CS / 2, CS / 2); });
+      const adding = (on, face) => {
+        $('settings-form').classList.toggle('adding', on); $('add-face').hidden = !on;
+        editing = on && face ? face.name : '';
+        if (on) {
+          crop.img = null; drawCrop();
+          $('add-name').value = face ? face.name : ''; $('add-err').textContent = ''; $('add-file').value = '';
+          $('add-go').textContent = face ? 'Save changes' : 'Add me';
+          if (face) loadCrop(face.src);
+        }
+        $('add-name').readOnly = !!(on && face && face.builtIn);          // family pictures keep their name
+      };
+      $('edit-face').addEventListener('click', () => { const f = F.find($('name-in').value); if (F.canChange(f) && (f.mine || f.name.toLowerCase() === get().toLowerCase())) adding(true, f); });
+      $('add-cancel').addEventListener('click', () => adding(false));
+      $('add-file').addEventListener('change', () => {
+        const file = $('add-file').files[0]; if (!file) return;
+        const url = URL.createObjectURL(file);
+        loadCrop(url, () => URL.revokeObjectURL(url));
+      });
+      const addMe = async () => {
+        const name = $('add-name').value.trim().replace(/\s+/g, ' ').slice(0, 16);
+        if (!crop.img) { $('add-err').textContent = 'Add a photo first.'; return; }
+        const shot = cropResult();
+        if (!name) { $('add-err').textContent = 'Type your name.'; $('add-name').focus(); return; }
+        const renamed = editing && editing.toLowerCase() !== name.toLowerCase();
+        const ex = F.find(name);
+        const swapping = ex && editing && !renamed && F.canChange(ex);
+        if (ex && !swapping && (!ex.mine || renamed)) { $('add-err').textContent = name + ' is already here. Pick a different name.'; return; }
+        $('add-go').disabled = true; $('add-err').textContent = '';
+        try {
+          await F.add(name, shot);
+          if (renamed) await F.remove(editing).catch(() => {});      // a new name: the old one comes down
+          try { localStorage.setItem(KEY, name); } catch { /* private mode */ }
+          adding(false); $('name-in').value = name; drawFaces(); $('settings').hidden = true; paint();
+        } catch (e) { $('add-err').textContent = /Could not find the function|schema cache/i.test(e.message) ? "Adding pictures isn't switched on yet. Tell Justin." : e.message; }
+        finally { $('add-go').disabled = false; }
+      };
+      $('add-go').addEventListener('click', addMe);
+      $('add-name').addEventListener('input', () => { $('add-err').textContent = ''; });
+      $('add-name').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); addMe(); } });
+      $('remove-face').addEventListener('click', async () => {
+        const b = $('remove-face'); const name = $('name-in').value;
+        const fam = F.find(name) && F.find(name).builtIn;
+        if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = fam ? 'Really go back to the old picture?' : 'Really remove ' + name + '?'; setTimeout(() => { delete b.dataset.sure; markFace(); }, 3000); return; }
+        delete b.dataset.sure;
+        try {
+          await F.remove(name);
+          if (fam) { drawFaces(); return; }                    // a family picture just goes back to the original
+          if (get().toLowerCase() === name.toLowerCase()) { try { localStorage.removeItem(KEY); } catch { /* private mode */ } }
+          $('name-in').value = ''; drawFaces(); paint(); $('close-settings').hidden = true;
+        } catch (e) { $('not-here').textContent = e.message; }
+      });
+      const adminDo = async (fn, after) => { $('admin-err').textContent = ''; try { await fn(); if (after) after(); drawFaces(); } catch (e) { $('admin-err').textContent = /Could not find the function|schema cache/i.test(e.message) ? 'Run the new profiles SQL first.' : e.message; } };
+      $('admin-del').addEventListener('click', () => {
+        const b = $('admin-del'); const f = F.find($('name-in').value); if (!f) return;
+        if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = `Really delete ${f.name}? ${f.builtIn ? 'You can bring family pictures back.' : "This can't be undone."}`; setTimeout(() => { delete b.dataset.sure; markFace(); }, 3500); return; }
+        delete b.dataset.sure;
+        adminDo(() => F.adminDelete(f.name), () => { if (get().toLowerCase() === f.name.toLowerCase()) { try { localStorage.removeItem(KEY); } catch { /* private mode */ } paint(); } $('name-in').value = ''; });
+      });
+      $('admin-reset').addEventListener('click', () => { const f = F.find($('name-in').value); if (f) adminDo(() => F.adminReset(f.name)); });
+      $('admin-restore').addEventListener('click', () => adminDo(() => F.adminRestore()));
+      $('admin-claim').addEventListener('click', async () => {
+        try { const st = await F.claimAdmin(); isAdmin = !!st.me; canClaim = false; markFace(); $('admin-err').textContent = ''; $('not-here').textContent = 'This phone is now the admin.'; }
+        catch (e) { $('not-here').textContent = /Could not find the function|schema cache/i.test(e.message) ? 'Run the new profiles SQL first.' : e.message; }
+      });
+      if (F) { F.onChange(drawFaces); }
+      drawFaces();
+      $('name-in').addEventListener('input', markFace);
+      $('settings-form').addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        if (!$('add-face').hidden) return;
+        const v = $('name-in').value.trim().replace(/\s+/g, ' ').slice(0, 16);
+        if (!v) { $('not-here').textContent = 'Tap your picture first. Not here? Tap + to add yourself.'; return; }
+        try { localStorage.setItem(KEY, v); } catch { /* private mode: games will ask again */ }
+        $('settings').hidden = true; paint();
+      });
+      // Volume sliders take effect straight away (no need to press Save) and apply in every game.
+      const A = window.GNAudio;
+      const slider = (id, out, cur, set, after) => {
+        const el = $(id); const show = () => { $(out).textContent = el.value === '0' ? 'Off' : el.value + '%'; el.style.setProperty('--fill', el.value + '%'); };
+        el.value = Math.round(cur() * 100); show();
+        el.addEventListener('input', () => { set(el.value / 100); show(); if (after) after(); });
+      };
+      slider('sfx-vol', 'sfx-out', A.sfx, A.setSfx, A.blip);
+      slider('music-vol', 'music-out', A.music, A.setMusic);
+      // Surprise me: the panels light up one after another, then it opens whichever one it stopped on.
+      const page = document.querySelector('.comic'); const games = [...page.querySelectorAll('a.pn')]; let rolling = false;
+      $('surprise').addEventListener('click', () => {
+        if (rolling) return; rolling = true;
+        const win = games[Math.floor(Math.random() * games.length)]; const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; let n = calm ? 0 : 9; let at = null;
+        page.classList.add('rolling');
+        const hop = () => {
+          if (at) at.classList.remove('hit');
+          at = n ? games.filter((g) => g !== at)[Math.floor(Math.random() * (games.length - 1))] : win; at.classList.add('hit');
+          if (n--) setTimeout(hop, 70 + (9 - n) * 16); else setTimeout(() => { location.href = win.href; }, 650);
+        };
+        hop();
+      });
+      addEventListener('pageshow', () => { rolling = false; page.classList.remove('rolling'); games.forEach((g) => g.classList.remove('hit')); });
+      $('open-settings').addEventListener('click', () => open(false));
+      $('hello').addEventListener('click', () => open(false));
+      $('close-settings').addEventListener('click', () => { $('settings').hidden = true; });
+      paint();
+      if (!get()) open(true);
+      else if (new URLSearchParams(location.search).has('settings')) open(false);     // sent here by a game's "Change" link
+    })();
+  </script>
+</body>
+</html>

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#fdf6e3">
+  <meta name="theme-color" content="#3d2010">
   <title>Game Night</title>
   <meta name="description" content="Party, board and card games to play together on your phones.">
   <!-- App icon: lets phones "Add to Home Screen" and open Game Night full screen -->
@@ -18,28 +18,41 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Tilt+Neon&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="preload" as="image" href="images/home-comic.webp">
+  <link rel="preload" as="image" href="images/home-shelf.webp">
   <style>
     * { box-sizing: border-box; margin: 0; }
-    body { min-height: 100dvh; color: #111; font-family: 'Outfit', system-ui, sans-serif; background: #fdf6e3; padding: env(safe-area-inset-top) 0 calc(6px + env(safe-area-inset-bottom)); }
+    body { min-height: 100dvh; color: #ffe9c4; font-family: 'Outfit', system-ui, sans-serif; background: #2a1409; padding: env(safe-area-inset-top) 0 calc(6px + env(safe-area-inset-bottom)); }
     main { max-width: 470px; margin: 0 auto; }
     a { color: inherit; text-decoration: none; }
-    .top { display: flex; align-items: center; gap: 10px; padding: 0 12px; height: 52px; border-bottom: 3px solid #111; }
-    .version { flex: 1; font: 800 14px 'Outfit', sans-serif; color: #111; }
+    .top { display: flex; align-items: center; gap: 10px; padding: 0 12px; height: 52px; background: linear-gradient(#4a2814, #2f170b); border-bottom: 2px solid #160a04; }
+    .version { flex: 1; font: 800 14px 'Outfit', sans-serif; color: #ffe9c4; }
 
-    /* the comic page: every panel is a slice of the same picture, cut along its own edges */
-    .comic { position: relative; aspect-ratio: 941 / 1672; }
-    .pn { position: absolute; display: block; margin: 0; padding: 0; border: 0; background: url(images/home-comic.webp) no-repeat; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: transform 0.1s, filter 0.1s; }
-    .pn b { position: absolute; transform: translate(-50%, -50%); font: 800 calc(min(100vw, 470px) * 0.0313)/1 'Outfit', sans-serif; color: #111; white-space: nowrap; }
-    .pn:active, .pn:focus-visible, .pn.hit { transform: scale(0.955); filter: brightness(1.12); outline: none; }
-    .comic.rolling .pn:not(.hit):not(.ttl) { filter: brightness(0.5); }
-    .ttl { cursor: default; } .ttl:active { transform: none; filter: none; }
-    .ttl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    /* the shelf: one picture, and every box on it is a slice of that same picture that slides toward you when you press it */
+    .shelf { position: relative; aspect-ratio: 941 / 1672; background: url(images/home-shelf.webp) 0 0 / 100% 100% no-repeat; }
+    .shelf h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .pn { position: absolute; display: block; margin: 0; padding: 0; border: 0; border-radius: 6px; background: url(images/home-shelf.webp) no-repeat; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: transform 0.1s, filter 0.1s; }
+    .pn b { position: absolute; transform: translate(-50%, -50%); font: 800 calc(min(100vw, 470px) * 0.0313)/1 'Outfit', sans-serif; color: #2a1409; white-space: nowrap; }
+    .pn:active, .pn:focus-visible { z-index: 1; transform: scale(1.05); filter: brightness(1.12); outline: none; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.7); }
+
+    /* join a lobby: the list of what's open right now */
+    .panel.lobbies { border-color: #ffc53d; background: linear-gradient(#4a2814, #26120a); box-shadow: 0 0 26px rgba(255, 183, 40, 0.55); }
+    .panel.lobbies h2 { font: 800 27px/1.05 'Outfit', sans-serif; color: #ffd76a; text-shadow: none; }
+    .panel.lobbies p { color: #ecd3ab; }
+    .lobbies ul { list-style: none; padding: 0; display: grid; gap: 10px; }
+    .lobbies li button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 10px; border-radius: 14px; border: 0; background: linear-gradient(#ffd964, #f5ac1d); color: #2a1409; text-align: left; font: 600 14px/1.25 'Outfit', sans-serif; cursor: pointer; }
+    .lobbies li button strong { display: block; font-size: 20px; font-weight: 800; }
+    .lobbies li button > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .lobbies li button.going { background: #ead2a6; }
+    .lobbies li button:disabled { background: #7a5c3e; color: #e3c89d; cursor: default; }
+    .lobbies li button:not(:disabled):active { filter: brightness(1.1); transform: scale(0.98); }
+    .lobbies li img, .lobbies li i { flex: none; width: 46px; height: 46px; border-radius: 50%; object-fit: cover; border: 2px solid #2a1409; }
+    .lobbies li i { display: grid; place-items: center; background: #2a1409; color: #ffd76a; font: 800 22px 'Outfit', sans-serif; }
+    .panel.lobbies .ghost-btn { color: #ecd3ab; }
 
     /* settings: a gear in the corner, and a name prompt the first time anyone visits */
-    .gear { flex: none; width: 38px; height: 38px; border-radius: 50%; border: 0; background: #111; color: #fff; font-size: 19px; cursor: pointer; }
+    .gear { flex: none; width: 38px; height: 38px; border-radius: 50%; border: 1.5px solid #c98d3f; background: rgba(0, 0, 0, 0.5); color: #ffe9c4; font-size: 19px; cursor: pointer; }
     .gear:active, .gear:focus-visible { outline: 3px solid #ffd21f; }
-    .hello { display: flex; align-items: center; min-width: 0; padding: 3px 14px 3px 3px; border-radius: 999px; border: 0; background: #111; color: #fff; font: 700 15px 'Outfit', sans-serif; cursor: pointer; }
+    .hello { display: flex; align-items: center; min-width: 0; padding: 3px 14px 3px 3px; border-radius: 999px; border: 1.5px solid #c98d3f; background: rgba(0, 0, 0, 0.5); color: #ffe9c4; font: 700 15px 'Outfit', sans-serif; cursor: pointer; }
     .hello b { display: flex; align-items: center; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .hello b:not(:has(img))::before { content: ''; width: 30px; height: 30px; margin-right: 8px; border-radius: 50%; background: linear-gradient(135deg, #ffb35c, #b84cff); flex: none; }
     .hello .gn-face { width: 30px; height: 30px; margin: 0 8px 0 0; border-width: 2px; }
@@ -100,31 +113,32 @@
     <header class="top">
       <button class="hello" id="hello" type="button" hidden></button>
       <!-- Version: scripts/bump-version.mjs bumps this every time the site changes, so everyone can tell they have the latest. -->
-      <span class="version" aria-label="Version 2.30">v2.30</span>
+      <span class="version" aria-label="Version 2.31">v2.31</span>
       <button class="gear" id="open-settings" type="button" aria-label="Settings">⚙</button>
     </header>
-    <!-- The games: one comic page (images/home-comic.webp), cut into a real button per panel. Players are typed on top.
-         A new game needs its own panel: add its picture and a link below the page. -->
-    <nav class="comic" aria-label="Games">
-      <h1 class="pn ttl" style="left:0%;top:0%;width:100%;height:6.1%;background-size:100% 1639.22%;background-position:0% 0%;clip-path:polygon(0% 0%, 100% 0%, 100% 83.33%, 50.69% 97.06%, 49.95% 90.2%, 0% 100%)"><span>Game Night</span></h1>
-      <a class="pn" href="games/over-or-under/" data-game="Over or Under" aria-label="Over or Under, 3 to 20 players" style="left:0%;top:5.5%;width:50.16%;height:11.36%;background-size:199.36% 880%;background-position:0% 6.21%;clip-path:polygon(100% 0%, 93.86% 97.89%, 0% 100%, 0% 5.79%)"><b style="left:20.55%;top:81.05%">3–20</b></a>
-      <a class="pn" href="games/full-moon/" data-game="Full Moon" aria-label="Full Moon, 5 to 16 players" style="left:47.5%;top:5.08%;width:52.5%;height:11.66%;background-size:190.49% 857.44%;background-position:100% 5.75%;clip-path:polygon(100% 0%, 100% 94.36%, 0% 100%, 5.67% 7.69%)"><b style="left:22.27%;top:82.56%">5–16</b></a>
-      <a class="pn" href="games/fake-it/" data-game="Fake It" aria-label="Fake It, 3 to 12 players" style="left:0%;top:16.99%;width:49.1%;height:11.24%;background-size:203.68% 889.36%;background-position:0% 19.14%;clip-path:polygon(100% 0%, 96.54% 93.09%, 0% 100%, 0% 1.6%)"><b style="left:21%;top:77.66%">3–12</b></a>
-      <a class="pn" href="games/short-fuse/" data-game="Short Fuse" aria-label="Short Fuse, 2 to 12 players" style="left:47.82%;top:16.27%;width:52.18%;height:11.18%;background-size:191.65% 894.12%;background-position:100% 18.32%;clip-path:polygon(100% 0%, 100% 96.79%, 0% 100%, 3.05% 6.95%)"><b style="left:22%;top:84.49%">2–12</b></a>
-      <a class="pn" href="games/wrong-question/" data-game="Wrong Question" aria-label="Wrong Question, 3 to 12 players" style="left:0%;top:27.63%;width:49.84%;height:12.02%;background-size:200.64% 831.84%;background-position:0% 31.41%;clip-path:polygon(100% 0%, 92.96% 100%, 0% 99%, 0% 7.46%)"><b style="left:20.68%;top:80.6%">3–12</b></a>
-      <a class="pn" href="games/clue-crew/" data-game="Clue Crew" aria-label="Clue Crew, 3 to 10 players" style="left:46.87%;top:27.33%;width:53.13%;height:12.26%;background-size:188.2% 815.61%;background-position:100% 31.15%;clip-path:polygon(100% 0%, 100% 95.61%, 0% 100%, 6% 7.32%)"><b style="left:21.4%;top:81.46%">3–10</b></a>
-      <a class="pn" href="games/link-up/" data-game="Word Link" aria-label="Word Link, 2 to 16 players" style="left:0%;top:39.83%;width:49.31%;height:11.24%;background-size:202.8% 889.36%;background-position:0% 44.88%;clip-path:polygon(100% 0%, 93.97% 92.02%, 0% 100%, 0% 0%)"><b style="left:20.04%;top:79.26%">2–16</b></a>
-      <a class="pn" href="games/snap-answer/" data-game="Snap Answer" aria-label="Snap Answer, 2 to 12 players" style="left:46.76%;top:39.29%;width:53.24%;height:11.54%;background-size:187.82% 866.32%;background-position:100% 44.42%;clip-path:polygon(100% 0%, 100% 98.96%, 0% 100%, 5.79% 3.63%)"><b style="left:21.36%;top:81.87%">2–12</b></a>
-      <a class="pn" href="games/in-sync/" data-game="One Mind" aria-label="One Mind, 2 to 8 players" style="left:0%;top:51.08%;width:49.31%;height:10.53%;background-size:202.8% 950%;background-position:0% 57.09%;clip-path:polygon(100% 0%, 94.18% 94.32%, 0% 100%, 0% 2.84%)"><b style="left:20.04%;top:80.11%">2–8</b></a>
-      <a class="pn" href="games/dial-it-in/" data-game="Dial It In" aria-label="Dial It In, 3 to 12 players" style="left:46.76%;top:50.9%;width:53.24%;height:10.65%;background-size:187.82% 939.33%;background-position:100% 56.96%;clip-path:polygon(100% 0%, 100% 93.26%, 0% 100%, 5.59% 1.69%)"><b style="left:21.56%;top:80.9%">3–12</b></a>
-      <a class="pn" href="games/who-said-it/" data-game="Who Said It" aria-label="Who Said It, 3 to 12 players" style="left:0%;top:61.72%;width:49.73%;height:9.57%;background-size:201.07% 1045%;background-position:0% 68.25%;clip-path:polygon(100% 0%, 94.02% 93.12%, 0% 100%, 0% 1.25%)"><b style="left:19.66%;top:79.38%">3–12</b></a>
-      <a class="pn" href="games/tall-tale/" data-game="Tall Tale" aria-label="Tall Tale, 3 to 12 players" style="left:46.97%;top:61%;width:53.03%;height:10.23%;background-size:188.58% 977.78%;background-position:100% 67.95%;clip-path:polygon(100% 0%, 99.8% 95.32%, 0% 100%, 6.21% 6.43%)"><b style="left:21.04%;top:81.29%">3–12</b></a>
-      <a class="pn" href="games/walled-in/" data-game="Walled In" aria-label="Walled In, 2 to 4 players" style="left:0%;top:71.47%;width:48.57%;height:9.39%;background-size:205.91% 1064.97%;background-position:0% 78.88%;clip-path:polygon(100% 0%, 93.44% 95.54%, 0% 100%, 0% 0.64%)"><b style="left:20.35%;top:79.62%">2–4</b></a>
-      <a class="pn" href="games/dragons-path/" data-game="Dragon’s Path" aria-label="Dragon’s Path, 2 to 8 players" style="left:45.91%;top:70.93%;width:54.09%;height:9.75%;background-size:184.87% 1025.77%;background-position:100% 78.6%;clip-path:polygon(100% 0%, 100% 96.32%, 0% 100%, 5.7% 4.91%)"><b style="left:22.59%;top:82.21%">2–8</b></a>
-      <a class="pn" href="games/station-zero/" data-game="Station Zero" aria-label="Station Zero, 1 to 4 players" style="left:0%;top:80.86%;width:48.57%;height:9.63%;background-size:205.91% 1038.51%;background-position:0% 89.48%;clip-path:polygon(100% 0%, 93% 97.52%, 0% 100%, 0% 1.86%)"><b style="left:20.13%;top:80.12%">1–4</b></a>
-      <a class="pn" href="games/auction/" data-game="82-0 Auction" aria-label="82-0 Auction, 2 to 4 players" style="left:45.59%;top:80.56%;width:54.41%;height:9.93%;background-size:183.79% 1007.23%;background-position:100% 89.44%;clip-path:polygon(100% 0%, 100% 95.18%, 0% 100%, 5.86% 5.42%)"><b style="left:21.09%;top:80.72%">2–4</b></a>
-      <a class="pn" href="games/football/" data-game="17-0 Auction" aria-label="17-0 Auction, 2 to 4 players" style="left:0%;top:90.73%;width:48.57%;height:9.27%;background-size:205.91% 1078.71%;background-position:0% 100%;clip-path:polygon(100% 0.65%, 92.78% 100%, 0% 100%, 0% 0%)"><b style="left:19.04%;top:80%">2–4</b></a>
-      <button class="pn" id="surprise" type="button" aria-label="Surprise me: open a random game" style="left:45.59%;top:90.19%;width:54.41%;height:9.81%;background-size:183.79% 1019.51%;background-position:100% 100%;clip-path:polygon(100% 0%, 100% 100%, 0% 100%, 6.64% 5.49%)"><b style="left:21.68%;top:81.1%">Any</b></button>
+    <!-- The games: one picture of a shelf (images/home-shelf.webp) with a real button over every box. Players are typed on top.
+         data-db is the game's name in the database, data-max its biggest table: JOIN A LOBBY uses both to look for open lobbies.
+         The comic book look this replaced is kept in looks/home-comic.html. -->
+    <nav class="shelf" aria-label="Games">
+      <h1>Game Night</h1>
+      <a class="pn" href="games/over-or-under/" data-game="Over or Under" data-db="ou" data-max="20" aria-label="Over or Under, 3 to 20 players" style="left:1.17%;top:7.3%;width:48.57%;height:9.21%;background-size:205.91% 1085.71%;background-position:2.27% 8.04%"><b style="left:21.66%;top:84.42%">3–20</b></a>
+      <a class="pn" href="games/full-moon/" data-game="Full Moon" data-db="wolf" data-max="16" aria-label="Full Moon, 5 to 16 players" style="left:50.37%;top:7.3%;width:48.57%;height:9.21%;background-size:205.91% 1085.71%;background-position:97.93% 8.04%"><b style="left:22.1%;top:84.42%">5–16</b></a>
+      <a class="pn" href="games/fake-it/" data-game="Fake It" data-db="fakeit" data-max="12" aria-label="Fake It, 3 to 12 players" style="left:1.17%;top:17.58%;width:48.57%;height:9.27%;background-size:205.91% 1078.71%;background-position:2.27% 19.38%"><b style="left:21.66%;top:83.87%">3–12</b></a>
+      <a class="pn" href="games/short-fuse/" data-game="Short Fuse" data-db="bomb" data-max="12" aria-label="Short Fuse, 2 to 12 players" style="left:50.37%;top:17.58%;width:48.57%;height:9.27%;background-size:205.91% 1078.71%;background-position:97.93% 19.38%"><b style="left:22.1%;top:83.87%">2–12</b></a>
+      <a class="pn" href="games/wrong-question/" data-game="Wrong Question" data-db="wrongq" data-max="12" aria-label="Wrong Question, 3 to 12 players" style="left:1.17%;top:27.87%;width:48.57%;height:9.27%;background-size:205.91% 1078.71%;background-position:2.27% 30.72%"><b style="left:21.66%;top:87.1%">3–12</b></a>
+      <a class="pn" href="games/clue-crew/" data-game="Clue Crew" data-db="crew" data-max="10" aria-label="Clue Crew, 3 to 10 players" style="left:50.37%;top:27.87%;width:48.57%;height:9.27%;background-size:205.91% 1078.71%;background-position:97.93% 30.72%"><b style="left:22.1%;top:87.1%">3–10</b></a>
+      <a class="pn" href="games/link-up/" data-game="Word Link" data-db="link" data-max="16" aria-label="Word Link, 2 to 16 players" style="left:1.17%;top:38.16%;width:48.57%;height:9.33%;background-size:205.91% 1071.79%;background-position:2.27% 42.08%"><b style="left:21.66%;top:85.9%">2–16</b></a>
+      <a class="pn" href="games/snap-answer/" data-game="Snap Answer" data-db="snap" data-max="12" aria-label="Snap Answer, 2 to 12 players" style="left:50.37%;top:38.16%;width:48.57%;height:9.33%;background-size:205.91% 1071.79%;background-position:97.93% 42.08%"><b style="left:22.1%;top:85.9%">2–12</b></a>
+      <a class="pn" href="games/in-sync/" data-game="One Mind" data-db="insync" data-max="8" aria-label="One Mind, 2 to 8 players" style="left:1.17%;top:48.44%;width:48.57%;height:9.33%;background-size:205.91% 1071.79%;background-position:2.27% 53.43%"><b style="left:21.66%;top:84.62%">2–8</b></a>
+      <a class="pn" href="games/dial-it-in/" data-game="Dial It In" data-db="dial" data-max="12" aria-label="Dial It In, 3 to 12 players" style="left:50.37%;top:48.44%;width:48.57%;height:9.33%;background-size:205.91% 1071.79%;background-position:97.93% 53.43%"><b style="left:22.1%;top:84.62%">3–12</b></a>
+      <a class="pn" href="games/who-said-it/" data-game="Who Said It" data-db="said" data-max="12" aria-label="Who Said It, 3 to 12 players" style="left:1.17%;top:58.73%;width:48.57%;height:9.33%;background-size:205.91% 1071.79%;background-position:2.27% 64.78%"><b style="left:21.66%;top:85.26%">3–12</b></a>
+      <a class="pn" href="games/tall-tale/" data-game="Tall Tale" data-db="tale" data-max="12" aria-label="Tall Tale, 3 to 12 players" style="left:50.37%;top:58.73%;width:48.57%;height:9.33%;background-size:205.91% 1071.79%;background-position:97.93% 64.78%"><b style="left:22.1%;top:85.26%">3–12</b></a>
+      <a class="pn" href="games/walled-in/" data-game="Walled In" data-db="walls" data-max="4" aria-label="Walled In, 2 to 4 players" style="left:1.17%;top:69.14%;width:48.57%;height:9.27%;background-size:205.91% 1078.71%;background-position:2.27% 76.2%"><b style="left:21.66%;top:83.87%">2–4</b></a>
+      <a class="pn" href="games/dragons-path/" data-game="Dragon’s Path" data-db="dpath" data-max="8" aria-label="Dragon’s Path, 2 to 8 players" style="left:50.37%;top:69.14%;width:48.57%;height:9.27%;background-size:205.91% 1078.71%;background-position:97.93% 76.2%"><b style="left:22.1%;top:83.87%">2–8</b></a>
+      <a class="pn" href="games/station-zero/" data-game="Station Zero" data-db="szero" data-max="4" aria-label="Station Zero, 1 to 4 players" style="left:1.17%;top:79.43%;width:48.57%;height:9.33%;background-size:205.91% 1071.79%;background-position:2.27% 87.6%"><b style="left:21.66%;top:81.41%">1–4</b></a>
+      <a class="pn" href="games/auction/" data-game="82-0 Auction" data-db="auc" data-max="4" aria-label="82-0 Auction, 2 to 4 players" style="left:50.37%;top:79.43%;width:48.57%;height:9.33%;background-size:205.91% 1071.79%;background-position:97.93% 87.6%"><b style="left:22.1%;top:81.41%">2–4</b></a>
+      <a class="pn" href="games/football/" data-game="17-0 Auction" data-db="fb" data-max="4" aria-label="17-0 Auction, 2 to 4 players" style="left:1.17%;top:89.71%;width:48.57%;height:9.33%;background-size:205.91% 1071.79%;background-position:2.27% 98.94%"><b style="left:21.66%;top:82.05%">2–4</b></a>
+      <button class="pn" id="join-lobby" type="button" aria-label="Join a lobby" style="left:50.37%;top:89.71%;width:48.57%;height:9.33%;background-size:205.91% 1071.79%;background-position:97.93% 98.94%"></button>
     </nav>
   </main>
   <div class="modal" id="settings" hidden>
@@ -162,11 +176,19 @@
       <button class="ghost-btn" type="button" id="close-settings">Close</button>
     </form>
   </div>
+  <div class="modal" id="lobbies" role="dialog" aria-modal="true" aria-labelledby="lobbies-title" hidden>
+    <div class="panel lobbies">
+      <h2 id="lobbies-title">Join a lobby</h2>
+      <p id="lobbies-sub" role="status"></p>
+      <ul id="lobbies-list"></ul>
+      <button class="ghost-btn" type="button" id="close-lobbies">Close</button>
+    </div>
+  </div>
 
-  <script src="shared/config.js?v=2.30"></script>
-  <script src="shared/audio.js?v=2.30" data-song="curious-motif.mp3"></script>
-  <script src="shared/faces.js?v=2.30"></script>
-  <script src="shared/update.js?v=2.30"></script>
+  <script src="shared/config.js?v=2.31"></script>
+  <script src="shared/audio.js?v=2.31" data-song="curious-motif.mp3"></script>
+  <script src="shared/faces.js?v=2.31"></script>
+  <script src="shared/update.js?v=2.31"></script>
   <script>
     // Settings. Your name and volumes are saved on this device and used by every game, so you only set them once.
     (() => {
@@ -378,20 +400,65 @@
       };
       slider('sfx-vol', 'sfx-out', A.sfx, A.setSfx, A.blip);
       slider('music-vol', 'music-out', A.music, A.setMusic);
-      // Surprise me: the panels light up one after another, then it opens whichever one it stopped on.
-      const page = document.querySelector('.comic'); const games = [...page.querySelectorAll('a.pn')]; let rolling = false;
-      $('surprise').addEventListener('click', () => {
-        if (rolling) return; rolling = true;
-        const win = games[Math.floor(Math.random() * games.length)]; const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; let n = calm ? 0 : 9; let at = null;
-        page.classList.add('rolling');
-        const hop = () => {
-          if (at) at.classList.remove('hit');
-          at = n ? games.filter((g) => g !== at)[Math.floor(Math.random() * (games.length - 1))] : win; at.classList.add('hit');
-          if (n--) setTimeout(hop, 70 + (9 - n) * 16); else setTimeout(() => { location.href = win.href; }, 650);
-        };
-        hop();
+      // Join a lobby: asks every game on the shelf whether someone has a lobby open.
+      // One waiting lobby takes you right in. Otherwise you get a list that keeps itself up to date until you pick one.
+      const games = [...document.querySelectorAll('a[data-db]')]; const qs = new URLSearchParams(location.search);
+      const local = ['localhost', '127.0.0.1'].includes(location.hostname); const hub = window.GAME_HUB || {};
+      const openLobbyOf = async (db) => {
+        const res = await fetch((local ? '/rpc/' : hub.supabaseUrl + '/rest/v1/rpc/') + db + '_current_lobby', { method: 'POST', body: '{}', signal: AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined,
+          headers: { 'content-type': 'application/json', ...(local ? {} : { apikey: hub.supabaseKey, authorization: 'Bearer ' + hub.supabaseKey }) } });
+        if (!res.ok) throw new Error('No answer');
+        const body = await res.json(); if (local && body.error) throw new Error(body.error);
+        return local ? body.data : body;
+      };
+      const findLobbies = async () => {
+        let failed = 0; const me = get().toLowerCase();
+        const found = await Promise.all(games.map(async (a) => {
+          let l; try { l = await openLobbyOf(a.dataset.db); } catch { failed++; return null; }
+          if (!l || !l.code) return null;
+          const players = l.players || []; const mine = players.some((n) => n.toLowerCase() === me);          // already in it: you can always go back
+          const waiting = l.phase === 'lobby';
+          const shut = !mine && (players.length >= +a.dataset.max ? 'Full' : (['auc', 'fb'].includes(a.dataset.db) && l.phase === 'auction') || (a.dataset.db === 'szero' && l.phase === 'play') ? 'Already started' : '');
+          return { a, host: l.host || 'Someone', n: players.length, waiting, shut };
+        }));
+        if (failed === games.length) throw new Error('No answer');
+        return found.filter(Boolean).sort((x, y) => (!!x.shut - !!y.shut) || (y.waiting - x.waiting));
+      };
+      const enterGame = (a) => { const p = qs.get('p'); location.href = a.getAttribute('href') + (local && p ? '?dev&p=' + encodeURIComponent(p) : local ? '?dev' : '') + '#join'; };
+      let looking = 0; let shown = '';
+      const paintLobbies = (list) => {
+        const open = list.filter((l) => !l.shut);
+        $('lobbies-sub').textContent = open.length ? 'Tap the one you want.' : list.length ? "You can't get into these right now. Still looking for another one…" : 'No lobby open yet. As soon as someone starts one, it shows up here.';
+        const key = JSON.stringify(list.map((l) => [l.a.dataset.db, l.host, l.n, l.waiting, l.shut])); if (key === shown) return; shown = key;      // don't move a button out from under a thumb
+        $('lobbies-list').replaceChildren(...list.map((l) => {
+          const li = document.createElement('li'); const b = document.createElement('button'); b.type = 'button'; b.disabled = !!l.shut; b.classList.toggle('going', !l.waiting);
+          const f = F && F.find(l.host); const pic = document.createElement(f && f.src ? 'img' : 'i');
+          if (f && f.src) { pic.src = f.src; pic.alt = ''; } else pic.textContent = l.host.charAt(0).toUpperCase();
+          const txt = document.createElement('span'); const name = document.createElement('strong'); name.textContent = l.a.dataset.game;
+          txt.append(name, `${l.host}'s lobby · ${l.n} player${l.n === 1 ? '' : 's'}${l.shut ? ' · ' + l.shut : l.waiting ? '' : ' · Playing now'}`);
+          b.append(pic, txt); b.addEventListener('click', () => enterGame(l.a)); li.append(b); return li;
+        }));
+      };
+      const stopLooking = () => { looking++; $('lobbies').hidden = true; };
+      $('join-lobby').addEventListener('click', async () => {
+        const run = ++looking; let first = true; shown = '';
+        $('lobbies-sub').textContent = 'Looking for a lobby…'; $('lobbies-list').replaceChildren(); $('lobbies').hidden = false;
+        while (run === looking) {
+          if (!document.hidden) {
+            try {
+              const list = await findLobbies(); if (run !== looking) return;
+              const waiting = list.filter((l) => l.waiting && !l.shut);
+              if (first && waiting.length === 1) { $('lobbies-sub').textContent = `Joining ${waiting[0].host}'s ${waiting[0].a.dataset.game} lobby…`; enterGame(waiting[0].a); return; }
+              first = false; paintLobbies(list);
+            } catch { if (run !== looking) return; $('lobbies-sub').textContent = "Can't reach the game server. Trying again…"; }
+          }
+          await new Promise((r) => setTimeout(r, 4000));
+        }
       });
-      addEventListener('pageshow', () => { rolling = false; page.classList.remove('rolling'); games.forEach((g) => g.classList.remove('hit')); });
+      $('close-lobbies').addEventListener('click', stopLooking);
+      $('lobbies').addEventListener('click', (ev) => { if (ev.target === $('lobbies')) stopLooking(); });
+      addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !$('lobbies').hidden) stopLooking(); });
+      addEventListener('pageshow', (ev) => { if (ev.persisted) stopLooking(); });      // came back here from a game
       $('open-settings').addEventListener('click', () => open(false));
       $('hello').addEventListener('click', () => open(false));
       $('close-settings').addEventListener('click', () => { $('settings').hidden = true; });
