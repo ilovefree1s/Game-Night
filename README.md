@@ -8,7 +8,7 @@ A hub of party, board and card games you play together on your phones. No accoun
 | [One Mind](games/in-sync/) | 2–8 | Silent co-op: play every card in rising order with no turns and no talking. |
 | [Walled In](games/walled-in/) | 2–4 | Race a pawn across a 9×9 board, or place walls to slow everyone else down. The host can add Easy, Medium or Hard bots. |
 | [Full Moon](games/full-moon/) | 5–16 | Werewolf with secret roles on each phone. No moderator needed. |
-| [Fake It](games/fake-it/) | 3–12 | Everyone gets the same secret word except the imposter(s). One-word hints, then a single group vote. |
+| [Fake It](games/fake-it/) | 3–12 | Everyone gets the same secret word except the imposter(s). Everyone gives a one-word hint out loud and passes, then the group votes. 1 or 2 imposters. 2 points for naming one; an imposter gets 1 for each person who missed them. |
 | [Short Fuse](games/short-fuse/) | 2–12 | Pass the bomb: beat a quick challenge to send it to a random phone before the hidden fuse runs out. |
 | [Wrong Question](games/wrong-question/) | 3–12 | Everyone answers a question, but one player was secretly asked a different one. Four question styles. |
 | [Clue Crew](games/clue-crew/) | 3–10 | Co-op word guessing: everyone writes a one-word clue for the guesser, and matching clues get tossed. Points for the guesser and every clue that made it. |

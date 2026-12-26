@@ -1,6 +1,8 @@
 -- Fake It: an imposter word game for 3 to 12 players. Server-side rules for Supabase (Postgres).
 -- Safe to re-run: it rebuilds only this game's own schema (games in progress are wiped).
 -- Everyone is sent the secret word except the imposter(s), whose phones are never told what it is.
+-- One at a time, each player says a one-word clue out loud and hits Pass. After everyone has gone once, everyone votes.
+-- Points: 2 for each imposter you name. Each imposter gets 1 for every regular player who didn't name them.
 
 drop schema if exists fakeit cascade;
 create schema fakeit;
@@ -18,10 +20,11 @@ create table fakeit.rooms (
   phase         text not null default 'lobby',   -- lobby | play | vote | result
   round_no      int not null default 0,
   show_category boolean not null default true,   -- does the imposter get told the category?
+  imposters     int not null default 1,          -- 1 or 2, picked by the host (2 needs 5 players)
+  turn_order    uuid[] not null default '{}',    -- who gives a clue, in order
+  turn_no       int not null default 0,          -- whose turn it is in that list
   word_id       int,
   used_words    int[] not null default '{}',
-  starter_id    uuid,                            -- who gives the first hint
-  caller_id     uuid,                            -- who called the vote
   phase_ends_at timestamptz,
   result        jsonb,
   version       bigint not null default 0,
@@ -39,6 +42,8 @@ create table fakeit.players (
   is_imposter boolean not null default false,
   voted       boolean not null default false,
   vote_for    uuid[] not null default '{}',
+  score       int not null default 0,
+  gain        int not null default 0,            -- points from the last vote
   has_left    boolean not null default false,
   last_seen   timestamptz not null default now(),
   joined_at   timestamptz not null default now(),
@@ -117,15 +122,12 @@ begin
 end $$;
 
 -- 6 players or fewer: one imposter. 7 to 12: two.
-create function fakeit.imposter_count(n int) returns int language sql immutable as $$
-  select case when n <= 6 then 1 else 2 end
-$$;
-
 -- ---------------------------------------------------------------- game flow
 
 -- The one and only vote. Each player names as many suspects as there are imposters.
 -- The most-named players are accused; the crew wins only if that is exactly the imposters.
 -- If the vote does not single out a clear set of suspects (a tie), the imposters get away.
+-- Points don't depend on that: they go by who each person named.
 create function fakeit.resolve_vote(rid uuid) returns void language plpgsql as $$
 declare
   rm fakeit.rooms;
@@ -164,12 +166,38 @@ begin
     caught := (accused @> imps and imps @> accused);
   end if;
 
+  update fakeit.players p set gain = case
+      when p.is_imposter then (select count(*) from fakeit.players c where c.room_id = rid and c.in_game and not c.is_imposter
+                                 and not c.has_left and not (c.voted and p.id = any (c.vote_for)))
+      when p.voted then 2 * (select count(*) from unnest(p.vote_for) t where t = any (imps))
+      else 0 end
+   where p.room_id = rid and p.in_game;
+  update fakeit.players set score = score + gain where room_id = rid and in_game;
+
   update fakeit.rooms set phase = 'result', phase_ends_at = null,
     result = jsonb_build_object(
       'word', w.word, 'category', w.category, 'imposters', to_jsonb(imps),
       'accused', to_jsonb(coalesce(accused, '{}'::uuid[])), 'tie', tie, 'crew_wins', caught,
       'votes', votes, 'tally', tally)
   where id = rid;
+end $$;
+
+-- On to the next clue. Anyone who has left is passed over. After the last one, the vote opens by itself.
+create function fakeit.next_turn(rid uuid) returns void language plpgsql as $$
+declare rm fakeit.rooms;
+begin
+  select * into rm from fakeit.rooms where id = rid;
+  loop
+    rm.turn_no := rm.turn_no + 1;
+    exit when rm.turn_no > coalesce(array_length(rm.turn_order, 1), 0)
+      or exists (select 1 from fakeit.players where id = rm.turn_order[rm.turn_no] and not has_left);
+  end loop;
+  if rm.turn_no <= coalesce(array_length(rm.turn_order, 1), 0) then
+    update fakeit.rooms set turn_no = rm.turn_no where id = rid;
+  else
+    update fakeit.players set voted = false, vote_for = '{}' where room_id = rid;
+    update fakeit.rooms set turn_no = rm.turn_no, phase = 'vote', phase_ends_at = now() + interval '90 seconds' where id = rid;
+  end if;
 end $$;
 
 create function fakeit.tick(rid uuid) returns void language plpgsql as $$
@@ -181,6 +209,10 @@ begin
                   where id = rm.host_id and not has_left and last_seen > now() - interval '20 seconds') then
     perform fakeit.pick_host(rid);
     if (select host_id from fakeit.rooms where id = rid) is distinct from rm.host_id then changed := true; end if;
+  end if;
+  if rm.phase = 'play' and not exists (select 1 from fakeit.players where id = rm.turn_order[rm.turn_no] and not has_left) then
+    perform fakeit.next_turn(rid);
+    changed := true;
   end if;
   if rm.phase = 'vote' and (now() >= rm.phase_ends_at or not exists (
        select 1 from fakeit.players where room_id = rid and in_game and not has_left and not voted and fakeit.connected(last_seen))) then
@@ -201,14 +233,15 @@ begin
   select * into rm from fakeit.rooms where id = rid;
   select * into me from fakeit.players where id = pid;
   select * into w from fakeit.words where id = rm.word_id;
-  select count(*) into n from fakeit.players where room_id = rid and in_game;
+  select count(*) into n from fakeit.players where room_id = rid and in_game and is_imposter;
   return jsonb_build_object(
     'now', fakeit.ms(clock_timestamp()),
     'me', pid,
     'room', jsonb_build_object(
       'id', rm.id, 'code', rm.code, 'phase', rm.phase, 'version', rm.version, 'round_no', rm.round_no,
-      'host_id', rm.host_id, 'show_category', rm.show_category, 'starter_id', rm.starter_id, 'caller_id', rm.caller_id,
-      'imposters', case when rm.phase = 'lobby' then null else fakeit.imposter_count(n) end,
+      'host_id', rm.host_id, 'show_category', rm.show_category, 'want', rm.imposters,
+      'turn_order', case when rm.phase = 'play' then to_jsonb(rm.turn_order) end, 'turn_no', rm.turn_no,
+      'imposters', case when rm.phase = 'lobby' then null else n end,
       'phase_ends_at', case when rm.phase_ends_at is null then null else fakeit.ms(rm.phase_ends_at) end,
       'result', case when rm.phase = 'result' then rm.result end),
     'my', jsonb_build_object(
@@ -219,7 +252,7 @@ begin
     'players', (
       select coalesce(jsonb_agg(jsonb_build_object(
         'id', p.id, 'nickname', p.nickname, 'slot', p.slot, 'in_game', p.in_game,
-        'connected', fakeit.connected(p.last_seen), 'voted', p.voted
+        'connected', fakeit.connected(p.last_seen), 'left', p.has_left, 'voted', p.voted, 'score', p.score, 'gain', case when rm.phase = 'result' then p.gain end
       ) order by p.joined_at, p.id), '[]'::jsonb)
       from fakeit.players p where p.room_id = rid and (not p.has_left or p.in_game)));
 end $$;
@@ -316,6 +349,19 @@ begin
   return fakeit.state(a.rid, a.pid);
 end $$;
 
+create or replace function public.fakeit_set_imposters(p_code text, p_token uuid, p_count int) returns jsonb
+language plpgsql security definer set search_path = fakeit, public, pg_temp as $$
+declare a record; rm fakeit.rooms;
+begin
+  a := fakeit.auth(p_code, p_token);
+  select * into rm from fakeit.rooms where id = a.rid for update;
+  if rm.host_id is distinct from a.pid then raise exception 'Only the host can change settings.'; end if;
+  if rm.phase in ('play', 'vote') then raise exception 'Settings can only be changed between rounds.'; end if;
+  if p_count in (1, 2) then update fakeit.rooms set imposters = p_count where id = a.rid; end if;
+  perform fakeit.bump(a.rid);
+  return fakeit.state(a.rid, a.pid);
+end $$;
+
 -- Deals a new secret word and picks the imposter(s). Works from the lobby or straight after a result.
 create or replace function public.fakeit_start_round(p_code text, p_token uuid) returns jsonb
 language plpgsql security definer set search_path = fakeit, public, pg_temp as $$
@@ -325,6 +371,8 @@ declare
   n int;
   k int;
   wid int;
+  ord uuid[];
+  f int;
 begin
   a := fakeit.auth(p_code, p_token);
   select * into rm from fakeit.rooms where id = a.rid for update;
@@ -333,7 +381,7 @@ begin
   select count(*) into n from fakeit.players where room_id = a.rid and not has_left and fakeit.connected(last_seen);
   if n < 3 then raise exception 'You need at least 3 players to start.'; end if;
   n := least(n, 12);
-  k := fakeit.imposter_count(n);
+  k := case when n >= 5 then rm.imposters else 1 end;                      -- two fakers need at least 5 players
 
   select id into wid from fakeit.words where id <> all (rm.used_words) order by random() limit 1;
   if wid is null then
@@ -342,35 +390,39 @@ begin
   end if;
   if wid is null then raise exception 'No words are loaded. Run the words SQL.'; end if;
 
-  update fakeit.players set in_game = false, is_imposter = false, voted = false, vote_for = '{}' where room_id = a.rid;
+  update fakeit.players set in_game = false, is_imposter = false, voted = false, vote_for = '{}', gain = 0 where room_id = a.rid;
   update fakeit.players set in_game = true where id in (
     select id from fakeit.players
      where room_id = a.rid and not has_left and fakeit.connected(last_seen) order by joined_at, id limit 12);
   update fakeit.players set is_imposter = true where id in (
     select id from fakeit.players where room_id = a.rid and in_game order by random() limit k);
 
+  -- around the group once, starting with someone at random
+  select array_agg(id order by joined_at, id) into ord from fakeit.players where room_id = a.rid and in_game;
+  f := 1 + floor(random() * array_length(ord, 1))::int;
+  ord := ord[f:] || ord[:f - 1];
+
   update fakeit.rooms set phase = 'play', round_no = round_no + 1, word_id = wid, used_words = rm.used_words || wid,
-    starter_id = (select id from fakeit.players where room_id = a.rid and in_game order by random() limit 1),
-    caller_id = null, result = null, phase_ends_at = null
+    turn_order = ord, turn_no = 1, result = null, phase_ends_at = null
   where id = a.rid;
   perform fakeit.bump(a.rid);
   return fakeit.state(a.rid, a.pid);
 end $$;
 
--- Any player can call the vote, but the group only gets one per round.
-create or replace function public.fakeit_call_vote(p_code text, p_token uuid) returns jsonb
+-- Clue given: pass it on. The host can also pass for someone who's stuck.
+create or replace function public.fakeit_pass(p_code text, p_token uuid, p_round int, p_turn int) returns jsonb
 language plpgsql security definer set search_path = fakeit, public, pg_temp as $$
-declare a record; rm fakeit.rooms; me fakeit.players;
+declare a record; rm fakeit.rooms;
 begin
   a := fakeit.auth(p_code, p_token);
   select * into rm from fakeit.rooms where id = a.rid for update;
-  select * into me from fakeit.players where id = a.pid;
-  if rm.phase = 'vote' then return fakeit.state(a.rid, a.pid); end if;     -- someone else just called it
-  if rm.phase <> 'play' then raise exception 'There is no round to vote on.'; end if;
-  if not me.in_game then raise exception 'Only players in this round can call the vote.'; end if;
-  update fakeit.players set voted = false, vote_for = '{}' where room_id = a.rid;
-  update fakeit.rooms set phase = 'vote', caller_id = a.pid, phase_ends_at = now() + interval '90 seconds' where id = a.rid;
-  perform fakeit.bump(a.rid);
+  if rm.phase = 'play' and rm.round_no = p_round and rm.turn_no = p_turn then       -- anything else is a late or double tap
+    if a.pid is distinct from rm.turn_order[rm.turn_no] and a.pid is distinct from rm.host_id then
+      raise exception 'It''s not your turn yet.';
+    end if;
+    perform fakeit.next_turn(a.rid);
+    perform fakeit.bump(a.rid);
+  end if;
   return fakeit.state(a.rid, a.pid);
 end $$;
 
@@ -392,7 +444,7 @@ begin
   if not me.in_game then raise exception 'Only players in this round can vote.'; end if;
   if jsonb_typeof(p_targets) is distinct from 'array' then raise exception 'Pick who you think the imposter is.'; end if;
   select coalesce(array_agg(distinct x::uuid), '{}') into t from jsonb_array_elements_text(p_targets) x;
-  select fakeit.imposter_count(count(*)::int) into k from fakeit.players where room_id = a.rid and in_game;
+  select count(*) into k from fakeit.players where room_id = a.rid and in_game and is_imposter;
   if coalesce(array_length(t, 1), 0) <> k then
     raise exception 'Pick exactly % player%.', k, case when k = 1 then '' else 's' end;
   end if;
@@ -413,8 +465,8 @@ begin
   a := fakeit.auth(p_code, p_token);
   select * into rm from fakeit.rooms where id = a.rid for update;
   if rm.host_id is distinct from a.pid then raise exception 'Only the host can do that.'; end if;
-  update fakeit.players set in_game = false, is_imposter = false, voted = false, vote_for = '{}' where room_id = a.rid;
-  update fakeit.rooms set phase = 'lobby', word_id = null, starter_id = null, caller_id = null, result = null,
+  update fakeit.players set in_game = false, is_imposter = false, voted = false, vote_for = '{}', score = 0, gain = 0 where room_id = a.rid;
+  update fakeit.rooms set phase = 'lobby', word_id = null, turn_order = '{}', turn_no = 0, result = null,
     phase_ends_at = null where id = a.rid;
   perform fakeit.bump(a.rid);
   return fakeit.state(a.rid, a.pid);

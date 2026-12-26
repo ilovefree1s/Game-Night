@@ -5,7 +5,7 @@
 }
 .logo span { background: none; transform: rotate(-4deg); border: 3px solid #ff3d7f; box-shadow: 0 0 18px #ff3d7f, inset 0 0 16px rgba(255, 61, 127, 0.55); color: #ffe6ef; text-shadow: 0 0 6px #fff, 0 0 16px #ff3d7f; }
 .mix { color: #fff; text-shadow: var(--text-glow); }
-.row, .steps, .note, .reveal, .tally li { background: var(--glass); border: 1.5px solid var(--glass-line); }
+.row, .turn, .note, .reveal, .tally li { background: var(--glass); border: 1.5px solid var(--glass-line); }
 .pickable .row.on, .row.was-imposter { background: rgba(40, 4, 18, 0.75); border-color: var(--neon); box-shadow: 0 0 14px var(--neon), inset 0 0 12px rgba(255, 61, 127, 0.45); }
 .face { border-color: rgba(255, 255, 255, 0.85); }
 .tag { background: rgba(255, 255, 255, 0.1); color: var(--muted); }
@@ -27,10 +27,10 @@
 .secret.imposter .cat, .secret.imposter .small { color: #f3c6d6; }
 .motto { text-shadow: 0 0 10px #ff3d7f; }
 
-/* calling the vote */
-.btn.danger { background: var(--glass); color: #fff; border: 3px solid var(--neon); box-shadow: var(--glow); text-shadow: var(--text-glow); }
-.btn.danger:active:not(:disabled) { transform: scale(0.98); box-shadow: var(--glow-hot); }
-.btn.danger.armed { background: #ff3d7f; color: #fff; box-shadow: 0 0 40px #ff3d7f, 0 0 80px rgba(255, 61, 127, 0.6); text-shadow: none; }
+/* whose turn */
+.turn h2 { font-family: var(--tube); }
+.turn.me { border: 3px solid var(--neon); box-shadow: var(--glow); } .turn.me h2 { text-shadow: var(--text-glow); }
+.row.now { border-color: var(--sun); box-shadow: 0 0 12px rgba(255, 212, 71, 0.5); }
 
 /* result */
 .verdict { background: var(--glass); color: #fff; border: 3px solid var(--c); box-shadow: 0 0 20px var(--c), inset 0 0 16px color-mix(in srgb, var(--c) 45%, transparent); }

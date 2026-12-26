@@ -76,6 +76,8 @@
   const sfx = {
     tap: () => tone(520, 0, 0.07),
     deal: () => { [392, 523, 659].forEach((f, i) => tone(f, i * 0.09, 0.2)); },
+    pass: () => { tone(620, 0, 0.06); tone(820, 0.06, 0.08); },
+    turn: () => { tone(660, 0, 0.1); tone(990, 0.1, 0.12); tone(1320, 0.22, 0.2); },
     alarm: () => { for (let i = 0; i < 3; i++) { tone(740, i * 0.22, 0.12, 'square', 0.07); tone(560, i * 0.22 + 0.11, 0.12, 'square', 0.07); } },
     win: () => { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.4)); },
     lose: () => { tone(330, 0, 0.3, 'sawtooth', 0.06); tone(220, 0.22, 0.5, 'sawtooth', 0.06); },
@@ -91,11 +93,11 @@
   let busy = false; let again = false; let offline = false; let channel = null;
   let openLobby = null;
   let picks = [];                     // who I'm accusing, before I lock it in
-  let armed = false; let armTimer = 0; // "call the vote" needs a second tap
   let revoting = false;               // changing a vote I already locked in
 
   const player = (id) => (S && S.players.find((p) => p.id === id)) || { nickname: 'Someone', slot: 0 };
   const isHost = () => S && S.room.host_id === S.me;
+  const myTurn = (st = S) => st.room.phase === 'play' && st.room.turn_order[st.room.turn_no - 1] === st.me;
   const serverNow = () => Date.now() + offset;
   const inGame = () => S.players.filter((p) => p.in_game);
   const face = (p, cls = '') => `<span class="face ${cls}" style="--c:${COLORS[p.slot % 12]}">${esc((p.nickname || '?').trim().charAt(0).toUpperCase())}</span>`;
@@ -153,10 +155,13 @@
 
   function react(prev, next) {
     const a = prev && prev.room; const b = next.room;
+    if (a && b.phase === 'play' && a.round_no === b.round_no && a.turn_no !== b.turn_no) {
+      if (myTurn(next)) { sfx.turn(); if (navigator.vibrate) navigator.vibrate([80, 60, 160]); } else sfx.pass();
+    }
     if (a && a.phase === b.phase && a.round_no === b.round_no) return;
-    picks = []; armed = false; revoting = false;
+    picks = []; revoting = false;
     if (!a) return;
-    if (b.phase === 'play') sfx.deal();
+    if (b.phase === 'play') { sfx.deal(); if (myTurn(next) && navigator.vibrate) navigator.vibrate([80, 60, 160]); }
     if (b.phase === 'vote') { sfx.alarm(); if (navigator.vibrate) navigator.vibrate([100, 60, 100]); }
     if (b.phase === 'result') {
       const iWasImposter = b.result.imposters.includes(next.me);
@@ -179,10 +184,11 @@
       <details class="how"><summary>How to play</summary>
         <ol>
           <li>Everyone gets the same <b>secret word</b> on their phone. The imposter gets nothing but "fake it til you make it".</li>
-          <li>Go around the room. Each person says <b>one word</b> that hints they know the secret, without giving it away.</li>
+          <li>You go one at a time. On your turn, say <b>one word</b> out loud that hints you know the secret, without giving it away. Then hit <b>Pass</b>.</li>
           <li>The imposter has to bluff a hint that sounds right.</li>
-          <li>Any player can hit <b>Call the vote</b>, but the group only gets <b>one vote</b>. Call it too early and you're guessing.</li>
-          <li>6 players or fewer: one imposter. 7 to 12: two, and you must catch both.</li>
+          <li>Once everyone has gone, the vote opens. Talk it over and pick who you think is faking.</li>
+          <li>Voting for the right imposter is <b>2</b> points. The imposter gets <b>1</b> point for each person who didn't vote for them.</li>
+          <li>The host picks 1 or 2 imposters. With 2, you vote for two people. Points add up round after round.</li>
         </ol>
       </details>
       <button class="link" data-act="mute">${muted ? 'Sound is off' : 'Sound is on'}</button>
@@ -263,16 +269,19 @@
   const imposterWord = (k) => (k === 1 ? 'imposter' : 'imposters');
 
   // ------------------------------------------------------------------ screens
+  const impsHtml = (n) => { const k = n >= 5 ? S.room.want : 1;
+    return `<div class="opt"><span>Imposters</span><div class="seg" role="group">${[1, 2].map((v) => `<button class="${k === v ? 'on' : ''}" data-imps="${v}" aria-pressed="${k === v}" ${v === 2 && n < 5 ? 'disabled' : ''}>${v}</button>`).join('')}</div>${n < 5 ? '<small class="dim">You need 5 players for two imposters.</small>' : ''}</div>`; };
   function lobbyHtml() {
     const r = S.room; const host = isHost();
     const n = Math.min(S.players.filter((p) => p.connected).length, 12);
-    const k = n <= 6 ? 1 : 2;
+    const k = n >= 5 ? r.want : 1;
     return `<p class="eyebrow">Lobby open</p>
       <h1>${host ? 'Get everyone in' : "You're in"}</h1>
       <p class="dim">Everyone else opens this page, types a name and taps <b>Join lobby</b>. 3 to 12 players.</p>
       <button class="link" data-act="share">Share the link</button>
       <h3>Players <span>${S.players.length}</span></h3>
       ${roster(S.players, { mark: (p) => (p.id === r.host_id ? '<span class="tag host">Host</span>' : '') })}
+      ${host ? impsHtml(n) : ''}
       <p class="mix">${n < 3 ? 'You need at least 3 players.' : `${n} players: ${k} ${imposterWord(k)}.`}</p>
       ${host ? `
         <button class="toggle ${r.show_category ? 'on' : ''}" data-act="hint" role="switch" aria-checked="${r.show_category}">
@@ -281,27 +290,27 @@
       : `<p class="dim center">Waiting for <b>${esc(player(r.host_id).nickname)}</b> to deal the word…</p>`}`;
   }
 
+  // Whose clue it is. Everyone goes once, then the vote opens by itself.
   function playHtml() {
-    const r = S.room; const my = S.my; const k = r.imposters;
-    if (!my.in_game) return `<h1>Round ${r.round_no} is on</h1><p class="dim">You joined after the word was dealt, so you're watching this one.</p>${roster(inGame())}`;
-    return `<p class="eyebrow">Keep your screen to yourself</p>
-      <h1>${k === 1 ? 'One of you is faking' : 'Two of you are faking'}</h1>
+    const r = S.room; const my = S.my; const k = r.imposters; const now = player(r.turn_order[r.turn_no - 1]); const mine = myTurn();
+    const order = r.turn_order.map(player);
+    const list = roster(order, { cls: (p) => (p.id === now.id ? 'now' : order.indexOf(p) < r.turn_no - 1 ? 'done' : ''),
+      mark: (p) => { const i = order.indexOf(p) + 1; return p.left ? '<span class="tag">left</span>' : i < r.turn_no ? '<span class="tag">done</span>' : i === r.turn_no ? '<span class="tag host">Now</span>' : i === r.turn_no + 1 ? '<span class="tag">next</span>' : ''; } });
+    const turn = `<div class="turn ${mine ? 'me' : ''}">${face(now, 'big')}<h2 class="who">${esc(now.nickname)}<span>${mine ? ', your turn' : "'s turn"}</span></h2><p class="dim">${mine ? 'Say one word out loud, then hit Pass.' : 'Listen for their one word.'}</p></div>`;
+    if (!my.in_game) return `<h1>Round ${r.round_no} is on</h1><p class="dim">You joined after the word was dealt, so you're watching this one.</p>${turn}${list}`;
+    return `<p class="eyebrow">${k === 1 ? 'One of you is faking' : 'Two of you are faking'}</p>
+      ${turn}
       <button class="card-back" data-peek="1"><span>🤫</span><b>Hold to see your word</b></button>
-      <div class="steps">
-        <p><b>${r.starter_id === S.me ? 'You start' : esc(player(r.starter_id).nickname) + ' starts'}.</b> Go around the room: say <b>one word</b> that shows you know the secret, without giving it away.</p>
-      </div>
-      <h3>In this round <span>${inGame().length}</span></h3>
-      ${roster(inGame(), { mark: (p) => (p.id === r.starter_id ? '<span class="tag host">Starts</span>' : '') })}
-      <div class="call">
-        <button class="btn danger ${armed ? 'armed' : ''}" data-act="call">${armed ? 'Tap again to call it' : 'Call the vote'}</button>
-        <p class="dim center">${armed ? 'Sure? This is the only vote the group gets.' : 'Anyone can call it. You only get <b>one vote</b>, so don\'t waste it.'}</p>
-      </div>`;
+      <h3>Clue ${r.turn_no} of ${order.length}</h3>
+      ${list}
+      ${isHost() && !mine ? '<button class="link" data-act="skip">Skip their turn</button>' : ''}`;
   }
+  const passBtn = () => '<button class="btn primary pass" data-act="pass">Pass</button>';
 
   function voteHtml() {
     const r = S.room; const my = S.my; const k = r.imposters;
     const all = inGame(); const done = all.filter((p) => p.voted).length;
-    const head = `<p class="eyebrow">${esc(player(r.caller_id).nickname)} called the vote</p><h1>${k === 1 ? "Who's the imposter?" : 'Who are the imposters?'}</h1>`;
+    const head = `<p class="eyebrow">Everyone has gone. Time to vote</p><h1>${k === 1 ? "Who's the imposter?" : 'Who are the imposters?'}</h1>`;
     const foot = `<p class="dim center">${done} of ${all.length} have voted</p>`;
     if (!my.in_game) return `${head}<p class="dim">You're watching this round.</p>${roster(all, { mark: (p) => (p.voted ? '<span class="tag">voted</span>' : '') })}${foot}`;
     if (my.voted && !revoting) {
@@ -318,7 +327,6 @@
     const r = S.room; const res = r.result; const k = res.imposters.length;
     const names = (ids) => ids.map((id) => esc(player(id).nickname)).join(' and ');
     const iWas = res.imposters.includes(S.me);
-    const votesFor = (id) => (res.tally.find((t) => t.player_id === id) || { votes: 0 }).votes;
     return `<div class="verdict ${res.crew_wins ? 'caught' : 'escaped'}">
         <p class="eyebrow">${res.crew_wins ? 'Caught!' : res.tie ? 'Split vote' : 'Wrong call'}</p>
         <h1>${res.crew_wins ? `The ${imposterWord(k)} ${k === 1 ? 'is' : 'are'} busted` : `The ${imposterWord(k)} got away`}</h1>
@@ -330,13 +338,15 @@
       </div>
       ${res.tie ? '<p class="dim center">The vote didn\'t single anyone out, so nobody was accused.</p>'
         : `<p class="dim center">The group accused <b>${names(res.accused)}</b>.</p>`}
-      <h3>Votes received</h3>
-      ${roster([...inGame()].sort((a, b) => votesFor(b.id) - votesFor(a.id)), {
+      <h3>Points <span>This round · Total</span></h3>
+      ${roster([...inGame()].sort((a, b) => b.score - a.score || b.gain - a.gain), {
         cls: (p) => (res.imposters.includes(p.id) ? 'was-imposter' : ''),
-        mark: (p) => `${res.imposters.includes(p.id) ? '<span class="tag bad">Imposter</span>' : ''}<span class="count">${votesFor(p.id)}</span>` })}
+        mark: (p) => `${res.imposters.includes(p.id) ? '<span class="tag bad">Imposter</span>' : ''}<span class="gain ${p.gain ? '' : 'zero'}">${p.gain ? '+' + p.gain : '0'}</span><span class="count">${p.score}</span>` })}
+      <p class="dim center">${k === 1 ? '2 points for naming the imposter. The imposter gets 1 for each person who missed them.' : '2 points for each imposter you named. Imposters get 1 for each person who missed them.'}</p>
       <h3>Who accused whom</h3>
       <ul class="tally">${res.votes.length ? res.votes.map((v) => `<li><span>${esc(player(v.voter_id).nickname)}</span><i>→</i><b>${names(v.targets)}</b></li>`).join('') : '<li>Nobody voted.</li>'}</ul>
-      ${isHost() ? '<button class="btn primary" data-act="start">New word, new round</button><button class="link" data-act="lobby">Back to the lobby</button>'
+      ${isHost() ? impsHtml(Math.min(S.players.filter((p) => p.connected && !p.left).length, 12)) : ''}
+      ${isHost() ? '<button class="btn primary" data-act="start">New word, new round</button><button class="link" data-act="lobby">Back to the lobby (points start over)</button>'
         : `<p class="dim center">Waiting for <b>${esc(player(r.host_id).nickname)}</b> to deal the next word…</p>`}`;
   }
 
@@ -371,7 +381,7 @@
     screen('game:' + ph + ':' + S.room.round_no, '<div id="r-top"></div><section><div id="r-main"></div></section><div id="r-foot"></div>');
     patch('r-top', topbar());
     patch('r-main', ({ lobby: lobbyHtml, play: playHtml, vote: voteHtml, result: resultHtml }[ph])());
-    patch('r-foot', ph === 'vote' && S.my.in_game ? '<button class="peek-btn" data-peek="1">Hold to see your word</button>' : '');
+    patch('r-foot', myTurn() ? passBtn() : ph === 'vote' && S.my.in_game ? '<button class="peek-btn" data-peek="1">Hold to see your word</button>' : '');
   }
 
   setInterval(() => {
@@ -398,11 +408,12 @@
       else picks = k === 1 ? [d.pick] : [...picks, d.pick].slice(-k);
       render(); return;
     }
+    if (d.imps) { sfx.tap(); act('fakeit_set_imposters', { p_count: Number(d.imps) }); return; }
     switch (d.act) {
-      case 'call':
-        if (!armed) { armed = true; sfx.tap(); clearTimeout(armTimer); armTimer = setTimeout(() => { armed = false; render(); }, 4000); render(); }
-        else { clearTimeout(armTimer); armed = false; act('fakeit_call_vote', {}, b); }
-        break;
+      case 'pass': sfx.pass(); act('fakeit_pass', { p_round: S.room.round_no, p_turn: S.room.turn_no }, b); break;
+      case 'skip':
+        if (!d.sure) { d.sure = '1'; const was = b.textContent; b.textContent = 'Tap again to skip them'; setTimeout(() => { if (b.isConnected) { delete d.sure; b.textContent = was; } }, 2500); break; }
+        sfx.tap(); act('fakeit_pass', { p_round: S.room.round_no, p_turn: S.room.turn_no }, b); break;
       case 'lock': sfx.tap(); if (await act('fakeit_vote', { p_targets: picks }, b)) { revoting = false; render(); } break;
       case 'revote': sfx.tap(); picks = [...S.my.vote_for]; revoting = true; render(); break;
       case 'hint': sfx.tap(); act('fakeit_set_category_hint', { p_on: !S.room.show_category }); break;

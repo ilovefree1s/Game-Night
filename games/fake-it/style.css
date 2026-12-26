@@ -41,8 +41,6 @@ h3 { display: flex; justify-content: space-between; font-size: 12px; letter-spac
 .btn { display: block; width: 100%; padding: 16px; border-radius: 16px; font-weight: 800; font-size: 19px; text-align: center; border: 2.5px solid var(--ink); box-shadow: 0 5px 0 var(--ink); transition: transform 0.08s, box-shadow 0.08s, opacity 0.15s; }
 .btn.primary { background: var(--sun); }
 .btn.danger { background: var(--hot); color: var(--hot-ink); }
-.btn.danger.armed { background: var(--ink); color: var(--sun); animation: wiggle 0.35s; }
-@keyframes wiggle { 25% { transform: rotate(-1.5deg); } 75% { transform: rotate(1.5deg); } }
 .btn:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
 .btn:disabled { opacity: 0.45; box-shadow: 0 5px 0 rgba(43, 27, 61, 0.35); }
 .chip { min-width: 40px; min-height: 40px; padding: 6px 12px; border-radius: 999px; background: rgba(43, 27, 61, 0.08); font-size: 15px; }
@@ -93,13 +91,20 @@ input:focus { outline: none; border-color: var(--blue); }
 .count { flex: none; min-width: 28px; text-align: right; font-weight: 900; font-size: 20px; font-variant-numeric: tabular-nums; }
 
 /* the secret */
-.card-back { display: grid; place-items: center; align-content: center; gap: 6px; height: 190px; border-radius: 22px; border: 2.5px solid var(--ink); box-shadow: 0 6px 0 var(--ink);
+.card-back { display: grid; place-items: center; align-content: center; gap: 6px; height: 150px; border-radius: 22px; border: 2.5px solid var(--ink); box-shadow: 0 6px 0 var(--ink);
   background: repeating-linear-gradient(-45deg, var(--blue), var(--blue) 14px, #2460d3 14px, #2460d3 28px); color: #fff; user-select: none; -webkit-user-select: none; touch-action: none; }
 .card-back span { font-size: 54px; }
 .card-back b { letter-spacing: 0.08em; text-transform: uppercase; font-size: 15px; }
 .card-back:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--ink); }
-.steps { background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 12px 14px; }
-.call { display: grid; gap: 8px; margin-top: 6px; }
+.turn { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 14px; padding: 12px 14px; border-radius: 18px; background: var(--panel); border: 2px solid var(--line); }
+.turn .face { grid-row: 1 / 3; } .turn h2 { align-self: end; } .turn p { align-self: start; } 
+.turn h2 { font-size: 26px; line-height: 1.15; font-weight: 400; }
+.face.big { width: 62px; height: 62px; font-size: 28px; }
+.row.done { opacity: 0.5; }
+.gain { flex: none; min-width: 34px; text-align: right; font-weight: 800; font-size: 18px; color: var(--good); font-variant-numeric: tabular-nums; } .gain.zero { color: var(--dim); }
+.btn.pass { pointer-events: auto; max-width: 488px; }
+.opt { display: grid; gap: 6px; } .opt > span { font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); font-weight: 800; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; } .seg button { padding: 11px 4px; border-radius: 11px; font-size: 17px; } .seg button:disabled { opacity: 0.35; }
 .note { background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 14px; text-align: center; }
 #r-foot:empty { display: none; }
 #r-foot { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); display: flex; justify-content: center; pointer-events: none; background: linear-gradient(transparent, var(--bg) 45%); }
