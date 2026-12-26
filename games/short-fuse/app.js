@@ -118,7 +118,7 @@
   let openLobby = null;
   let litAt = 0;                      // when this phone saw the current bomb get lit (only drives the tick speed)
   let ch = null;                      // the challenge between me and getting rid of the bomb
-  let stage = '';                     // 'challenge' | 'throw' | 'thrown'
+  let stage = '';                     // 'challenge' | 'thrown'
   let lockUntil = 0; let lastKind = '';
 
   const player = (id) => (S && S.players.find((p) => p.id === id)) || { nickname: 'Someone', slot: 0 };
@@ -239,32 +239,23 @@
     return `<div class="hot"><p class="eyebrow">You have the bomb</p><p class="task">${task}</p><div class="play-area" id="play-area">${area}</div></div>`;
   }
 
-  // Who I'm allowed to throw it to: anyone still in, but not straight back to whoever gave it to me.
-  function targets() {
-    const others = alive().filter((p) => p.id !== S.me);
-    return others.length > 1 ? others.filter((p) => p.id !== S.room.prev_holder_id) : others;
-  }
-  function throwHtml() {
-    const t = targets(); const back = alive().length > 2 ? S.room.prev_holder_id : null;
-    const list = alive().filter((p) => p.id !== S.me);
-    return `<div class="hot"><p class="eyebrow">${stage === 'thrown' ? 'Throwing…' : 'Get rid of it'}</p><p class="task">Throw it to…</p>
-      <div class="play-area"><div class="targets ${list.length <= 3 ? 'few' : ''}">${list.map((p) => `<button class="target" data-throw="${p.id}" ${p.id === back || stage === 'thrown' ? 'disabled' : ''}>${face(p)}<span>${esc(p.nickname)}${p.id === back ? ' (no tag-backs)' : ''}</span></button>`).join('')}</div></div></div>`;
-  }
+  // Beat the challenge and it flies to a random player who's still in (the server picks who).
+  const throwHtml = () => `<div class="hot"><p class="eyebrow">Got rid of it</p><p class="task">Who gets it?</p>
+      <div class="play-area"><div class="flying">${BOMB('beat')}</div></div></div>`;
 
   function wrong() {
     lockUntil = Date.now() + 900; sfx.bad(); buzz(80);
     const el = $('#play-area'); if (el) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
   }
-  function solved() {
-    sfx.good();
-    const t = targets();
-    if (t.length === 1) throwTo(t[0].id); else { stage = 'throw'; render(); }
-  }
-  async function throwTo(id) {
-    if (stage === 'thrown') return;
+  function solved() { sfx.good(); throwIt(); }
+  async function throwIt() {
     stage = 'thrown'; render();
-    const ok = await act('bomb_pass', { p_target: id });
-    if (!ok && holding()) { stage = 'throw'; render(); }
+    const others = alive().filter((p) => p.id !== S.me);
+    const pool = others.length > 1 ? others.filter((p) => p.id !== S.room.prev_holder_id) : others;
+    if (!pool.length) return;
+    const passes = S.room.passes;
+    const ok = await act('bomb_pass', { p_target: pool[rnd(pool.length)].id });
+    if (!ok && holding() && S.room.passes === passes) setTimeout(() => { if (holding() && S.room.passes === passes && stage === 'thrown') throwIt(); }, 500);
   }
   function challengeTap(v) {
     if (!ch || stage !== 'challenge' || Date.now() < lockUntil) return;
@@ -292,10 +283,10 @@
       <details class="how"><summary>How to play</summary>
         <ol>
           <li>A lit bomb lands on <b>one phone</b>. That phone turns red and starts ticking.</li>
-          <li>To get rid of it, beat a <b>quick challenge</b>: tap it, cut the right wire, do the sum… then throw it to another player.</li>
-          <li>No throwing it straight back to whoever gave it to you.</li>
+          <li>To get rid of it, beat a <b>quick challenge</b>: tap it, cut the right wire, do the sum… and it flies to a <b>random player</b>.</li>
+          <li>It never goes straight back to whoever gave it to you, unless only two are left.</li>
           <li>Nobody knows how long the fuse is. Whoever is holding it when it <b>blows</b> is out.</li>
-          <li>Last one standing wins. (Or play a set number of rounds: fewest blow-ups wins.)</li>
+          <li>Last one standing wins. (Or play a set number of rounds: fewest blow-ups wins. If it's a tie, the tied players keep going: blow up and you're out.)</li>
         </ol>
       </details>
       <button class="link" data-act="mute">${muted ? 'Sound is off' : 'Sound is on'}</button>
@@ -341,6 +332,7 @@
     const r = S.room;
     if (r.phase === 'lobby') return 'Lobby';
     if (r.phase === 'over') return 'Game over';
+    if (r.tiebreak) return 'Tiebreaker';
     return r.mode === 'rounds' ? `Round ${r.round_no} of ${r.rounds_total}` : `Round ${r.round_no}`;
   }
   const topbar = () => `<header class="topbar">
@@ -353,8 +345,9 @@
     return `<ul class="roster">${list.map((p) => `<li class="row ${opts.cls ? opts.cls(p) : ''}">${face(p)}<span class="who">${esc(p.nickname)}${p.id === S.me ? ' <em>(you)</em>' : ''}</span>${opts.mark ? opts.mark(p) : ''}${p.connected ? '' : '<span class="tag">away</span>'}</li>`).join('')}</ul>`;
   }
   const strikes = (p) => (p.strikes ? `<span class="count">💥 ${p.strikes}</span>` : '');
-  const scoreMark = (p) => (S.room.mode === 'last' ? (p.alive ? '' : '<span class="tag bad">Out</span>') : strikes(p));
-  const scoreCls = (p) => (S.room.mode === 'last' && !p.alive ? 'out' : '');
+  const knockout = () => S.room.mode === 'last' || !!S.room.tiebreak;      // blow up and you're out
+  const scoreMark = (p) => (S.room.mode === 'last' ? '' : strikes(p)) + (knockout() && !p.alive ? '<span class="tag bad">Out</span>' : '');
+  const scoreCls = (p) => (knockout() && !p.alive ? 'out' : '');
   const seg = (name, cur, opts) => `<div class="seg" role="group">${opts.map(([v, label]) => `<button class="${String(cur) === String(v) ? 'on' : ''}" data-opt="${name}" data-val="${v}" aria-pressed="${String(cur) === String(v)}">${label}</button>`).join('')}</div>`;
   const FUSE = { short: 'Short fuse', medium: 'Medium fuse', long: 'Long fuse' };
 
@@ -378,6 +371,13 @@
   }
 
   function countdownHtml() {
+    if (S.room.tiebreak) {
+      const t = alive(); const names = t.map((p) => esc(p.nickname)); const inIt = t.some((p) => p.id === S.me);
+      return `<div class="stage"><p class="eyebrow">Tiebreaker${inIt ? " · you're in it" : ''}</p>
+        <div class="big-num" id="count">3</div>
+        <h1>${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}</h1>
+        <p class="dim">Blow up and you're out. Last one standing wins.</p></div>`;
+    }
     return `<div class="stage"><p class="eyebrow">${me().in_game && me().alive ? 'Get ready' : 'Watching'}</p>
       <div class="big-num" id="count">3</div>
       <p class="dim">The bomb is about to land on someone…</p></div>`;
@@ -391,14 +391,14 @@
         <p class="eyebrow">${playing ? (r.prev_holder_id === S.me ? 'Phew. For now.' : 'Stay ready') : m.in_game ? "You're out" : 'Watching'}</p>
         <h1>${esc(h.nickname)} has the bomb</h1>
         <p class="dim passes">${r.passes} pass${r.passes === 1 ? '' : 'es'} so far</p></div>
-      <h3>${r.mode === 'last' ? 'Still standing' : 'Players'} <span>${r.mode === 'last' ? alive().length : inGame().length}</span></h3>
+      <h3>${knockout() ? 'Still standing' : 'Players'} <span>${knockout() ? alive().length : inGame().length}</span></h3>
       ${roster(inGame(), { cls: (p) => (p.id === r.holder_id ? 'has-bomb' : scoreCls(p)), mark: (p) => (p.id === r.holder_id ? '<span class="tag bad">Bomb</span>' : '') + scoreMark(p) })}`;
   }
 
   function boomHtml() {
     const r = S.room; const l = player(r.loser_id); const mine = r.loser_id === S.me;
     const left = alive().length;
-    const sub = r.mode === 'last'
+    const sub = knockout()
       ? (left <= 1 ? 'That settles it.' : `${mine ? "You're" : esc(l.nickname) + ' is'} out. ${left} left.`)
       : `Blow-up number ${l.strikes} for ${mine ? 'you' : esc(l.nickname)}.`;
     return `<div class="boom ${mine ? 'me' : ''}"><p class="word">BOOM!</p>
@@ -414,7 +414,7 @@
     const names = w.map((p) => esc(p.nickname)).join(' & ') || 'Nobody';
     const order = [...inGame()].sort((a, b) => (r.winner_ids.includes(b.id) - r.winner_ids.includes(a.id)) || (a.strikes - b.strikes));
     return `<div class="boom"><p class="crown">👑</p>
-        <p class="eyebrow">${r.mode === 'last' ? 'Last one standing' : `Fewest blow-ups after ${r.rounds_total} rounds`}</p>
+        <p class="eyebrow">${r.mode === 'last' ? 'Last one standing' : r.tiebreak ? 'Won the tiebreaker' : `Fewest blow-ups after ${r.rounds_total} rounds`}</p>
         <h1>${iWon ? (w.length > 1 ? 'You share the win!' : 'You win!') : `${names} win${w.length === 1 ? 's' : ''}!`}</h1></div>
       ${roster(order, { cls: (p) => (r.winner_ids.includes(p.id) ? 'winner' : ''), mark: (p) => (r.winner_ids.includes(p.id) ? '<span class="tag host">Winner</span>' : '') + (r.mode === 'rounds' ? strikes(p) : '') })}
       ${isHost() ? '<button class="btn primary" data-act="again">Play again</button>' : `<p class="dim center">Waiting for <b>${esc(player(r.host_id).nickname)}</b> to start another game…</p>`}`;
@@ -490,7 +490,6 @@
   document.addEventListener('pointerdown', (ev) => {
     const hb = ev.target.closest('[data-hold]'); if (hb) { ev.preventDefault(); holdStart(hb); return; }
     const cb = ev.target.closest('[data-ch]'); if (cb) { ev.preventDefault(); challengeTap(cb.dataset.ch); return; }
-    const tb = ev.target.closest('[data-throw]'); if (tb && !tb.disabled) { ev.preventDefault(); throwTo(tb.dataset.throw); }
   });
   ['pointerup', 'pointercancel'].forEach((t) => document.addEventListener(t, holdEnd));
   window.addEventListener('blur', holdEnd);

@@ -9,7 +9,7 @@ A hub of party, board and card games you play together on your phones. No accoun
 | [Walled In](games/walled-in/) | 2–4 | Race a pawn across a 9×9 board, or place walls to slow everyone else down. The host can add Easy, Medium or Hard bots. |
 | [Full Moon](games/full-moon/) | 5–16 | Werewolf with secret roles on each phone. No moderator needed. |
 | [Fake It](games/fake-it/) | 3–12 | Everyone gets the same secret word except the imposter(s). One-word hints, then a single group vote. |
-| [Short Fuse](games/short-fuse/) | 2–12 | Pass the bomb: beat a quick challenge to throw it to another phone before the hidden fuse runs out. |
+| [Short Fuse](games/short-fuse/) | 2–12 | Pass the bomb: beat a quick challenge to send it to a random phone before the hidden fuse runs out. |
 | [Wrong Question](games/wrong-question/) | 3–12 | Everyone answers a question, but one player was secretly asked a different one. Four question styles. |
 | [Clue Crew](games/clue-crew/) | 3–10 | Co-op word guessing: everyone writes a one-word clue for the guesser, and matching clues get tossed. Points for the guesser and every clue that made it. |
 | [Word Link](games/link-up/) | 2–16 | Word chains: each word has to make a phrase with the last one (Merry → Christmas → Break). Solo turns with lives and challenges, 1v1 with chess clocks, Bridge (race from a start word to a finish word), Hot Potato, or teams racing for 60 seconds. |

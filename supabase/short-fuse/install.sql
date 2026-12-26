@@ -21,6 +21,7 @@ create table bomb.rooms (
   phase_ends_at timestamptz,
   loser_id      uuid,                            -- who the bomb just went off on
   winner_ids    uuid[] not null default '{}',
+  tiebreak      boolean not null default false,  -- set rounds ended level: the tied players play on, blow up and you're out
   version       bigint not null default 0,
   created_at    timestamptz not null default now(),
   updated_at    timestamptz not null default now()
@@ -138,7 +139,8 @@ create function bomb.explode(rid uuid) returns void language plpgsql as $$
 declare rm bomb.rooms;
 begin
   select * into rm from bomb.rooms where id = rid;
-  update bomb.players set strikes = strikes + 1, alive = (rm.mode <> 'last') where id = rm.holder_id;
+  update bomb.players set strikes = strikes + (case when rm.tiebreak then 0 else 1 end),
+    alive = (rm.mode <> 'last' and not rm.tiebreak) where id = rm.holder_id;
   update bomb.rooms set phase = 'boom', loser_id = rm.holder_id, explode_at = null,
     phase_ends_at = now() + interval '6 seconds' where id = rid;
 end $$;
@@ -152,14 +154,20 @@ declare
 begin
   select * into rm from bomb.rooms where id = rid;
   select count(*) into n from bomb.players where room_id = rid and in_game and alive and not has_left;
-  if rm.mode = 'last' and n <= 1 then
+  if (rm.mode = 'last' or rm.tiebreak) and n <= 1 then
     select coalesce(array_agg(id), '{}') into w from bomb.players where room_id = rid and in_game and alive and not has_left;
     update bomb.rooms set phase = 'over', winner_ids = w, phase_ends_at = null, holder_id = null where id = rid;
-  elsif (rm.mode = 'rounds' and rm.round_no >= rm.rounds_total) or n <= 1 then
+  elsif rm.mode = 'rounds' and not rm.tiebreak and (rm.round_no >= rm.rounds_total or n <= 1) then
     select coalesce(array_agg(id), '{}') into w from bomb.players
      where room_id = rid and in_game and not has_left
        and strikes = (select min(strikes) from bomb.players where room_id = rid and in_game and not has_left);
-    update bomb.rooms set phase = 'over', winner_ids = w, phase_ends_at = null, holder_id = null where id = rid;
+    if cardinality(w) > 1 then
+      update bomb.players set alive = (id = any (w)) where room_id = rid;
+      update bomb.rooms set phase = 'countdown', tiebreak = true, round_no = round_no + 1, holder_id = null, prev_holder_id = null,
+        phase_ends_at = now() + interval '6 seconds' where id = rid;
+    else
+      update bomb.rooms set phase = 'over', winner_ids = w, phase_ends_at = null, holder_id = null where id = rid;
+    end if;
   else
     update bomb.rooms set phase = 'countdown', round_no = round_no + 1, holder_id = null, prev_holder_id = null,
       phase_ends_at = now() + interval '3 seconds' where id = rid;
@@ -217,7 +225,7 @@ begin
       'id', rm.id, 'code', rm.code, 'phase', rm.phase, 'version', rm.version, 'host_id', rm.host_id,
       'mode', rm.mode, 'rounds_total', rm.rounds_total, 'fuse', rm.fuse, 'round_no', rm.round_no,
       'holder_id', rm.holder_id, 'prev_holder_id', rm.prev_holder_id, 'passes', rm.passes,
-      'loser_id', rm.loser_id, 'winner_ids', to_jsonb(rm.winner_ids),
+      'loser_id', rm.loser_id, 'winner_ids', to_jsonb(rm.winner_ids), 'tiebreak', rm.tiebreak,
       'phase_ends_at', case when rm.phase_ends_at is null then null else bomb.ms(rm.phase_ends_at) end),
     'players', (
       select coalesce(jsonb_agg(jsonb_build_object(
@@ -336,14 +344,14 @@ begin
     select id from bomb.players
      where room_id = a.rid and not has_left and bomb.connected(last_seen) order by joined_at, id limit 12);
   update bomb.rooms set phase = 'countdown', round_no = 1, holder_id = null, prev_holder_id = null, loser_id = null,
-    winner_ids = '{}', passes = 0, phase_ends_at = now() + interval '3 seconds' where id = a.rid;
+    winner_ids = '{}', tiebreak = false, passes = 0, phase_ends_at = now() + interval '3 seconds' where id = a.rid;
   perform bomb.bump(a.rid);
   return bomb.state(a.rid, a.pid);
 end $$;
 
--- Throw the bomb to someone. Only the holder can, and no throwing it straight back
--- to the player who just gave it to you (unless only two of you are left).
-create or replace function public.bomb_pass(p_code text, p_token uuid, p_target uuid) returns jsonb
+-- Get rid of the bomb. It lands on a random player who is still in, never straight back on
+-- the player who just gave it to you (unless only two of you are left). p_target is ignored.
+create or replace function public.bomb_pass(p_code text, p_token uuid, p_target uuid default null) returns jsonb
 language plpgsql security definer set search_path = bomb, public, pg_temp as $$
 declare
   a record;
@@ -357,12 +365,12 @@ begin
   if rm.phase <> 'play' or rm.holder_id is distinct from a.pid then
     return bomb.state(a.rid, a.pid);            -- too late: it already went off, or it is not yours any more
   end if;
-  select * into t from bomb.players where id = p_target and room_id = a.rid;
-  if t.id is null or not t.in_game or not t.alive or t.has_left or t.id = a.pid then
-    raise exception 'Pick a player who is still in the game.';
-  end if;
   select count(*) into n from bomb.players where room_id = a.rid and in_game and alive and not has_left;
-  if n > 2 and t.id = rm.prev_holder_id then raise exception 'No throwing it straight back!'; end if;
+  select * into t from bomb.players
+   where room_id = a.rid and in_game and alive and not has_left and id <> a.pid
+     and (n <= 2 or id is distinct from rm.prev_holder_id)
+   order by bomb.connected(last_seen) desc, random() limit 1;
+  if t.id is null then return bomb.state(a.rid, a.pid); end if;
   update bomb.rooms set holder_id = t.id, prev_holder_id = a.pid, passes = passes + 1 where id = a.rid;
   perform bomb.bump(a.rid);
   return bomb.state(a.rid, a.pid);
@@ -393,7 +401,7 @@ begin
   if rm.phase <> 'lobby' then
     update bomb.players set in_game = false, alive = false, strikes = 0 where room_id = a.rid;
     update bomb.rooms set phase = 'lobby', round_no = 0, holder_id = null, prev_holder_id = null, loser_id = null,
-      winner_ids = '{}', explode_at = null, phase_ends_at = null where id = a.rid;
+      winner_ids = '{}', tiebreak = false, explode_at = null, phase_ends_at = null where id = a.rid;
     perform bomb.bump(a.rid);
   end if;
   return bomb.state(a.rid, a.pid);
