@@ -1,0 +1,18 @@
+/* Snap Answer, cards on the table: wooden keys, a gold SLAP button, and pink for a question about one of you. */
+body.table { --good: #2f8a46; --bad: #c0281f; --pink: #b23a78; }
+body.table .q { padding: 10px 14px; border-width: 4px; border-color: #5f8f1e; display: block; align-content: center; } body.table .q.sm { padding: 12px 14px; } body.table .q b { color: #a3286a; }
+body.table .about { background: linear-gradient(#c04a88, #8f2a5e); border: 2px solid #ffd76a; color: #fff; box-shadow: 0 3px 6px rgba(0, 0, 0, 0.45); }
+body.table .paddle { background: rgba(24, 10, 3, 0.65); border: 2.5px solid #d99a3f; box-shadow: none; } body.table .slot { background: rgba(0, 0, 0, 0.3); border: 2px dashed rgba(217, 154, 63, 0.6); } body.table .slot.f { background: linear-gradient(#fff8e6, #f2dfb6); border: 2px solid var(--card-line); color: #7c1420; text-shadow: none; }
+body.table .k { background: var(--card); border: 1.5px solid var(--card-line); color: var(--card-ink); box-shadow: 0 3px 0 #8a6232; } body.table .k.del { background: #6b4423; border-color: #a87842; color: #ffe9c4; box-shadow: 0 3px 0 #3a2110; } body.table .k.hit { background: #ffc53d; border-color: #8a4e0a; }
+body.table .slap { background: var(--gold); color: #3a1804; border: 2px solid #8a4e0a; box-shadow: inset 0 2px 0 #fff3b8, 0 5px 0 #7a4208; } body.table .slap:disabled { background: #5c3a1f; color: #b99a6c; border-color: #7d5530; box-shadow: none; }
+body.table .tf button { color: #fff; border: 3px solid #ffd76a; text-shadow: 0 2px 3px rgba(0, 0, 0, 0.5); background: linear-gradient(color-mix(in srgb, var(--c) 82%, #fff), var(--c)); box-shadow: 0 6px 0 rgba(0, 0, 0, 0.45), 0 10px 14px rgba(0, 0, 0, 0.45); }
+
+/* waiting around the table */
+body.table .hub { background: radial-gradient(circle, #5a3210, #2a1409); border: 3px solid #ffc53d; color: #ffe9c4; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6); }
+body.table .pl.in .face { border-color: #ffc53d; box-shadow: 0 0 0 3px #8a4e0a; } body.table .pl.ab .face { border-color: #e77fb3; } body.table .pl u { background: #ffc53d; color: #2a1409; } body.table .pl .who { color: #ffe9c4; }
+body.table p.note.note { background: none; border: 0; box-shadow: none; color: #ecd3ab; } body.table p.note.note b { color: #ffd76a; }
+
+/* the answer */
+body.table .ans { color: #ecd3ab; } body.table .ans b { color: rgba(255, 233, 196, 0.4); } body.table .ans.on b { color: #ffd76a; text-shadow: 0 3px 5px #000; } body.table .none { color: #ffe9c4; }
+body.table .r > b { color: var(--card-ink); } body.table .r.shut > b { color: #b98f55; } body.table .r.no > b { color: var(--bad); } body.table .r.win { background: linear-gradient(#e2f3cf, #bfdf9f); border: 3px solid var(--good); box-shadow: 0 0 0 2px #ffc53d, 0 4px 8px rgba(0, 0, 0, 0.45); } body.table .r.win > b { color: #1c5e2d; text-shadow: none; } body.table .r .pt { background: var(--good); color: #fff; }
+body.table .score div { color: #ecd3ab; } body.table .score b { color: #ffe9c4; } body.table .score .l b { color: #ffc53d; text-shadow: none; } body.table .score .me span { color: #fff; }

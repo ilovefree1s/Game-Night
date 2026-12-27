@@ -93,6 +93,11 @@
   const SPOTS = '.who, .name, .playing-as b, .pl span:last-child, .hello b';
   function decorate(root) {
     if (!root.querySelectorAll) return;
+    // A badge that says whose it is (data-n) gets that person's photo, whatever sits beside it.
+    for (const el of root.querySelectorAll('.face[data-n]:not([data-gn-face])')) {
+      const p = find(el.dataset.n); if (!p || !p.src) continue;
+      el.textContent = ''; el.style.background = `center / cover no-repeat url("${p.src}")`; el.dataset.gnFace = '1';
+    }
     for (const el of root.querySelectorAll(SPOTS)) {
       const first = el.firstChild;
       if (el.dataset.gnFace || !first || first.nodeType !== 3) continue;   // already has a picture, or doesn't start with a name

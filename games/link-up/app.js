@@ -113,7 +113,7 @@
   const inGame = () => S.players.filter((p) => p.in_game).sort((a, b) => a.ord - b.ord);
   const me = () => player(S.me);
   const team = (t) => (S.teams.find((x) => x.t === t)) || { t, wins: 0, total: 0, last: 0, count: 0 };
-  const face = (p, cls = '') => `<span class="face ${cls}" style="--c:${COLORS[p.slot % 16]}">${esc((p.nickname || '?').trim().charAt(0).toUpperCase())}</span>`;
+  const face = (p, cls = '') => `<span class="face ${cls}" data-n="${esc(p.nickname || '')}" style="--c:${COLORS[p.slot % 16]}">${esc((p.nickname || '?').trim().charAt(0).toUpperCase())}</span>`;
   const myTurn = () => (isBridge() ? me().lane != null && S.room.phase === 'play' : !isTeam() ? S.room.turn_pid === S.me : team(me().team).turn_pid === S.me);
   const duelists = () => inGame().filter((p) => p.duelist);
   const fmtClock = (ms) => (Math.max(0, ms) / 1000).toFixed(1);

@@ -1,0 +1,36 @@
+/* Word Link, cards on the table. The billboard is a big cream card: last word in brown, new word in dark red, like links in a chain. */
+body.table .bb { background: linear-gradient(#fff8e6, #f2dfb6); border: 7px solid #1f4f9c; outline: 2px solid #ffc53d; border-radius: 16px; box-shadow: 0 8px 16px rgba(0, 0, 0, 0.55); color: var(--card-ink); }
+body.table .bb-old { color: var(--card-dim); } body.table .bb-chip { background: rgba(58, 33, 16, 0.1); } body.table .bb-chip b { color: var(--card-ink); } body.table .bb-a { color: #a5814f; font-family: var(--tube); font-weight: 400; } body.table .bb-b { color: #7c1420; text-shadow: none; } body.table .bb-tag { color: var(--card-dim); text-shadow: none; } body.table .bb-by { color: var(--card-dim); }
+body.table .bb-goal { background: #2f8a46; border: 0; color: #eaf7dc; } body.table .bb-goal b { color: #fff; text-shadow: none; }
+body.table .star { background: rgba(58, 33, 16, 0.12); color: var(--card-dim); } body.table .star.on { background: #ffc53d; color: #2a1409; box-shadow: none; }
+body.table .hud-l b { color: #ffe9c4; } body.table .hud.mine .hud-l b { color: #ffd76a; text-shadow: none; } body.table .hud-l small { color: #ecd3ab; } body.table .hud-n b { color: #ffd76a; text-shadow: 0 2px 4px #000; } body.table .hud-n.low b { color: #ff8d7d; text-shadow: 0 2px 4px #000; }
+body.table .hearts { color: #e0392b; text-shadow: none; }
+
+/* typing */
+body.table .wfield { background: #fffaf0; border: 3px solid #ffc53d; box-shadow: 0 0 0 2px #8a4e0a, 0 4px 8px rgba(0, 0, 0, 0.45); } body.table .wfield .pre { color: #a5814f; text-shadow: none; }
+body.table .wfield input:not([type=hidden]), body.table .wfield input:not([type=hidden]):focus { background: none; border: 0; box-shadow: none; color: #7c1420; } body.table .wgo { background: var(--gold); color: #3a1804; border: 2px solid #8a4e0a; box-shadow: none; font-family: var(--tube); font-weight: 400; font-size: 20px; }
+
+/* everyone else */
+body.table .pchip { background: rgba(24, 10, 3, 0.6); border: 1.5px solid rgba(217, 154, 63, 0.5); color: #ffe9c4; } body.table .pchip.turn { background: var(--card); color: var(--card-ink); border-color: #ffc53d; box-shadow: 0 0 0 2px #8a4e0a; }
+body.table .row.turn, body.table .row.winner { border-color: #ffc53d; box-shadow: 0 0 0 2px #8a4e0a, 0 3px 6px rgba(0, 0, 0, 0.45); } body.table .tag.ok { background: #2f8a46; color: #fff; }
+body.table .clock { background: rgba(24, 10, 3, 0.6); border: 2px solid rgba(217, 154, 63, 0.5); color: #ffe9c4; } body.table .clock.run { background: var(--card); color: var(--card-ink); border: 3px solid #ffc53d; box-shadow: 0 0 0 2px #8a4e0a, 0 5px 10px rgba(0, 0, 0, 0.5); } body.table .clock.run span { text-shadow: none; font-family: var(--tube); font-weight: 400; } body.table .clock span { font-family: var(--tube); font-weight: 400; } body.table .clock.low span { color: #ff8d7d; } body.table .clock.run.low { border-color: #e0392b; box-shadow: 0 0 0 2px #7f1711; } body.table .clock.run.low span { color: var(--red); }
+body.table .timer { background: rgba(0, 0, 0, 0.5); border: 1.5px solid rgba(217, 154, 63, 0.5); } body.table .timer i { background: linear-gradient(#ffd45e, #d98b12); box-shadow: none; } body.table .timer.low i { background: #c0281f; box-shadow: none; }
+body.table .countdown b { font-family: var(--tube); font-weight: 400; color: #ffd76a; text-shadow: 0 5px 10px #000; } body.table .countdown .who { color: #ffe9c4; }
+body.table .pill { background: var(--card); border: 2px solid var(--card-line); color: var(--card-ink); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4); } body.table .pill.start { border-color: #ffc53d; box-shadow: 0 0 0 2px #8a4e0a; } body.table .pill.finish { background: #2f8a46; border-color: #a8e47d; color: #fff; box-shadow: none; } body.table .pill.ghost { background: rgba(24, 10, 3, 0.5); color: #ecd3ab; } body.table .arrow { color: #ecd3ab; }
+body.table .tboard li { background: rgba(24, 10, 3, 0.7); color: #ffe9c4; } body.table .tboard li.mine { box-shadow: 0 0 0 2px var(--t); } body.table .tboard b { text-shadow: none; } body.table h3.th { text-shadow: none; }
+
+/* challenges and votes */
+body.table .phrase { background: linear-gradient(#fff8e6, #f2dfb6); border: 7px solid #1f4f9c; outline: 2px solid #ffc53d; border-radius: 16px; color: var(--card-ink); box-shadow: 0 8px 16px rgba(0, 0, 0, 0.55); font-family: var(--tube); font-weight: 400; } body.table .phrase b { color: #7c1420; text-shadow: none; font-weight: 400; } body.table .phrase span { opacity: 1; color: #a5814f; }
+body.table .pairs li { background: var(--card); border: 2px solid var(--card-line); color: var(--card-ink); box-shadow: 0 3px 6px rgba(0, 0, 0, 0.4); } body.table .pairs li.hot { border-color: var(--red); box-shadow: 0 0 0 2px var(--red); } body.table .pairs .dim { color: var(--card-dim); } body.table .chal { background: var(--red); border: 0; color: #fff; }
+body.table .btn:not(.primary) { background: rgba(24, 10, 3, 0.7); color: #ffe9c4; border: 2px solid #d99a3f; box-shadow: none; text-shadow: none; font-family: var(--tube); font-weight: 400; }
+body.table .btn.danger, body.table .btn.fake { background: linear-gradient(#c8382e, #8a1a13); color: #fff; border: 3px solid #ffd76a; box-shadow: 0 5px 0 #5a0d08, 0 9px 14px rgba(0, 0, 0, 0.5); } body.table .votes .btn { background: #3a2110; color: #ffe9c4; border: 2px solid #d99a3f; box-shadow: none; margin: 0; } body.table .votes .btn.primary { background: #2f8a46; color: #fff; border-color: #ffd76a; box-shadow: none; } body.table .votes .btn.danger { background: #b3261e; color: #fff; border-color: #ffd76a; }
+
+/* hot potato */
+body.table .potato { background: var(--card); border: 3px solid var(--card-line); color: var(--card-ink); box-shadow: 0 4px 8px rgba(0, 0, 0, 0.45); } body.table .potato b { font-family: var(--tube); font-weight: 400; } body.table .potato.mine { background: linear-gradient(#ffd9a0, #f49a3a); border-color: var(--red); box-shadow: 0 0 0 2px var(--red), 0 4px 8px rgba(0, 0, 0, 0.45); } body.table .potato[data-heat="2"] { box-shadow: 0 0 20px #ff6b3b; } body.table .potato[data-heat="3"] { box-shadow: 0 0 34px #ff3b2b; }
+body.table .tbtn { background: var(--card); border: 3px solid #ffc53d; color: var(--card-ink); box-shadow: 0 0 0 2px #8a4e0a, 0 4px 8px rgba(0, 0, 0, 0.45); }
+
+/* results */
+body.table .verdict { color: #fff; border: 3px solid #ffc53d; border-radius: 16px; box-shadow: 0 5px 12px rgba(0, 0, 0, 0.55); } body.table .verdict.caught { background: linear-gradient(#2f8a46, #1c5e2d); } body.table .verdict.escaped { background: linear-gradient(#a3222c, #5f0f18); } body.table .verdict h1 { color: #fff; text-shadow: 0 2px 3px rgba(0, 0, 0, 0.5); } body.table .verdict p.eyebrow { color: #ffe27a; text-shadow: none; }
+body.table .settings-ro { background: rgba(24, 10, 3, 0.55); border: 1.5px solid rgba(217, 154, 63, 0.5); color: #fff3dc; }
+body.table .clock .face { font: 800 16px/1 'Outfit', sans-serif; }
+body.table .clock.run em { color: var(--card-dim); opacity: 1; }

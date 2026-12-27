@@ -98,7 +98,7 @@
   const me = () => player(S.me);
   const amGuesser = () => S.room.guesser_id === S.me;
   const amGiver = () => me().in_game && !amGuesser();
-  const face = (p, cls = '') => `<span class="face ${cls}" style="--c:${COLORS[p.slot % 12]}">${esc((p.nickname || '?').trim().charAt(0).toUpperCase())}</span>`;
+  const face = (p, cls = '') => `<span class="face ${cls}" data-n="${esc(p.nickname || '')}" style="--c:${COLORS[p.slot % 12]}">${esc((p.nickname || '?').trim().charAt(0).toUpperCase())}</span>`;
 
   function accept(state) {
     if (S && state.room.id === S.room.id && state.room.version < S.room.version) return;
