@@ -27,3 +27,33 @@ body.table .btn.primary:disabled { opacity: 1; color: #d9bf95; background: #5c3a
 body.table .chip { background: rgba(24, 10, 3, 0.75); color: #ffe9c4; border: 1.5px solid #d99a3f; } body.table .chip.danger { background: var(--red); color: #fff; }
 body.table .seg { background: rgba(24, 10, 3, 0.55); border-radius: 14px; } body.table .seg button { font-family: 'Outfit', sans-serif; font-weight: 600; color: #ecd3ab; text-shadow: none; }
 body.table .seg button.on { background: var(--gold); color: #2a1409; font-weight: 800; box-shadow: none; border-color: transparent; }
+
+/* choices you tap, and the box you type in */
+body.table textarea, body.table input:not([type=hidden]) { background: #fffaf0; color: #2a1409; border: 3px solid var(--card-line); box-shadow: inset 0 2px 5px rgba(90, 50, 15, 0.25); text-shadow: none; }
+body.table textarea:focus, body.table input:not([type=hidden]):focus { border-color: #ffc53d; box-shadow: 0 0 0 2px #8a4e0a; } body.table :is(textarea, input)::placeholder { color: #a78a62; }
+body.table textarea.bad { border-color: var(--red); box-shadow: 0 0 0 2px var(--red); } body.table .hint.warn { color: #ffb3a6; }
+body.table .bar { background: rgba(0, 0, 0, 0.45); } body.table .bar i { background: var(--gold); box-shadow: none; } body.table .bar i.low { background: #e0392b; }
+
+/* the question: a big card from the deck. Once it's only a reminder, it's small lettering on the wood. */
+body.table .q { font-family: var(--tube); padding: 24px 18px; border-radius: 16px; color: var(--card-ink); text-shadow: none; background: linear-gradient(#fff8e6, #f2dfb6); border: 7px solid #0b7f86; outline: 2px solid #ffc53d; box-shadow: 0 8px 16px rgba(0, 0, 0, 0.55); }
+body.table .q.mini { padding: 0; border: 0; outline: 0; background: none; box-shadow: none; color: #ffe9c4; text-shadow: 0 1px 2px #000; }
+body.table .q u { border-color: #7c1420; box-shadow: none; } body.table .q.mini u { border-color: #ffc53d; } body.table .q u.on { color: #ffd76a; text-shadow: 0 2px 3px #000; }
+body.table .note { font-family: var(--tube); } body.table .note.lie { border: 4px solid var(--red); }
+
+/* answers in a list */
+body.table .an { background: var(--card); border: 2px solid var(--card-line); color: var(--card-ink); box-shadow: 0 3px 6px rgba(0, 0, 0, 0.45); }
+body.table .an.sel { background: linear-gradient(#ffe99a, #f9c13f); border: 3px solid #8a4e0a; } body.table .an.own { background: rgba(24, 10, 3, 0.55); border: 2px dashed #d99a3f; color: #ecd3ab; box-shadow: none; } body.table .yours { background: rgba(217, 154, 63, 0.3); color: #ffe9c4; }
+body.table .slot { color: #b98f55; } body.table .slot.full { color: var(--card-ink); }
+body.table .p { background: rgba(24, 10, 3, 0.6); border: 1.5px solid rgba(217, 154, 63, 0.6); color: #fff3dc; } body.table .p.on { border-color: #ffc53d; box-shadow: 0 0 0 2px #ffc53d; }
+body.table .locks .who { color: #ecd3ab; } body.table .locks .ok .face { border-color: #ffc53d; box-shadow: 0 0 0 2px #8a4e0a; }
+
+/* who got what */
+body.table .r { background: var(--card); border: 2px solid var(--card-line); color: var(--card-ink); box-shadow: 0 3px 6px rgba(0, 0, 0, 0.4); } body.table .r :is(small, i) { color: var(--card-dim); } body.table .r > b { font-family: var(--tube); color: var(--good); }
+body.table .r.ok { background: linear-gradient(#e2f3cf, #bfdf9f); border-color: #2f8a46; box-shadow: 0 3px 6px rgba(0, 0, 0, 0.4); } body.table .r.by { border: 3px solid #ffc53d; } body.table .r.z > b { color: var(--card-dim); } body.table .hd { color: #ecd3ab; }
+body.table .au .face.big { border-color: #ffc53d; box-shadow: 0 5px 12px rgba(0, 0, 0, 0.6); } body.table .au.wait .face.big { background: #1f0d05; border-color: #ffc53d; box-shadow: none; color: #ffd76a; }
+body.table .stamp { font-family: var(--tube); color: #ff8d7d; text-shadow: 0 2px 3px #000; } body.table .stamp.tru { color: #a8e47d; text-shadow: 0 2px 3px #000; } body.table .big-num { color: #ffd76a; text-shadow: 0 4px 8px #000; font-family: var(--tube); }
+body.table .boom { background: linear-gradient(#a3222c, #5f0f18); border: 3px solid #ffc53d; box-shadow: 0 5px 12px rgba(0, 0, 0, 0.55); } body.table .row.winner { border: 3px solid #ffc53d; box-shadow: 0 0 0 2px #8a4e0a, 0 3px 6px rgba(0, 0, 0, 0.45); }
+body.table .row .count { font-family: var(--tube); font-weight: 400; text-shadow: none; }
+
+/* small phones, and room for the keyboard */
+body.table.mid .q:not(.mini) { padding: 14px; border-width: 5px; } body.table.mid .btn.primary { min-height: 48px; padding: 9px; font-size: 21px; } body.table.short .q:not(.mini) { padding: 9px 12px; border-width: 4px; } body.table.short .btn.primary { min-height: 42px; padding: 7px; font-size: 19px; }
