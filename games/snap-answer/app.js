@@ -314,19 +314,18 @@
   }
   fit(); window.addEventListener('resize', fit); document.addEventListener('visibilitychange', fit);
   if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
-  // The countdown already has the keys in their final spot, so nothing jumps when the question lands.
+  // The countdown shows only the 3-2-1. The keys arrive with the question.
   function preHtml() {
     if (me().in_game) {
       return `<div class="ask pre"><div class="bar"><i></i></div>${aboutTag()}
         <div class="ready"><p class="eyebrow">${S.room.kind === 'n' ? 'Numbers' : 'Letters'}</p><div class="big-num" id="count">3</div></div>
-        ${keysHtml(true)}</div>`;
+        </div>`;
     }
     return `<div class="stage">${aboutTag()}<p class="eyebrow">${S.room.kind === 'n' ? 'Numbers' : 'Letters'}</p><div class="big-num" id="count">3</div><p class="dim">You're in from the next question.</p></div>`;
   }
   const slotsHtml = () => [0, 1, 2, 3].map((i) => `<div class="slot ${buf[i] ? 'f' : ''}">${esc(buf[i] || '')}</div>`).join('');
-  function keysHtml(waiting) {
-    // True or false looks like any letters question until it lands, then the keyboard swaps for the two buttons.
-    if (isTF() && !waiting) return '<div class="keys tf"><button class="yes" data-tf="T">True</button><button class="nah" data-tf="F">False</button></div>';
+  function keysHtml() {
+    if (isTF()) return '<div class="keys tf"><button class="yes" data-tf="T">True</button><button class="nah" data-tf="F">False</button></div>';
     const key = (k, cls = '') => `<button class="k ${cls}" data-key="${k}" ${k === '<' ? 'aria-label="Delete"' : ''}>${k === '<' ? '⌫' : k}</button>`;
     const pad = S.room.kind === 'n'
       ? `<div class="pad">${['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((k) => key(k)).join('')}<span></span>${key('0')}${key('<', 'del')}</div>`
@@ -337,7 +336,7 @@
     return `<div class="ask"><div class="bar"><i id="bar"></i></div>${aboutTag()}
       <div class="q">${questionText()}</div>
       ${isTF() ? '' : `<div class="paddle" id="slots">${slotsHtml()}</div>`}
-      ${keysHtml(false)}</div>`;
+      ${keysHtml()}</div>`;
   }
   function waitHtml() {
     const list = inGame(); const order = slapped(); const n = list.length; const rank = (id) => order.findIndex((p) => p.id === id) + 1;

@@ -88,6 +88,7 @@ input { width: 100%; padding: 15px; border-radius: 16px; font-size: 21px; font-w
 .k.del { font-size: 23px; }
 .slap { height: clamp(62px, calc(11 * var(--u, 1dvh)), 90px); border-radius: 22px; font-size: clamp(32px, calc(5.4 * var(--u, 1dvh)), 42px); letter-spacing: 0.09em; touch-action: none; }
 .slap:active:not(:disabled) { transform: scale(0.97); }
+.keys .slap { margin-top: clamp(8px, calc(2.6 * var(--u, 1dvh)), 22px); }   /* a clear gap, so nobody hits 0 or delete when they mean SLAP */
 
 /* The question screen is pinned to the part of the phone you can really see. Some phones report a taller
    100dvh than what shows, which pushed SLAP off the bottom. --fit and --u are measured in app.js. */
@@ -105,10 +106,9 @@ body:has(.ask) #app { position: fixed; top: 0; left: 0; right: 0; height: var(--
 .ask:has(.about) .k { height: clamp(40px, calc(7.8 * var(--u)), 64px); }
 .ask:has(.about) .slap { height: clamp(54px, calc(11 * var(--u)), 90px); }
 
-/* the countdown: same keys, same place, just not live yet */
+/* the countdown: just the 3-2-1 */
 .ready { flex: 1 1 0; min-height: 0; display: grid; place-content: center; justify-items: center; }
 .pre .big-num { font-size: clamp(76px, calc(21 * var(--u, 1dvh)), 170px); }
-.pre .keys { opacity: 0.78; }
 .ask .keys.tf { grid-template-columns: 1fr 1fr; gap: 12px; }
 .tf button { height: clamp(120px, calc(27 * var(--u, 1dvh)), 210px); border-radius: 24px; font-size: 42px; padding: 0; touch-action: none; }
 .tf button:active:not(:disabled) { transform: scale(0.97); }
