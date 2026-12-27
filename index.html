@@ -17,7 +17,7 @@
   <meta name="apple-mobile-web-app-title" content="Game Night">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Tilt+Neon&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Bree+Serif&family=Tilt+Neon&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="preload" as="image" href="images/home-shelf.webp">
   <style>
     * { box-sizing: border-box; margin: 0; }
@@ -126,7 +126,7 @@
     <header class="top">
       <button class="hello" id="hello" type="button" hidden></button>
       <!-- Version: scripts/bump-version.mjs bumps this every time the site changes, so everyone can tell they have the latest. -->
-      <span class="version" aria-label="Version 2.46">v2.46</span>
+      <span class="version" aria-label="Version 2.47">v2.47</span>
       <button class="gear" id="open-settings" type="button" aria-label="Settings">⚙</button>
     </header>
     <!-- The games: one picture of a shelf (images/home-shelf.webp) with a real button over every box. Players are typed on top.
@@ -158,6 +158,7 @@
   <div class="modal" id="settings" hidden>
     <form class="panel" id="settings-form" autocomplete="off">
       <h2 id="settings-title">Settings</h2>
+      <button class="trophy-btn" type="button" id="open-trophies">🏆 Trophy Room</button>
       <p id="settings-sub"></p>
       <div class="faces" id="faces" aria-label="Pick your picture"></div>
       <p class="not-here" id="not-here">Not here? Tap + to add yourself.</p>
@@ -199,10 +200,11 @@
     </div>
   </div>
 
-  <script src="shared/config.js?v=2.46"></script>
-  <script src="shared/audio.js?v=2.46" data-song="curious-motif.mp3"></script>
-  <script src="shared/faces.js?v=2.46"></script>
-  <script src="shared/update.js?v=2.46"></script>
+  <script src="shared/config.js?v=2.47"></script>
+  <script src="shared/audio.js?v=2.47" data-song="curious-motif.mp3"></script>
+  <script src="shared/faces.js?v=2.47"></script>
+  <script src="shared/update.js?v=2.47"></script>
+  <script src="shared/trophies.js?v=2.47"></script>
   <script>
     // Settings. Your name and volumes are saved on this device and used by every game, so you only set them once.
     (() => {
@@ -217,7 +219,7 @@
       const open = (first) => {
         $('settings-title').textContent = first ? 'Welcome to Game Night' : 'Settings';
         $('settings-sub').textContent = first ? 'Tap your picture. You only do this once.' : 'Tap your picture.';
-        $('close-settings').hidden = first;      // first time through, a name is required
+        $('open-trophies').hidden = first; $('close-settings').hidden = first;      // first time through, a name is required
         $('name-in').value = get(); $('settings').hidden = false; adding(false); markFace(); checkAdmin();
         $('not-here').textContent = 'Not here? Tap + to add yourself.';
         if (!window.GNFaces) $('name-in').focus();
