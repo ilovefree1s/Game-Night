@@ -273,8 +273,8 @@
       </div>
       <details class="how"><summary>How to play</summary>
         <ol>
-          <li>One player gets a scale, like <b>Bad first date</b> to <b>Great first date</b>, with a glowing spot only they can see.</li>
-          <li>They type a clue that belongs right at that spot. No numbers, and no words from the scale.</li>
+          <li>One player gets a question, like <b>Name an accident</b>, and a dial that runs from <b>Paper cut</b> to <b>8-car pile-up</b>. Only they can see the glowing spot on it.</li>
+          <li>They answer the question with something that belongs right at that spot. Halfway? Maybe "fell off a ladder". No numbers, and no words from the dial.</li>
           <li>Everyone else drags the needle to where they think the clue belongs, and locks it in.</li>
           <li>The dial opens. A bullseye is <b>4</b> points, then <b>3</b> or <b>2</b> for close, and nothing for a miss.</li>
           <li>The clue giver gets <b>1</b> point for each person who scored.</li>
@@ -348,25 +348,26 @@
   }
 
   // ------------------------------------------------------------------ giving the clue
+  const ask = (cls = '') => (S.room.ask ? `<p class="ask ${cls}">${esc(S.room.ask)}</p>` : '');
   function clueHtml() {
     const r = S.room;
     if (isGiver()) {
-      return `${bar()}<p class="eyebrow center">Your turn to give the clue</p>
+      return `${bar()}<p class="eyebrow center">Your turn to give the clue</p>${ask()}
         ${dialHtml({ target: r.target })}
-        <p class="dim center hint">Only you can see the glow. Give a clue that belongs right there. No numbers, and no words from the scale.</p>
+        <p class="dim center hint">Only you can see the glow. Answer with something that belongs right there. No numbers, and no words from the dial.</p>
         <form id="clue-form" autocomplete="off"><input id="clue-in" maxlength="40" placeholder="Your clue" aria-label="Your clue" autocapitalize="sentences" enterkeyhint="send"><button class="btn primary" type="submit">Send it</button></form>
-        ${r.swapped ? '' : '<button class="link" data-act="swap">Give me a different scale</button>'}`;
+        ${r.swapped ? '' : '<button class="link" data-act="swap">Give me a different one</button>'}`;
     }
     const g = player(r.giver_id);
     return `${bar()}<div class="stage">${face(g, 'big')}<h1 class="who">${esc(g.nickname)}</h1><p class="dim">is thinking of a clue${me().in_game ? '…' : ". You're in from the next round."}</p>
-      <div class="ends solo"><span>${esc(r.l)}</span><span>${esc(r.r)}</span></div></div>`;
+      ${ask('solo')}<div class="ends solo"><span>${esc(r.l)}</span><span>${esc(r.r)}</span></div></div>`;
   }
 
   // ------------------------------------------------------------------ dialing
   function dialScreen() {
     const live = canDial(); const g = S.room.target;
     const at = isGiver() ? null : live ? spot : S.my_spot !== null ? Number(S.my_spot) : me().in_game && moved ? spot : null;
-    return `${bar()}${giverTag()}<div class="clue ${S.room.clue.length > 16 ? 'long' : ''}">${esc(S.room.clue)}</div>
+    return `${bar()}${giverTag()}${ask('sm')}<div class="clue ${S.room.clue.length > 16 ? 'long' : ''}">${esc(S.room.clue)}</div>
       ${dialHtml(isGiver() ? { target: g } : { needle: at, drag: live })}
       ${live ? `<p class="dim center hint">Drag the needle to where ${esc(player(S.room.giver_id).nickname)} means.</p>` : ''}`;
   }
@@ -385,7 +386,7 @@
     if (res.skipped) return `<div class="stage">${face(player(r.giver_id), 'big')}<h1>No clue this time</h1><p class="dim">${isGiver() ? 'Time ran out on you.' : `${esc(player(r.giver_id).nickname)} didn't send one.`} Nobody scores.</p></div>`;
     const quiet = dialers().filter((p) => !res.rows.some((x) => x.id === p.id));
     const row = (p, pts, note, cls) => `<li class="r ${cls}">${face(p)}<span class="who">${esc(p.nickname)}${p.id === S.me ? ' <em>(you)</em>' : ''}</span><small>${note}</small><b>${pts ? '+' + pts : '0'}</b><i>${p.score}</i></li>`;
-    return `<div class="clue sm">${esc(r.clue)}</div>${dialHtml({ target: k ? r.target : null, rows: res.rows })}
+    return `${ask('sm')}<div class="clue sm">${esc(r.clue)}</div>${dialHtml({ target: k ? r.target : null, rows: res.rows })}
       <ul class="list ${k === 2 ? 'on' : ''}"><li class="hd"><small>This round</small><small>Total</small></li>
         ${res.rows.map((x) => row(player(x.id), x.pts, x.pts === 4 ? 'Bullseye' : '', x.pts === 4 ? 'top' : x.pts ? '' : 'z')).join('')}
         ${row(player(r.giver_id), res.giver, 'gave the clue', res.giver ? '' : 'z')}</ul>

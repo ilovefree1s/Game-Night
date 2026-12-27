@@ -7,9 +7,10 @@ drop schema if exists dial cascade;
 create schema dial;
 
 create table dial.scales (
-  id int primary key,
-  l  text not null,
-  r  text not null
+  id  int primary key,
+  ask text not null default '', -- "Name an accident": the clue is an answer to this
+  l   text not null,
+  r   text not null
 );
 
 create table dial.rooms (
@@ -230,7 +231,7 @@ begin
       'id', rm.id, 'code', rm.code, 'phase', rm.phase, 'version', rm.version, 'host_id', rm.host_id,
       'turns', rm.turns, 'timed', rm.timed, 'round_no', rm.round_no, 'rounds', coalesce(array_length(rm.queue, 1), 0),
       'giver_id', rm.giver_id, 'swapped', rm.swapped,
-      'l', case when live then sc.l end, 'r', case when live then sc.r end,
+      'ask', case when live then sc.ask end, 'l', case when live then sc.l end, 'r', case when live then sc.r end,
       'clue', case when live then rm.clue end,
       'target', case when rm.phase = 'reveal' or (live and rm.giver_id = pid) then rm.target end,
       'phase_ends_at', dial.ms(rm.phase_ends_at), 'revealed_at', dial.ms(rm.revealed_at),
