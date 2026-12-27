@@ -8,7 +8,7 @@ body.shelf {
   --gold: linear-gradient(#ffe27a, #f7b52a 55%, #d98b12);
   color: #fff3dc; background: linear-gradient(rgba(20, 8, 2, 0.45), rgba(20, 8, 2, 0.1) 420px), #3d2010 url(boxes/wood.webp); background-size: auto, 320px 320px; background-attachment: scroll; background-position: 0 0;
 }
-body.shelf::before, body.shelf::after { display: none; }
+body.shelf:not(.offline)::before, body.shelf:not(.offline)::after { display: none; }      /* offline: that one says "Reconnecting…" */
 
 /* the box, standing on its shelf */
 .gn-box { position: relative; margin: 6px -16px 4px; padding: 8px 20px 0; isolation: isolate; }
@@ -71,3 +71,4 @@ body.shelf .secret-type input { background: #1d0b03; color: #ffd76a; }
 body.shelf [data-style].on { background: var(--gold); border-color: #8a4e0a; color: #2a1409; box-shadow: none; } body.shelf [data-style].on :is(b, small) { color: #2a1409; text-shadow: none; }
 body.shelf #ask-light > div { background: #3d2010 url(boxes/wood.webp) 0 0 / 320px; border-color: #d99a3f; box-shadow: 0 10px 30px #000; }
 body.shelf .tut { background: linear-gradient(rgba(20, 8, 2, 0.45), rgba(20, 8, 2, 0.45)), #3d2010 url(boxes/wood.webp) 0 0 / 320px; }
+body.shelf.offline::after, body.table.offline::after { background: #b3261e; color: #fff; }

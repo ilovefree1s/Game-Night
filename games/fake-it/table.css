@@ -1,0 +1,25 @@
+/* Fake It, cards on the table: the pieces only this game has. */
+body.table .turn { background: var(--card); border: 2px solid var(--card-line); box-shadow: 0 3px 7px rgba(0, 0, 0, 0.5); }
+body.table .turn.me { border: 3px solid #ffc53d; box-shadow: 0 0 0 2px #8a4e0a, 0 5px 10px rgba(0, 0, 0, 0.5); }
+body.table .turn h2 { font-family: var(--tube); color: var(--card-ink); text-shadow: none; } body.table .turn .dim { color: var(--card-dim); }
+body.table .row.now { border-color: #ffc53d; box-shadow: 0 0 0 2px #8a4e0a, 0 3px 6px rgba(0, 0, 0, 0.45); }
+
+/* the face-down card: the sneaky guy from the box */
+body.table .card-back { align-content: end; padding: 0 0 10px; border: 3px solid #ffc53d; border-radius: 16px; overflow: hidden; box-shadow: 0 5px 12px rgba(0, 0, 0, 0.6);
+  background: linear-gradient(transparent 50%, rgba(26, 5, 5, 0.92) 86%), url(../../shared/boxes/fake-it.webp) 97% 0 / 209% auto, #0c777d; }
+body.table .card-back span { display: none; } body.table .card-back b { font: 400 22px var(--tube); letter-spacing: 0; text-transform: none; color: #fff; text-shadow: 0 2px 3px #000; }
+body.table .card-back:active { transform: scale(0.98); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); }
+body.table #r-foot { background: linear-gradient(transparent, #2a1409 55%); }
+body.table .peek-btn { background: #1f0d05; color: #ffe9c4; border: 0; box-shadow: inset 0 0 0 2px #d99a3f; font: 400 20px var(--tube); letter-spacing: 0; }
+
+/* the word. The imposter's card has the same shape and colors, so nobody can tell who it is from across the table. */
+body.table #peek { background: linear-gradient(rgba(10, 4, 1, 0.68), rgba(10, 4, 1, 0.8)), #3d2010 url(../../shared/boxes/wood.webp) 0 0 / 320px; }
+body.table :is(.secret, .secret.imposter) { padding: 38px 20px; border-radius: 18px; color: var(--card-ink); background: linear-gradient(#fff8e6, #f2dfb6); border: 9px solid #0b7f86; outline: 2px solid #ffc53d; box-shadow: 0 14px 34px #000; }
+body.table .secret h2, body.table .secret.imposter h2 { font-family: var(--tube); font-weight: 400; color: #7c1420; text-shadow: none; }
+body.table .secret :is(p.eyebrow, .cat, .small) { color: #6d4a2a; text-shadow: none; } body.table .secret .cat b { color: #3a2110; } body.table .secret .motto { color: #3a2110; text-shadow: none; }
+
+/* result */
+body.table .verdict { color: #fff; border: 3px solid #ffc53d; border-radius: 16px; box-shadow: 0 5px 12px rgba(0, 0, 0, 0.55); } body.table .verdict.caught { background: linear-gradient(#2f8a46, #1c5e2d); } body.table .verdict.escaped { background: linear-gradient(#a3222c, #5f0f18); }
+body.table .verdict h1 { color: #fff; } body.table .verdict .eyebrow { color: #ffe27a; }
+body.table .reveal { background: var(--card); border: 2px solid var(--card-line); box-shadow: 0 3px 6px rgba(0, 0, 0, 0.45); } body.table .reveal small { color: var(--card-dim); } body.table .reveal b, body.table .reveal.word b { font-family: var(--tube); font-weight: 400; color: var(--card-ink); text-shadow: none; }
+body.table .row.was-imposter { background: linear-gradient(#ffd9cf, #f7b9ab); border-color: var(--red); box-shadow: 0 3px 6px rgba(0, 0, 0, 0.45); } body.table .gain.zero { color: var(--card-dim); }

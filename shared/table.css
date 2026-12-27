@@ -1,0 +1,29 @@
+/* Game Night: "Cards on the Table", the look while you're playing. Cream cards on the same wood as the lobby, gold for the big buttons.
+   Only for games listed in TABLE in shelf.js, and everything is under body.table. Pieces only one game has are in that game's own table.css. */
+body.table {
+  --neon: #ffc53d; --tube: 'Bree Serif', Georgia, serif; --glow: none; --glow-hot: none; --text-glow: none; --gold: linear-gradient(#ffe27a, #f7b52a 55%, #d98b12);
+  --card: linear-gradient(#fdf3dc, #f3e2bc); --card-line: #b98f55; --card-ink: #3a2110; --card-dim: #76532f; --red: #b3261e;
+  --ink: #fff3dc; --dim: #ecd3ab; --muted: #ecd3ab; --hot: #ffc53d; --sun: #ffc53d; --good: #24713a; --bg: #2a1409; --glass: rgba(24, 10, 3, 0.55); --glass-line: rgba(217, 154, 63, 0.5); --panel: var(--glass); --line: var(--glass-line);
+  color: #fff3dc; background: linear-gradient(rgba(20, 8, 2, 0.5), rgba(20, 8, 2, 0.12) 420px), #3d2010 url(boxes/wood.webp) 0 0 / 320px 320px;
+}
+body.table:not(.offline)::before, body.table:not(.offline)::after { display: none; }
+
+/* lettering on the wood */
+body.table h1 { font-family: var(--tube); font-weight: 400; letter-spacing: 0; color: #ffd76a; text-shadow: 0 2px 3px rgba(0, 0, 0, 0.65); }
+body.table :is(.eyebrow, h3, .topbar .title, .topbar .title b) { font-family: 'Outfit', sans-serif; font-weight: 800; color: #ffc53d; text-shadow: none; }
+body.table .dim { color: #ecd3ab; } body.table .dim b { color: #ffd76a; } body.table .link { color: #ffd76a; text-shadow: none; }
+
+/* cards */
+body.table :is(.row, .note, .tally li) { background: var(--card); border: 2px solid var(--card-line); color: var(--card-ink); box-shadow: 0 3px 6px rgba(0, 0, 0, 0.45); text-shadow: none; }
+body.table :is(.row, .note, .tally li) b { color: var(--card-ink); } body.table .row em, body.table .tally i { color: var(--card-dim); }
+body.table .pickable .row.on { background: linear-gradient(#ffd9cf, #f7b9ab); border-color: var(--red); box-shadow: 0 0 0 2px var(--red), 0 3px 6px rgba(0, 0, 0, 0.45); }
+body.table .count { color: var(--card-ink); } body.table .face { border-color: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); }
+body.table .tag { background: rgba(58, 33, 16, 0.1); color: var(--card-dim); text-shadow: none; box-shadow: none; } body.table .tag.host { background: #ffc53d; color: #2a1409; } body.table .tag.bad { background: var(--red); color: #fff; } body.table .tag.wait { background: none; }
+
+/* buttons */
+body.table .btn.primary { min-height: 60px; padding: 14px; border-radius: 14px; font: 400 25px/1.15 var(--tube); letter-spacing: 0; color: #3a1804; text-shadow: none; background: var(--gold); border: 2px solid #8a4e0a; box-shadow: inset 0 2px 0 #fff3b8, 0 5px 0 #7a4208, 0 9px 14px rgba(0, 0, 0, 0.5); margin-bottom: 5px; }
+body.table .btn.primary:active:not(:disabled) { transform: translateY(4px); box-shadow: inset 0 2px 0 #fff3b8, 0 1px 0 #7a4208; }
+body.table .btn.primary:disabled { opacity: 1; color: #d9bf95; background: #5c3a1f; border-color: #7d5530; box-shadow: none; }
+body.table .chip { background: rgba(24, 10, 3, 0.75); color: #ffe9c4; border: 1.5px solid #d99a3f; } body.table .chip.danger { background: var(--red); color: #fff; }
+body.table .seg { background: rgba(24, 10, 3, 0.55); border-radius: 14px; } body.table .seg button { font-family: 'Outfit', sans-serif; font-weight: 600; color: #ecd3ab; text-shadow: none; }
+body.table .seg button.on { background: var(--gold); color: #2a1409; font-weight: 800; box-shadow: none; border-color: transparent; }
