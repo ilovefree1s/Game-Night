@@ -19,4 +19,12 @@ Co-op ideas (pitched December 27, 2026):
 - **Dinner Rush**: One kitchen. You chop, cook and flick food to other people's phones before the customers walk out.
 - **Locked In**: An escape room where every phone sees a different part of the room.
 
+Co-op ideas for people who aren't in the same room (no talking needed):
+
+- **Dead Giveaway**: One person is the ghost and knows who did it, where and with what. They can only send emojis. Everyone else has to solve the murder.
+- **Last Guess**: One hidden word a day for the whole group. Each person gets one guess, whenever they have a minute. Keep the streak alive.
+- **Piece by Piece**: One jigsaw puzzle live on everybody's phone, made from a family photo. Drop in and out all day.
+- **Crossed Words**: One big crossword everybody fills in at the same time.
+- **Sketchy, typed**: The witness types the description instead of saying it.
+
 Built already: **Dial It In**, **Who Said It** and **Tall Tale** (December 26, 2026), **Draw N Guess**, **Photo Finish**, **Loose Screw**, **Scrambled**, **Ballgle** and **Sticky Fingers** (December 27, 2026).
