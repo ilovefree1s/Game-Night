@@ -1,5 +1,5 @@
 /* Game Night: put the shelf in your own order. Hold a box until it lifts, drag it where you want it, let go.
-   A quick tap still opens the game. The order is saved on this phone only. JOIN A LOBBY always keeps its corner.
+   A quick tap still opens the game. The order is saved on this phone only. JOIN A LOBBY moves like any other box.
    Games added to the shelf later show up after the ones already arranged. */
 (() => {
   'use strict';
@@ -12,11 +12,11 @@
   const css = document.createElement('style');
   css.textContent = `
     .cubby { position: absolute; border-radius: 6px; background: linear-gradient(#170a04, #331a0c); box-shadow: inset 0 5px 10px #000; }
-    .shelf a.pn { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-    .shelf.moving a.pn { transition: left 0.2s ease, top 0.2s ease, transform 0.12s, filter 0.12s; }
-    .shelf.moving a.pn:not(.lifted):active, .shelf.moving a.pn:not(.lifted):focus-visible { transform: none; filter: none; box-shadow: none; }
-    .shelf a.pn.lifted { z-index: 5; transition: none; filter: brightness(1.1); box-shadow: 0 0 0 2.5px #ffd76a, 0 14px 26px rgba(0, 0, 0, 0.85); cursor: grabbing; }
-    .shelf a.pn.landing { z-index: 4; }
+    .shelf .pn { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+    .shelf.moving .pn { transition: left 0.2s ease, top 0.2s ease, transform 0.12s, filter 0.12s; }
+    .shelf.moving .pn:not(.lifted):active, .shelf.moving .pn:not(.lifted):focus-visible { transform: none; filter: none; box-shadow: none; }
+    .shelf .pn.lifted { z-index: 5; transition: none; filter: brightness(1.1); box-shadow: 0 0 0 2.5px #ffd76a, 0 14px 26px rgba(0, 0, 0, 0.85); cursor: grabbing; }
+    .shelf .pn.landing { z-index: 4; } .shelf.moving .halo { display: none !important; } #join-lobby.open.lifted { z-index: 5; }
     #tip-shelf { z-index: 12; } #tip-shelf .panel { border-color: #ffc53d; background: linear-gradient(#4a2814, #26120a); box-shadow: 0 0 26px rgba(255, 183, 40, 0.55); } #tip-shelf h2 { font: 400 28px/1.1 'Bree Serif', 'Outfit', serif; color: #ffd76a; text-shadow: none; } #tip-shelf p { color: #ffe9c4; font-size: 17px; line-height: 1.35; }
     #tip-shelf .ok { padding: 13px; border-radius: 14px; border: 2px solid #8a4e0a; background: linear-gradient(#ffe48c, #eba020); color: #3a1804; font: 400 22px/1.2 'Bree Serif', 'Outfit', serif; box-shadow: 0 4px 0 #7a4208; cursor: pointer; }
     #tip-shelf .demo { position: relative; height: 122px; border-radius: 12px; border: 3px solid #8a5426; background: linear-gradient(#170a04, #331a0c); overflow: hidden; } #tip-shelf .demo img { position: absolute; width: 47%; border-radius: 4px; } #tip-shelf .demo s { position: absolute; left: 0; right: 0; height: 7px; background: #a8672c; } 
@@ -24,18 +24,21 @@
     @keyframes tip4 { 0%, 12% { transform: none; box-shadow: none; } 24% { transform: scale(1.1); box-shadow: 0 0 0 2px #ffd76a, 0 8px 14px #000; } 52% { transform: translate(-104%, -60px) scale(1.1); box-shadow: 0 0 0 2px #ffd76a, 0 8px 14px #000; } 62%, 92% { transform: translate(-104%, -60px); box-shadow: none; } 100% { transform: none; } }
     @keyframes tiph { 0%, 6% { transform: translateY(16px); opacity: 0; } 14%, 24% { transform: none; opacity: 1; } 52%, 62% { transform: translate(-138px, -60px); opacity: 1; } 70%, 100% { transform: translate(-138px, -40px); opacity: 0; } }
     @keyframes tip1 { 0%, 38% { transform: none; } 52%, 92% { transform: translateX(104%); } 100% { transform: none; } } @keyframes tip2 { 0%, 38% { transform: none; } 52%, 92% { transform: translate(-104%, 60px); } 100% { transform: none; } } @keyframes tip3 { 0%, 38% { transform: none; } 52%, 92% { transform: translateX(104%); } 100% { transform: none; } }
-    @media (prefers-reduced-motion: reduce) { .shelf.moving a.pn { transition: none; } #tip-shelf .demo * { animation: none; } }`;
+    @media (prefers-reduced-motion: reduce) { .shelf.moving .pn { transition: none; } #tip-shelf .demo * { animation: none; } }`;
   document.head.appendChild(css);
 
-  const first = [...shelf.querySelectorAll('a.pn[data-db]')]; const end = shelf.querySelector('.halo') || document.getElementById('join-lobby');
+  const first = [...shelf.querySelectorAll('.pn')]; const join = document.getElementById('join-lobby'); const halo = shelf.querySelector('.halo'); const key = (a) => a.dataset.db || 'join';
   const slots = first.map((a) => ({ left: a.style.left, top: a.style.top }));
   first.forEach((a) => {                                    // the boxes are painted into the shelf picture too: an empty cubby hides that copy
     const c = document.createElement('i'); c.className = 'cubby'; c.setAttribute('aria-hidden', 'true'); Object.assign(c.style, { left: a.style.left, top: a.style.top, width: a.style.width, height: a.style.height });
     first[0].before(c); a.draggable = false;
   });
-  const standard = first.map((a) => a.dataset.db); let order = first.slice();
-  const place = () => order.forEach((a, i) => { a.style.left = slots[i].left; a.style.top = slots[i].top; });
-  const settle = () => { place(); order.forEach((a) => end.before(a)); };                    // same order for screen readers and the keyboard
+  const standard = first.map(key); let order = first.slice();
+  const place = () => {
+    order.forEach((a, i) => { a.style.left = slots[i].left; a.style.top = slots[i].top; });
+    if (halo) Object.assign(halo.style, { left: join.style.left, top: join.style.top, right: 'auto', bottom: 'auto', width: join.style.width, height: join.style.height });      // its gold glow goes with it
+  };
+  const settle = () => { place(); order.forEach((a) => { if (a === join && halo) shelf.append(halo); shelf.append(a); }); };                    // same order for screen readers and the keyboard
   const custom = () => order.some((a, i) => a !== first[i]);
   (() => {
     let saved; try { saved = JSON.parse(get(KEY)); } catch { saved = null; }
@@ -70,10 +73,10 @@
     const { a, from } = drag; drag = null; quietUntil = Date.now() + 500;
     a.classList.remove('lifted'); a.classList.add('landing'); void a.offsetWidth; a.style.transform = '';
     setTimeout(() => { a.classList.remove('landing'); if (!drag) { shelf.classList.remove('moving'); settle(); } }, 230);
-    if (order.indexOf(a) !== from) { put(KEY, custom() ? JSON.stringify(order.map((x) => x.dataset.db)) : null); put(TIP, '1'); paintReset(); }
+    if (order.indexOf(a) !== from) { put(KEY, custom() ? JSON.stringify(order.map(key)) : null); put(TIP, '1'); paintReset(); }
   }
   shelf.addEventListener('pointerdown', (ev) => {
-    const a = ev.target.closest('a.pn[data-db]'); if (!a || drag || (ev.pointerType === 'mouse' && ev.button)) return;
+    const a = ev.target.closest('.pn'); if (!a || drag || (ev.pointerType === 'mouse' && ev.button)) return;
     letGo(); press = { a, id: ev.pointerId, x: ev.clientX, y: ev.clientY, sx: ev.clientX, sy: ev.clientY, timer: setTimeout(lift, HOLD) };
   });
   addEventListener('pointermove', (ev) => {
@@ -83,7 +86,7 @@
   for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (ev) => { if (press && ev.pointerId === press.id) letGo(); if (drag && ev.pointerId === drag.id) drop(); });
   addEventListener('blur', () => { letGo(); if (drag) drop(); });
   shelf.addEventListener('touchmove', (ev) => { if (drag) ev.preventDefault(); }, { passive: false });                // the page doesn't scroll away while a box is up
-  shelf.addEventListener('contextmenu', (ev) => { if (ev.target.closest('a.pn[data-db]') && (drag || press || Date.now() < quietUntil)) ev.preventDefault(); });      // no "open in new tab" menu on a long press
+  shelf.addEventListener('contextmenu', (ev) => { if (ev.target.closest('.pn') && (drag || press || Date.now() < quietUntil)) ev.preventDefault(); });      // no "open in new tab" menu on a long press
   shelf.addEventListener('dragstart', (ev) => ev.preventDefault());
   shelf.addEventListener('click', (ev) => { if ((drag || Date.now() < quietUntil) && ev.target.closest('.pn')) { ev.preventDefault(); ev.stopPropagation(); } }, true);
   setInterval(() => {                                       // near the top or bottom of the screen: scroll along
