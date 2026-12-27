@@ -6,7 +6,7 @@
   const btn = document.getElementById('open-trophies'); if (!btn) return;
   const base = document.currentScript.src.replace(/trophies\.js.*$/, '');
   const GAMES = { ou: ['Over or Under', 'over-or-under'], insync: ['One Mind', 'in-sync'], walls: ['Walled In', 'walled-in'], wolf: ['Full Moon', 'full-moon'], fakeit: ['Fake It', 'fake-it'], bomb: ['Short Fuse', 'short-fuse'], wrongq: ['Wrong Question', 'wrong-question'],
-    dpath: ['Dragon’s Path', 'dragons-path'], szero: ['Station Zero', 'station-zero'], auc: ['82-0 Auction', 'auction'], fb: ['17-0 Auction', 'football'], crew: ['Clue Crew', 'clue-crew'], link: ['Word Link', 'link-up'], snap: ['Snap Answer', 'snap-answer'], dial: ['Dial It In', 'dial-it-in'], said: ['Who Said It', 'who-said-it'], tale: ['Tall Tale', 'tall-tale'], draw: ['Draw N Guess', 'draw-n-guess'] };
+    dpath: ['Dragon’s Path', 'dragons-path'], szero: ['Station Zero', 'station-zero'], auc: ['82-0 Auction', 'auction'], fb: ['17-0 Auction', 'football'], crew: ['Clue Crew', 'clue-crew'], link: ['Word Link', 'link-up'], snap: ['Snap Answer', 'snap-answer'], dial: ['Dial It In', 'dial-it-in'], said: ['Who Said It', 'who-said-it'], tale: ['Tall Tale', 'tall-tale'], draw: ['Draw N Guess', 'draw-n-guess'], race: ['Photo Finish', 'photo-finish'] };
   const cfg = window.GAME_HUB || {}; const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const css = document.createElement('style');

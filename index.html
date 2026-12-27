@@ -126,7 +126,7 @@
     <header class="top">
       <button class="hello" id="hello" type="button" hidden></button>
       <!-- Version: scripts/bump-version.mjs bumps this every time the site changes, so everyone can tell they have the latest. -->
-      <span class="version" aria-label="Version 2.54">v2.54</span>
+      <span class="version" aria-label="Version 2.55">v2.55</span>
       <button class="gear" id="open-settings" type="button" aria-label="Settings">⚙</button>
     </header>
     <!-- The games: one picture of a shelf (images/home-shelf.webp) with a real button over every box. Players are typed on top.
@@ -155,6 +155,7 @@
       <button class="pn" id="join-lobby" type="button" aria-label="Join a lobby" style="left:50.37%;top:89.71%;width:48.57%;height:9.33%;background-size:205.91% 1071.79%;background-position:97.93% 98.94%"></button>
       <!-- Added after the picture was painted: its own box, and shared/arrange.js finds it a cubby. New boxes go below this one. -->
       <a class="pn" href="games/draw-n-guess/" data-game="Draw N Guess" data-db="draw" data-max="12" aria-label="Draw N Guess, 2 to 12 players" style="left:101%;top:89.71%;width:48.57%;height:9.33%;background-image:url(shared/boxes/draw-n-guess.webp);background-size:100% 100%"><b style="left:20.6%;top:82.4%">2–12</b></a>
+      <a class="pn" href="games/photo-finish/" data-game="Photo Finish" data-db="race" data-max="12" aria-label="Photo Finish, 2 to 12 players" style="left:101%;top:89.71%;width:48.57%;height:9.33%;background-image:url(shared/boxes/photo-finish.webp);background-size:100% 100%"><b style="left:18.6%;top:82.6%">2–12</b></a>
     </nav>
   </main>
   <div class="modal" id="settings" hidden>
@@ -202,12 +203,12 @@
     </div>
   </div>
 
-  <script src="shared/config.js?v=2.54"></script>
-  <script src="shared/audio.js?v=2.54" data-song="curious-motif.mp3"></script>
-  <script src="shared/faces.js?v=2.54"></script>
-  <script src="shared/update.js?v=2.54"></script>
-  <script src="shared/trophies.js?v=2.54"></script>
-  <script src="shared/arrange.js?v=2.54"></script>
+  <script src="shared/config.js?v=2.55"></script>
+  <script src="shared/audio.js?v=2.55" data-song="curious-motif.mp3"></script>
+  <script src="shared/faces.js?v=2.55"></script>
+  <script src="shared/update.js?v=2.55"></script>
+  <script src="shared/trophies.js?v=2.55"></script>
+  <script src="shared/arrange.js?v=2.55"></script>
   <script>
     // Settings. Your name and volumes are saved on this device and used by every game, so you only set them once.
     (() => {
