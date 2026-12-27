@@ -228,6 +228,7 @@
   const WIRES = [['RED', '#ff3d3d'], ['BLUE', '#3d8bff'], ['GREEN', '#3ddc84'], ['YELLOW', '#ffd447']];
   const ODD = [['🙂', '🙃'], ['🐶', '🐱'], ['🍎', '🍏'], ['🔴', '🟠'], ['👍', '👎'], ['🌕', '🌑'], ['⬆️', '⬇️']];
 
+  const WORDS = [['ONE', 1], ['TWO', 2], ['THREE', 3], ['FIVE', 5], ['SIX', 6], ['SEVEN', 7], ['EIGHT', 8], ['NINE', 9]];      // never FOUR: it really has 4 letters
   const DIRS = [['UP', '⬆'], ['DOWN', '⬇'], ['LEFT', '⬅'], ['RIGHT', '➡']];
   const COUNT = ['💣', '🔥', '⭐', '🍕', '👻', '🐸'];
   let swipeFrom = null;
@@ -243,7 +244,7 @@
   function newChallenge() {
     gotAt = performance.now();
     swipeFrom = null;
-    const kinds = ['tap', 'wire', 'math', 'order', 'hold', 'odd', 'swipe', 'count', 'stop', 'sneaky', 'ink', 'hands', 'back', 'big'].filter((k) => k !== lastKind);
+    const kinds = ['tap', 'wire', 'math', 'order', 'hold', 'odd', 'swipe', 'count', 'stop', 'sneaky', 'ink', 'back', 'big', 'notwire', 'letters'].filter((k) => k !== lastKind);
     const forced = params.get('ch');
     const kind = kinds.includes(forced) || forced === lastKind ? forced : kinds[rnd(kinds.length)];
     lastKind = kind; stage = 'challenge'; lockUntil = 0;
@@ -265,20 +266,11 @@
     // The tricky ones: what you see first is the wrong answer.
     else if (kind === 'sneaky') { const w = shuffle(WIRES); const [want, ink] = shuffle(WIRES); ch = { kind, wires: w, want: want[0], ink }; }        // the word RED, written in blue
     else if (kind === 'ink') { const [word, ink] = shuffle(WIRES); ch = { kind, word: word[0], ink, want: ink[0], opts: shuffle(WIRES).map((x) => x[0]) }; }
-    else if (kind === 'hands') { ch = { kind, tries: 0 }; calm(ch); }
     else if (kind === 'back') { const see = [rnd(4)]; while (see.length < 3) { const d = rnd(4); if (d !== see[see.length - 1]) see.push(d); } ch = { kind, see, want: see.map((d) => d ^ 1), n: 0 }; }
-    else if (kind === 'big') { const nums = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 4); const ans = Math.max(...nums); const sizes = shuffle([98, 62, 42]); ch = { kind, ans, opts: nums.map((n) => [n, n === ans ? 25 : sizes.pop()]) }; }
+    else if (kind === 'big') { const nums = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 4); const top = Math.max(...nums); const sizes = shuffle([98, 62, 42]); const opts = nums.map((n) => [n, n === top ? 25 : sizes.pop()]); ch = { kind, top, ans: opts.find((o) => o[1] === 98)[0], opts }; }        // the biggest number is always the tiniest
+    else if (kind === 'notwire') { const w = shuffle(WIRES); ch = { kind, wires: w, not: w[rnd(4)][0] }; }
+    else if (kind === 'letters') { const [word, says] = WORDS[rnd(WORDS.length)]; const ans = word.length; const opts = new Set([ans, says]); while (opts.size < 4) opts.add(2 + rnd(8)); ch = { kind, word, says, ans, opts: shuffle([...opts]) }; }
     else { const [x, y] = shuffle(ODD[rnd(ODD.length)]); ch = { kind, common: x, odd: y, at: rnd(9) }; }
-  }
-
-  // Hands Off: leave the screen alone and it flies away by itself. A touch in the first quarter second is let go: that finger was already moving.
-  const CALM = 1000;
-  function calm(c) { setTimeout(() => { if (ch === c && stage === 'challenge' && c.tries === t) solved(); }, CALM); const t = c.tries; }
-  function touchedIt() {
-    const c = ch;
-    if (!c || c.kind !== 'hands' || stage !== 'challenge' || Date.now() < lockUntil || performance.now() - gotAt < 250) return;
-    c.tries++; wrong();
-    if (!S.room.wrong_boom) setTimeout(() => { if (ch === c && stage === 'challenge') { c.again = c.tries; calm(c); render(); } }, 900);
   }
 
   // Why it blew up, in plain words, for everyone's BOOM screen. "did" follows the person's name: "Craig cut the BLUE wire."
@@ -292,10 +284,11 @@
       case 'wire': return { did: `cut the *${v}* wire.`, want: `It said to cut the *${c.want}* one.` };
       case 'sneaky': return { did: `cut the *${v}* wire.`, want: `The word was {${c.want}|${c.ink[0]}}, so the *${c.want}* one was right.${v === c.ink[0] ? ' The color of the letters was the trick.' : ''}` };
       case 'ink': return { did: `tapped *${v}*.`, want: `The word {${c.word}|${c.ink[0]}} was written in *${c.want}*.` };
-      case 'hands': return { did: 'touched the screen.', want: "It said *DON'T* touch anything." };
       case 'back': return { did: `swiped ${dir(v)}.`, want: `The arrow pointed ${dir(c.see[c.n])}, so the opposite was ${dir(c.want[c.n])}.` };
       case 'swipe': return { did: `swiped ${dir(v)}.`, want: `It said to swipe ${dir(c.want[c.n])}.` };
-      case 'big': return { did: `tapped the *${v}*.`, want: `The biggest number was *${c.ans}*, even though it was written small.` };
+      case 'big': return { did: `tapped the *${v}*.`, want: `The *${c.ans}* was in the biggest font.${v == c.top ? ` ${v} was just the biggest number.` : ''}` };
+      case 'notwire': return { did: `cut the *${v}* wire.`, want: `It said *DON'T* cut the *${c.not}* one.` };
+      case 'letters': return { did: `said *${v}*.`, want: `The word *${c.word}* has *${c.ans}* letters.` };
       case 'math': return { did: `tapped *${v}*.`, want: `${c.text} = *${c.ans}*` };
       case 'order': return { did: `tapped *${v}*.`, want: `*${c.next}* was next.` };
       case 'count': return { did: `said *${v}*.`, want: `There were *${c.ans}* ${c.icon}` };
@@ -318,9 +311,10 @@
     else if (c.kind === 'stop') { task = 'Stop it in the green!'; area = `<div class="gauge"><i class="zone" style="left:${c.from}%;width:${c.wide}%"></i><i class="needle" id="needle"></i></div><button class="stop-btn" data-ch="stop">STOP</button>`; }
     else if (c.kind === 'sneaky') { task = `Cut the ${inkWord(c.want, c.ink[1])} wire!`; area = `<div class="wires">${c.wires.map(([n, col]) => `<button class="wire" data-ch="${n}" aria-label="${n} wire" style="--w:${col}"><i></i></button>`).join('')}</div>`; }
     else if (c.kind === 'ink') { task = 'What <b>color</b> is this word?'; area = `<div class="ink">${inkWord(c.word, c.ink[1])}</div><div class="grid2 ink-opts">${c.opts.map((o) => `<button class="cell" data-ch="${o}">${o}</button>`).join('')}</div>`; }
-    else if (c.kind === 'hands') { task = "<b>DON'T</b> touch anything!"; area = `<button class="hold-btn press-me" type="button"><span>PRESS<br>ME</span></button><div class="calm" data-try="${c.again || 0}"><i style="animation-duration:${CALM}ms"></i></div>`; }
     else if (c.kind === 'back') { task = 'Swipe the <b>OPPOSITE</b> way!'; area = `<div class="swipe" data-swipe="1"><span class="arrow">${DIRS[c.see[c.n]][1]}</span><span class="dots">${c.want.map((_, i) => `<i class="${i < c.n ? 'on' : ''}"></i>`).join('')}</span></div>`; }
-    else if (c.kind === 'big') { task = 'Tap the <b>BIGGEST</b> number!'; area = `<div class="grid2 nums">${c.opts.map(([n, px]) => `<button class="cell" data-ch="${n}" style="font-size:${px}px">${n}</button>`).join('')}</div>`; }
+    else if (c.kind === 'big') { task = 'Tap the number in the <b>BIGGEST FONT</b>!'; area = `<div class="grid2 nums">${c.opts.map(([n, px]) => `<button class="cell" data-ch="${n}" style="font-size:${px}px">${n}</button>`).join('')}</div>`; }
+    else if (c.kind === 'notwire') { task = `<b>DON'T</b> cut the <b>${c.not}</b> wire!`; area = `<div class="wires">${c.wires.map(([n, col]) => `<button class="wire" data-ch="${n}" aria-label="${n} wire" style="--w:${col}"><i></i></button>`).join('')}</div>`; }
+    else if (c.kind === 'letters') { task = 'How many <b>letters</b> are in this word?'; area = `<div class="ink">${c.word}</div><div class="grid2 ink-opts">${c.opts.map((o) => `<button class="cell" data-ch="${o}" style="font-size:40px">${o}</button>`).join('')}</div>`; }
     else { task = 'Tap the odd one out!'; area = `<div class="grid3">${Array.from({ length: 9 }, (_, i) => `<button class="cell" data-ch="${i}">${i === c.at ? c.odd : c.common}</button>`).join('')}</div>`; }
     return `<div class="hot"><p class="eyebrow">You have the bomb</p><p class="task">${task}</p><div class="play-area" id="play-area">${area}</div></div>`;
   }
@@ -364,7 +358,8 @@
     else if (c.kind === 'odd') { if (Number(v) === c.at) solved(); else wrong(v); }
     else if (c.kind === 'sneaky' || c.kind === 'ink') { if (v === c.want) solved(); else wrong(v); }
     else if (c.kind === 'back') { if (Number(v) === c.want[c.n]) { c.n++; sfx.tap(); if (c.n >= c.want.length) solved(); else render(); } else wrong(v); }
-    else if (c.kind === 'big') { if (Number(v) === c.ans) solved(); else wrong(v); }
+    else if (c.kind === 'notwire') { if (v !== c.not) solved(); else wrong(v); }
+    else if (c.kind === 'big' || c.kind === 'letters') { if (Number(v) === c.ans) solved(); else wrong(v); }
   }
 
   // ------------------------------------------------------------------ menu (one shared lobby, no codes)
@@ -726,7 +721,6 @@
   }
   // Challenge buttons answer on touch-down, not on release: every tenth of a second counts.
   document.addEventListener('pointerdown', (ev) => {
-    if (ch && ch.kind === 'hands' && ev.target.closest('.hot')) { ev.preventDefault(); touchedIt(); return; }
     const hb = ev.target.closest('[data-hold]'); if (hb) { ev.preventDefault(); holdStart(hb); return; }
     const cb = ev.target.closest('[data-ch]'); if (cb) { ev.preventDefault(); challengeTap(cb.dataset.ch); return; }
   });

@@ -120,10 +120,6 @@ input { width: 100%; padding: 15px; border-radius: 16px; font-size: 21px; font-w
 .ink { font-family: var(--tube); font-size: 72px; line-height: 1.1; }
 .ink b { font-weight: 400; }
 .ink-opts .cell { aspect-ratio: auto; height: 104px; font-size: 25px; }
-.press-me { font-size: 34px; line-height: 1.25; }
-.calm { width: 220px; height: 10px; margin-top: 8px; border-radius: 5px; overflow: hidden; background: rgba(255, 255, 255, 0.15); }
-.calm i { display: block; height: 100%; background: #ffd447; transform-origin: left; animation: calm linear both; }
-@keyframes calm { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
 /* boom */
 .why { display: grid; gap: 4px; padding: 12px 16px; border-radius: 16px; background: rgba(0, 0, 0, 0.45); border: 2px solid rgba(255, 212, 71, 0.7); font-size: 19px; line-height: 1.35; }
