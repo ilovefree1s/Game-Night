@@ -9,7 +9,7 @@
     'clue-crew': ['Clue Crew', '3–10'], 'link-up': ['Word Link', '2–16'], 'snap-answer': ['Snap Answer', '2–12'], 'in-sync': ['One Mind', '2–8'], 'dial-it-in': ['Dial It In', '3–12'], 'who-said-it': ['Who Said It', '3–12'],
     'tall-tale': ['Tall Tale', '3–12'], 'walled-in': ['Walled In', '2–4'], 'dragons-path': ['Dragon’s Path', '2–8'], 'station-zero': ['Station Zero', '1–4'], auction: ['82-0 Auction', '2–4'], football: ['17-0 Auction', '2–4'] };
   const TABLE = ['fake-it', 'wrong-question', 'who-said-it', 'tall-tale',
-    'over-or-under', 'snap-answer', 'clue-crew', 'link-up'];          // games whose playing screens wear the "cards on the table" look (shared/table.css)
+    'over-or-under', 'snap-answer', 'clue-crew', 'link-up', 'in-sync'];          // games whose playing screens wear the "cards on the table" look (shared/table.css)
   const slug = location.pathname.replace(/index\.html$/, '').split('/').filter(Boolean).pop(); const [name, players] = GAMES[slug] || ['', ''];
   const base = document.currentScript.src.replace(/shelf\.js.*$/, '');
   window.GNBox = () => `<div class="gn-box"><h1><img src="${base}boxes/${slug}.webp" alt="${name}" width="1100" height="371"><b aria-label="${players} players">${players}</b></h1></div>`;

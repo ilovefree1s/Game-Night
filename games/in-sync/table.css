@@ -1,0 +1,50 @@
+/* One Mind, cards on the table: a real deck of cream number cards with a purple border, like the box. */
+body.table { --mint: #ffc53d; --mint-ink: #2a1409; --amber: #ffd76a; --rose: #ff8d7d; --card: linear-gradient(#fff8e6, #f2dfb6); }
+/* the whole screen still flashes red for a wrong card and gold for a ping */
+body.table.flash-bad::before { display: block; background: #c0281f; } body.table.flash-good::before { display: block; background: #ffc53d; }
+
+body.table .hud .lvl { color: #ecd3ab; } body.table .hud .lvl b { color: #ffd76a; } body.table .lives { color: #ff5b4a; text-shadow: 0 1px 2px #000; } body.table .pings { color: #ffd76a; text-shadow: 0 1px 2px #000; }
+
+/* players: a cream tag each, with little card backs. Gold means they're holding their card. */
+body.table .others li { background: linear-gradient(#fdf3dc, #f3e2bc); border: 2px solid var(--card-line); box-shadow: 0 3px 6px rgba(0, 0, 0, 0.45); color: var(--card-ink); } body.table .others li.me { border-color: #ffc53d; }
+body.table .others .count { color: var(--card-dim); } body.table .backs b { background: #6b2fa0; border-radius: 2px; opacity: 1; box-shadow: 0 0 0 1px #fff8e6; }
+body.table .others li.hovering { background: linear-gradient(#ffe99a, #f9c13f); border-color: #fff3b8; box-shadow: 0 0 0 2px #8a4e0a, 0 0 22px rgba(255, 197, 61, 0.7); animation: gn-breathe 1s ease-in-out infinite; }
+@keyframes gn-breathe { 50% { box-shadow: 0 0 0 2px #8a4e0a, 0 0 38px rgba(255, 197, 61, 0.95); } }
+
+/* the cards */
+body.table .card { background: linear-gradient(#fff8e6, #f2dfb6); color: #4b1f78; border: 7px solid #6b2fa0; box-shadow: 0 0 0 2px #ffc53d, 0 8px 16px rgba(0, 0, 0, 0.6); } body.table .card b { font-family: var(--tube); font-weight: 400; text-shadow: none; }
+body.table .card.top { width: 140px; height: 190px; } body.table .card.top b { font-size: 76px; }
+body.table .card.top.bad { background: linear-gradient(#ffe1d9, #f7b9ab); color: #8a1a13; border-color: #b3261e; box-shadow: 0 0 0 2px #ffc53d, 0 0 26px rgba(224, 57, 43, 0.8); } body.table .card.top.bad b { text-shadow: none; }
+body.table .card.mine { border: 4px solid #6b2fa0; box-shadow: 0 0 0 1.5px #ffc53d, 0 5px 10px rgba(0, 0, 0, 0.5); opacity: 1; filter: brightness(0.8); }
+body.table .card.mine.low, body.table .card.mine.low:disabled { filter: none; border: 6px solid #6b2fa0; color: #4b1f78; box-shadow: 0 0 0 3px #ffc53d, 0 8px 16px rgba(0, 0, 0, 0.6); } body.table .card.mine.low:disabled { box-shadow: 0 0 0 2px #ffc53d, 0 8px 16px rgba(0, 0, 0, 0.6); } body.table .card.mine.low b { text-shadow: none; } body.table .card.mine.low small { color: var(--card-dim); font-weight: 600; }
+body.table .card.mine.low.held { border-color: #f0a92a; box-shadow: 0 0 0 4px #fff3b8, 0 18px 30px rgba(0, 0, 0, 0.6), 0 0 46px rgba(255, 197, 61, 0.9); }
+body.table .pile.empty span { color: #ecd3ab; border: 2.5px dashed rgba(217, 154, 63, 0.8); background: rgba(24, 10, 3, 0.35); } body.table .trail { color: #ffd76a; text-shadow: 0 1px 2px #000; font-weight: 700; } body.table .trail span.bad { color: #ff8d7d; } body.table .by { color: #ecd3ab; }
+
+/* messages, the ping and the count */
+body.table .banner { background: rgba(24, 10, 3, 0.6); border: 1.5px solid rgba(217, 154, 63, 0.6); color: #ffe9c4; } body.table .banner b { color: #ffd76a; }
+body.table .banner.bad { background: linear-gradient(#a3222c, #5f0f18); border: 2px solid #ffc53d; color: #fff; box-shadow: 0 4px 8px rgba(0, 0, 0, 0.45); }
+body.table .banner.good, body.table .vote { background: linear-gradient(#ffe99a, #f0b035); border: 2px solid #8a4e0a; color: #3a1804; box-shadow: 0 4px 8px rgba(0, 0, 0, 0.45); } body.table .banner.good b, body.table .vote b { color: #3a1804; }
+body.table .btn.ghost { background: rgba(24, 10, 3, 0.7); border: 2px solid #d99a3f; box-shadow: none; color: #ffe9c4; text-shadow: none; font-family: var(--tube); font-weight: 400; } body.table .ping-btn { color: #ffd76a; } body.table .vote .btn.ghost { background: #5a3210; }
+body.table .vote .btn.primary { min-height: 0; font-size: 20px; padding: 11px; margin: 0; }
+body.table .count-num { color: #ffd76a; text-shadow: 0 5px 10px #000; } body.table .reward { color: #ffd76a; text-shadow: 0 2px 3px #000; font-family: var(--tube); font-weight: 400; font-size: 24px; }
+/* when a message shows, the middle card shrinks so your own cards stay on the screen */
+body.table #r-pile { min-height: 0; } body.table #r-banner:not(:empty) ~ #r-pile .card.top { width: 100px; height: 132px; } body.table #r-banner:not(:empty) ~ #r-pile .card.top b { font-size: 54px; }
+body.table .pile { gap: 6px; } body.table .hand { padding: 8px 4px 6px; } body.table #app { padding-bottom: 14px; }
+body.table #r-banner:empty, body.table #r-actions:empty { display: none; }
+@media (max-height: 700px) { body.table .card.top { width: 104px; height: 138px; } body.table .card.top b { font-size: 56px; } body.table .card.mine.low { height: 140px; width: 112px; } body.table .pile.empty span { padding: 28px 22px; } }
+/* the ping question: two plain buttons side by side, and the same shrinking so the cards stay put */
+body.table .vote .row { background: none; border: 0; box-shadow: none; padding: 0; margin: 0; } body.table .vote .btn { min-height: 0; padding: 10px; font-size: 19px; margin: 0; }
+body.table .table:has(.vote.ask) .card.top { width: 100px; height: 132px; } body.table .table:has(.vote.ask) .card.top b { font-size: 54px; }
+/* room above the hand for a card that's been lifted */
+body.table .hand { padding: 30px 8px 8px; margin: -22px -8px 0; pointer-events: none; } body.table .hand > * { pointer-events: auto; }
+/* five or more people, or a short phone: smaller tags and a smaller middle card */
+body.table .others:has(li:nth-child(5)) { gap: 5px 8px; } body.table .others:has(li:nth-child(5)) li { padding: 3px 8px; } body.table .others:has(li:nth-child(5)) .face { width: 32px; height: 32px; }
+body.table #r-others:has(li:nth-child(5)) ~ #r-pile .card.top { width: 90px; height: 116px; } body.table #r-others:has(li:nth-child(5)) ~ #r-pile .card.top b { font-size: 48px; }
+body.table #r-others:has(li:nth-child(5)) ~ #r-hand .card.mine.low { width: 112px; height: 138px; }
+body.table .table .ping-btn { padding: 9px; min-height: 0; }
+@media (max-height: 700px) { body.table .table { gap: 8px; } body.table .topbar { margin-bottom: 4px; } body.table .others li { padding: 3px 8px; } body.table .others { gap: 5px 8px; } body.table .others .face { width: 32px; height: 32px; } body.table .banner { padding: 6px 10px; font-size: 14px; }
+  body.table #r-pile .card.top.top { width: 78px; height: 98px; } body.table #r-pile .card.top.top b { font-size: 42px; } body.table #r-hand .card.mine.low { width: 100px; height: 120px; } body.table #r-hand .card.mine.low b { font-size: 46px; } }
+/* five or more: one-line tags with just the number of cards, and an old message steps aside for a ping question */
+body.table .others:has(li:nth-child(5)) li { grid-template-columns: auto 1fr auto; grid-template-rows: auto; column-gap: 7px; } body.table .others:has(li:nth-child(5)) .face { grid-row: 1; width: 28px; height: 28px; } body.table .others:has(li:nth-child(5)) .backs b:nth-child(n+2) { display: none; }
+body.table .table:has(.vote.ask) #r-banner { display: none; }
+body.table .table:has(li:nth-child(5)):has(.vote.ask, .banner) .by { display: none; }
