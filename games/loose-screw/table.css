@@ -1,0 +1,2 @@
+/* Loose Screw, cards on the table: the few colors the shared look doesn't already have. */
+body.table :is(.jobcard, .end) h1 { color: #fff; } body.table .votes .who { color: #fff3dc; }

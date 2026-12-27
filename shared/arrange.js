@@ -49,12 +49,12 @@
     st.push({ n: 'More games', g: blank() }); st[st.length - 1].g[0] = k;
   };
   // Out of the box: everything on the first shelf in page order, except the two auctions, which have a shelf of their own.
-  // Draw N Guess has the 82-0 Auction's old cubby, and the 17-0 Auction's is free for whatever comes next.
+  // Draw N Guess and Photo Finish have the auctions' old cubbies.
   const SPORTS = ['auc', 'fb'];
   const standard = () => {
-    const st = [{ n: NAME, g: blank() }, { n: 'Sports games', g: blank() }]; const rest = [];
-    keys.forEach((k, i) => { if (SPORTS.includes(k)) st[1].g[SPORTS.indexOf(k)] = k; else if (i < N) st[0].g[i] = k; else rest.push(k); });
-    rest.forEach((k) => stow(st, k)); return st;
+    const st = [{ n: NAME, g: blank() }]; const sports = { n: 'Sports games', g: blank() }; const rest = [];
+    keys.forEach((k, i) => { if (SPORTS.includes(k)) sports.g[SPORTS.indexOf(k)] = k; else if (i < N) st[0].g[i] = k; else rest.push(k); });
+    rest.forEach((k) => stow(st, k)); st.push(sports); return st;                     // more than fits on the first shelf goes on "More games"; sports stay last
   };
   const copy = (st) => st.map((s) => ({ n: s.n, g: s.g.slice() }));
   const load = () => {
