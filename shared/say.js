@@ -1,8 +1,8 @@
 /* Game Night: chat between games, emotes during them.
    Every game calls GNSay(schema, state, token) whenever it hears from the server; everything else happens here.
    - In a lobby or on an end screen: a chat box under the page, and a speech-bubble button at the top that jumps to it.
-   - During a game: a smiley at the top. Pick a face and it pops up on your picture on everyone's phone. If a phone
-     isn't showing your picture just then, it gets a small tag at the top with your picture, name and the face.
+   - During a game: a smiley at the top. Pick a face and it floats up on everyone's phone with your picture and name,
+     wherever on the screen it covers the least.
    - One Mind is played in silence, so there are no emotes while its cards are out.
    Server side: supabase/chat/install.sql */
 (() => {
@@ -11,7 +11,6 @@
   const BETWEEN = ['lobby', 'over', 'done', 'won', 'lost', 'final', 'finished'];
   const ALSO = { fakeit: ['result'], wrongq: ['result'], inkc: ['reveal'] };            // games whose round-is-over screen is their only end screen
   const SILENT = { insync: ['ready', 'countdown', 'play'] };
-  const SPOTS = '.who, .name, .pl span:last-child, .face[data-n]';
   const cfg = window.GAME_HUB || {}; const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -33,13 +32,11 @@
     #gn-tray[hidden] { display: none; }
     #gn-tray button, #gn-say .gs-em button { border: 0; background: none; padding: 0; width: 45px; height: 48px; min-width: 0; min-height: 0; box-shadow: none; text-shadow: none; font-size: 32px; line-height: 1; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     #gn-tray button:active, #gn-say .gs-em button:active { transform: scale(1.2); }
-    .gn-pop { position: fixed; z-index: 60; font-size: 48px; line-height: 1; width: 48px; height: 48px; margin: -24px 0 0 -24px; display: grid; place-items: center; pointer-events: none; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.7)); animation: gn-pop 3s ease-out both; }
-    @keyframes gn-pop { 0% { transform: scale(0.2); opacity: 0; } 9% { transform: scale(1.35); opacity: 1; } 16% { transform: scale(1); } 85% { transform: scale(1); opacity: 1; } 100% { transform: translateY(-26px) scale(0.9); opacity: 0; } }
-    #gn-tags { position: fixed; z-index: 60; top: calc(8px + env(safe-area-inset-top)); left: 58px; right: 108px; display: flex; justify-content: center; gap: 5px; pointer-events: none; }
-    #gn-tags:has(.gn-tag + .gn-tag) { left: 6px; right: 6px; }
-    .gn-tag { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 3px 9px 3px 4px; border-radius: 22px; background: #2a1409; border: 1.5px solid #ffc53d; color: #fff3dc; font: 700 14px/1 'Outfit', system-ui, sans-serif; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6); animation: gn-tag 3s ease-out both; }
-    .gn-tag b { font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; } .gn-tag em { font-style: normal; font-size: 27px; line-height: 1.1; flex: none; }
-    @keyframes gn-tag { 0% { transform: translateY(-50px); } 9% { transform: none; } 88% { transform: none; opacity: 1; } 100% { transform: translateY(-20px); opacity: 0; } }
+    .gn-pop { position: fixed; z-index: 60; width: 116px; height: 104px; pointer-events: none; animation: gn-pop 3.2s ease-out both; }
+    .gn-pop .gn-av { position: absolute; left: 14px; top: 6px; width: 72px; height: 72px; border: 3px solid #ffc53d; font-size: 32px; box-shadow: 0 5px 16px rgba(0, 0, 0, 0.65); }
+    .gn-pop em { position: absolute; left: 62px; top: 24px; font-style: normal; font-size: 50px; line-height: 1; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.7)); }
+    .gn-pop b { position: absolute; left: 50px; top: 80px; transform: translateX(-50%); max-width: 112px; padding: 2px 10px; border-radius: 11px; background: #2a1409; border: 1.5px solid #ffc53d; color: #fff3dc; font: 700 14px/1.3 'Outfit', system-ui, sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    @keyframes gn-pop { 0% { transform: scale(0.2); opacity: 0; } 9% { transform: scale(1.15); opacity: 1; } 16% { transform: scale(1); } 87% { transform: none; opacity: 1; } 100% { transform: translateY(-34px) scale(0.9); opacity: 0; } }
     .gn-av { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid #fff3dc; background: #6b4a9a center / cover no-repeat; color: #fff; display: grid; place-items: center; font: 800 14px/1 'Outfit', system-ui, sans-serif; }
     body.gn-between #app { min-height: 0; padding-bottom: 6px; }
     #gn-say { box-sizing: border-box; width: calc(100% - 32px); max-width: 488px; margin: 10px auto calc(24px + env(safe-area-inset-bottom)); padding: 10px 12px 12px; border-radius: 18px; border: 2px solid #d99a3f; background: rgba(24, 10, 3, 0.72); color: #fff3dc; font: 500 16px/1.3 'Outfit', system-ui, sans-serif; text-align: left; }
@@ -56,17 +53,16 @@
     #gn-say input { flex: 1; min-width: 0; width: auto; height: 48px; margin: 0; padding: 0 14px; border-radius: 13px; border: 2px solid #b98f55; background: #fdf3dc; color: #3a2110; font: 500 17px/1 'Outfit', system-ui, sans-serif; text-align: left; box-shadow: none; text-shadow: none; } #gn-say input::placeholder { color: #9a7a50; opacity: 1; font-weight: 500; }
     #gn-say form button { flex: none; width: auto; text-shadow: none; text-transform: none; letter-spacing: 0; box-shadow: none; height: 48px; padding: 0 17px; border-radius: 13px; border: 2px solid #8a4e0a; background: linear-gradient(#ffe48c, #eba020); color: #3a1804; font: 400 19px/1 'Bree Serif', 'Outfit', serif; cursor: pointer; }
     #gn-say .gs-er { margin: 6px 0 0; color: #ffb3a6; font-size: 14px; } #gn-say .gs-er:empty { display: none; }
-    @media (prefers-reduced-motion: reduce) { .gn-pop, .gn-tag { animation-name: gn-still !important; animation-duration: 3s !important; } @keyframes gn-still { 0%, 90% { opacity: 1; } 100% { opacity: 0; } } }`;
+    @media (prefers-reduced-motion: reduce) { .gn-pop { animation-name: gn-still !important; animation-duration: 3.2s !important; } @keyframes gn-still { 0%, 90% { opacity: 1; } 100% { opacity: 0; } } }`;
   document.head.appendChild(css);
 
   const faceRow = Object.entries(FACES).map(([k, f]) => `<button type="button" data-e="${k}" aria-label="${k}">${f}</button>`).join('');
   const make = (tag, id, html) => { const el = document.createElement(tag); el.id = id; el.innerHTML = html; return el; };
   const tray = make('div', 'gn-tray', faceRow); tray.hidden = true;
-  const tags = make('div', 'gn-tags', '');
   const box = make('section', 'gn-say', `<div class="gs-hd"><h4>Chat</h4><div class="gs-em">${faceRow}</div></div><div class="gs-ls" aria-live="polite"></div>
     <form autocomplete="off"><input maxlength="160" placeholder="Say something…" aria-label="Chat message" enterkeyhint="send" autocomplete="off"><button type="submit">Send</button></form><p class="gs-er"></p>`);
   box.hidden = true;
-  (document.querySelector('#app') || document.body.lastElementChild).after(box); document.body.append(tags, tray);
+  (document.querySelector('#app') || document.body.lastElementChild).after(box); document.body.append(tray);
   const $ = (s) => box.querySelector(s);
 
   // ------------------------------------------------------------------ talking to the server
@@ -146,30 +142,28 @@
     if (low) ls.scrollTop = ls.scrollHeight;
   }
 
-  // An emote lands on that person's picture if this phone is showing it; if not, it's a tag at the top.
-  const plain = (s) => String(s || '').replace(/^🤖\s*/, '').replace(/\s*\(you\)\s*$/i, '').trim().toLowerCase();
-  function spot(name) {
-    const want = plain(name); let best = null; let size = 0;
-    for (const el of document.querySelectorAll('#app :is(' + SPOTS + ')')) {
-      let said = el.dataset.n; let pic = el;
-      if (said === undefined) {
-        const t = [...el.childNodes].find((n) => n.nodeType === 3 && n.nodeValue.trim()); said = t ? t.nodeValue : '';
-        const side = el.previousElementSibling; pic = side && /(^|\s)(face|avatar)(\s|$)/.test(side.className) ? side : el.querySelector('.gn-face') || el;
+  // An emote floats up with that person's picture. It goes where it covers the least: never on another emote, and off the buttons if it can.
+  const W = 116; const H = 104;
+  function place() {
+    const v = window.visualViewport; const wide = Math.min(innerWidth, 620); const x0 = (innerWidth - wide) / 2 + 6; const y0 = 62; const xs = wide - W - 12; const ys = Math.max(0, (v ? v.height : innerHeight) - H - 14 - y0);
+    const up = [...document.querySelectorAll('.gn-pop')].map((el) => [parseFloat(el.style.left), parseFloat(el.style.top)]); let best = null; let least = Infinity;
+    for (let i = 0; i < 60; i++) {
+      const x = x0 + Math.random() * xs; const y = y0 + Math.random() * ys; let cost = Math.random();
+      for (const [a, b] of up) if (Math.abs(a - x) < W && Math.abs(b - y) < H) cost += 100;
+      for (const dx of [10, 42, 76, 106]) for (const dy of [10, 38, 66, 94]) {
+        const at = document.elementFromPoint(x + dx, y + dy); if (!at) continue;
+        if (at.closest('button, input, textarea, a, [role="button"], [data-act], canvas')) cost += 4;
+        else if ([...at.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim())) cost += 6;      // words someone may be reading
+        else if (at.offsetHeight < innerHeight * 0.6) cost += 1;                                        // a card or a board: empty table is better
       }
-      if (plain(said) !== want) continue;
-      const b = pic.getBoundingClientRect(); const x = pic === el && said !== el.dataset.n ? b.left + 14 : b.left + b.width / 2; const y = b.top + b.height / 2;
-      if (!b.width || !b.height || x < 8 || x > innerWidth - 8 || y < 24 || y > innerHeight - 16) continue;
-      const at = document.elementFromPoint(x, y); if (!at || !(pic.contains(at) || at.contains(pic) || (el.parentElement && el.parentElement.contains(at)))) continue;      // hidden behind something
-      if (b.height > size) { size = b.height; best = { x, y }; }
+      if (cost < least) { least = cost; best = [x, y]; }
     }
     return best;
   }
   function show(name, key) {
     const face = FACES[key]; if (!face || !G || inPhase(SILENT)) return;
-    const at = spot(name); const el = document.createElement('div');
-    if (at) { el.className = 'gn-pop'; el.textContent = face; el.style.left = at.x + 'px'; el.style.top = at.y + 'px'; document.body.append(el); }
-    else { el.className = 'gn-tag'; el.innerHTML = `${photo(name)}<b>${esc(name)}</b><em>${face}</em>`; while (tags.children.length > 1) tags.firstElementChild.remove(); tags.append(el); }
-    setTimeout(() => el.remove(), 3000);
+    const [x, y] = place(); const el = document.createElement('div'); el.className = 'gn-pop'; el.style.left = x + 'px'; el.style.top = y + 'px';
+    el.innerHTML = `${photo(name)}<em>${face}</em><b>${esc(name)}</b>`; document.body.append(el); setTimeout(() => el.remove(), 3200);
   }
 
   // ------------------------------------------------------------------ taps
