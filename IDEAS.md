@@ -11,4 +11,12 @@ Saved December 26, 2026. Names are placeholders.
 - **No Vowels**: A phrase with the vowels gone and the spaces in the wrong places. Race to type it.
 - **Stands For**: Everyone writes what the same letters stand for, then votes for the funniest.
 
+Co-op ideas (pitched December 27, 2026):
+
+- **Sketchy**: One person sees the crook's face for 10 seconds and has to describe it. Everyone else controls one part of the police sketch (eyes, nose, hair, mouth). Then the whole team picks the crook out of a lineup.
+- **Backseat Drivers**: One getaway car. Each phone has one control: left, right, gas or brake. The controls swap around as you go.
+- **Wrong Wire**: One phone has the bomb, and the instructions are torn up across everybody else's phones.
+- **Dinner Rush**: One kitchen. You chop, cook and flick food to other people's phones before the customers walk out.
+- **Locked In**: An escape room where every phone sees a different part of the room.
+
 Built already: **Dial It In**, **Who Said It** and **Tall Tale** (December 26, 2026), **Draw N Guess**, **Photo Finish**, **Loose Screw**, **Scrambled**, **Ballgle** and **Sticky Fingers** (December 27, 2026).
