@@ -174,7 +174,8 @@
   function menuHtml() {
     return `<section class="menu">
       <a class="hub-link" href="../../" aria-label="Back to all games">← BACK</a>
-      <h1 class="logo">FAKE<span>IT</span></h1>
+      ${window.GNBox()}
+      <div class="gn-sign">
       <p class="tagline">Everyone knows the word.<br>Except the imposter.</p>
       <form id="menu-form" autocomplete="off">
         ${nameField()}
@@ -182,6 +183,7 @@
       </form>
       <p class="lobby-info" id="lobby-info">&nbsp;</p>
       <button class="link" id="fresh-btn" data-act="fresh" hidden>Start a new lobby instead</button>
+      </div>
       <details class="how"><summary>How to play</summary>
         <ol>
           <li>Everyone gets the same <b>secret word</b> on their phone. The imposter gets nothing but "fake it til you make it".</li>
@@ -276,7 +278,7 @@
     const r = S.room; const host = isHost();
     const n = Math.min(S.players.filter((p) => p.connected).length, 12);
     const k = n >= 5 ? r.want : 1;
-    return `<p class="eyebrow">Lobby open</p>
+    return `${window.GNBox()}<p class="eyebrow">Lobby open</p>
       <h1>${host ? 'Get everyone in' : "You're in"}</h1>
       <p class="dim">Everyone else opens this page, types a name and taps <b>Join lobby</b>. 3 to 12 players.</p>
       <button class="link" data-act="share">Share the link</button>

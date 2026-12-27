@@ -168,7 +168,8 @@
   function menuHtml() {
     return `<section class="menu">
       <a class="hub-link" href="../../" aria-label="Back to all games">← BACK</a>
-      <h1 class="logo">CLUE<span>CREW</span></h1>
+      ${window.GNBox()}
+      <div class="gn-sign">
       <p class="tagline">One word each.<br>Matching clues get tossed.</p>
       <form id="menu-form" autocomplete="off">
         ${nameField()}
@@ -176,6 +177,7 @@
       </form>
       <p class="lobby-info" id="lobby-info">&nbsp;</p>
       <button class="link" id="fresh-btn" data-act="fresh" hidden>Start a new lobby instead</button>
+      </div>
       <details class="how"><summary>How to play</summary>
         <ol>
           <li>Each turn, one player is the <b>guesser</b>. Everyone else sees the secret word.</li>
@@ -254,7 +256,7 @@
   function lobbyHtml() {
     const r = S.room; const host = isHost();
     const n = Math.min(S.players.filter((p) => p.connected).length, 10);
-    return `<p class="eyebrow">Lobby open</p>
+    return `${window.GNBox()}<p class="eyebrow">Lobby open</p>
       <h1>${host ? 'Get everyone in' : "You're in"}</h1>
       <p class="dim">Everyone else opens this page, types a name and taps <b>Join lobby</b>. 3 to 10 players.</p>
       <button class="link" data-act="share">Share the link</button>

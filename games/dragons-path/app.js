@@ -247,8 +247,8 @@
   function menuHtml() {
     return `<section class="menu">
       <a class="hub-link" href="../../" aria-label="Back to all games">← BACK</a>
-      <svg class="logo-tile" viewBox="-6 -6 112 112" aria-hidden="true"><rect x="0" y="0" width="100" height="100" rx="12" fill="rgba(8,6,12,.6)" stroke="#19e68c" stroke-width="3"/>${tilePaths(LOGO_TILE, 0, 0)}</svg>
-      <h1 class="logo"><span>DRAGON'S</span><span>PATH</span></h1>
+      ${window.GNBox()}
+      <div class="gn-sign">
       <p class="tagline">Lay a tile. Follow the path.<br>Stay on the board.</p>
       <form id="menu-form" autocomplete="off">
         ${nameField()}
@@ -256,6 +256,7 @@
       </form>
       <p class="lobby-info" id="lobby-info">&nbsp;</p>
       <button class="link" id="fresh-btn" data-act="fresh" hidden>Start a new lobby instead</button>
+      </div>
       <details class="how"><summary>How to play</summary>
         <ol>
           <li>Every dragon starts on the edge of the board. You hold <b>3 tiles</b>, each covered in paths.</li>
@@ -378,7 +379,7 @@
   function lobbyHtml() {
     const r = S.room; const host = isHost();
     const n = Math.min(S.players.filter((p) => p.connected).length, 8);
-    return `<p class="eyebrow">Lobby open</p>
+    return `${window.GNBox()}<p class="eyebrow">Lobby open</p>
       <h1>${host ? 'Get everyone in' : "You're in"}</h1>
       <p class="dim">Everyone else opens this page and taps <b>Join lobby</b>. 2 to 8 players, and the host can add bots.</p>
       <button class="link" data-act="share">Share the link</button>

@@ -1,0 +1,23 @@
+/* Game Night: the shelf look on each game's first screen and lobby.
+   GNBox() is this game's own box, standing on a shelf (pictures in shared/boxes/, cut from the home screen's shelf).
+   While a game is on its first screen or in its lobby, the page wears the "shelf" class and shared/shelf.css dresses it in wood
+   and gold. Once a game starts the class comes off and the game's own look takes over. */
+(() => {
+  'use strict';
+  const GAMES = { 'over-or-under': ['Over or Under', '3–20'], 'full-moon': ['Full Moon', '5–16'], 'fake-it': ['Fake It', '3–12'], 'short-fuse': ['Short Fuse', '2–12'], 'wrong-question': ['Wrong Question', '3–12'],
+    'clue-crew': ['Clue Crew', '3–10'], 'link-up': ['Word Link', '2–16'], 'snap-answer': ['Snap Answer', '2–12'], 'in-sync': ['One Mind', '2–8'], 'dial-it-in': ['Dial It In', '3–12'], 'who-said-it': ['Who Said It', '3–12'],
+    'tall-tale': ['Tall Tale', '3–12'], 'walled-in': ['Walled In', '2–4'], 'dragons-path': ['Dragon’s Path', '2–8'], 'station-zero': ['Station Zero', '1–4'], auction: ['82-0 Auction', '2–4'], football: ['17-0 Auction', '2–4'] };
+  const slug = location.pathname.replace(/index\.html$/, '').split('/').filter(Boolean).pop(); const [name, players] = GAMES[slug] || ['', ''];
+  const base = document.currentScript.src.replace(/shelf\.js.*$/, '');
+  window.GNBox = () => `<div class="gn-box"><h1><img src="${base}boxes/${slug}.webp" alt="${name}" width="1100" height="371"><b aria-label="${players} players">${players}</b></h1></div>`;
+
+  // The strip at the top of the phone matches whichever look is on.
+  const meta = document.querySelector('meta[name="theme-color"]'); const own = meta && meta.content;
+  const dress = () => {
+    const on = ['menu', 'lobby'].includes(document.body.dataset.phase);
+    if (document.body.classList.contains('shelf') === on) return;
+    document.body.classList.toggle('shelf', on); if (meta) meta.content = on ? '#2f170b' : own;
+  };
+  new MutationObserver(dress).observe(document.body, { attributes: true, attributeFilter: ['data-phase'] });
+  dress();
+})();

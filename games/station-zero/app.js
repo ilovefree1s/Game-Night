@@ -353,12 +353,8 @@
   function menuHtml() {
     return `<section class="menu">
       <a class="hub-link" href="../../" aria-label="Back to all games">← BACK</a>
-      <svg class="logo-art" viewBox="0 0 120 120" aria-hidden="true">
-        <circle cx="60" cy="60" r="50" fill="none" stroke="#3d9bff" stroke-width="3"/><circle cx="60" cy="60" r="30" fill="none" stroke="#ff4d6d" stroke-width="3"/>
-        <path d="M60 10v20M60 90v20M10 60h20M90 60h20" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
-        <path d="M60 46l12 14-12 14-12-14z" fill="#ff4d6d"/><circle cx="60" cy="60" r="4" fill="#0b0d14"/>
-      </svg>
-      <h1 class="logo"><span>STATION</span><span>ZERO</span></h1>
+      ${window.GNBox()}
+      <div class="gn-sign">
       <p class="tagline">A virus has the station.<br>Find it. Arm up. Destroy it.</p>
       <form id="menu-form" autocomplete="off">
         ${nameField()}
@@ -366,6 +362,7 @@
       </form>
       <p class="lobby-info" id="lobby-info">&nbsp;</p>
       <button class="link" id="fresh-btn" data-act="fresh" hidden>Start a new lobby instead</button>
+      </div>
       <details class="how"><summary>How to play</summary>${howHtml()}</details>
       <button class="link" data-act="mute">${muted ? 'Sound is off' : 'Sound is on'}</button>
     </section>`;
@@ -425,7 +422,7 @@
   const SKILL = ['Level 0 · longest clock', 'Level 1 · shorter clock', 'Level 2 · shortest, no shutdowns'];
   function lobbyHtml() {
     const ps = S.players; const sec = S.my.secret;
-    return `<div class="center"><p class="eyebrow">Commandos</p><h1>${ps.length} of 4 aboard</h1></div>
+    return `${window.GNBox()}<div class="center"><p class="eyebrow">Commandos</p><h1>${ps.length} of 4 aboard</h1></div>
       <ul class="roster">${ps.map((p) => `<li class="row" style="--c:${hue(p)}">${dot(p)}<span class="who">${esc(p.nickname)}${p.id === S.me ? ' <em>(you)</em>' : ''}</span>
         <span class="tag col">${cap(p.color)}</span>${mode() === 'teams' ? `<span class="tag team t${p.slot % 2}">${teamName(p)}</span>` : ''}${p.id === S.room.host_id ? '<span class="tag host">Host</span>' : ''}${p.connected ? '' : '<span class="tag">away</span>'}</li>`).join('')}</ul>
       <h3><span>Your secret code</span></h3>

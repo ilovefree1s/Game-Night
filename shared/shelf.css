@@ -1,0 +1,73 @@
+/* Game Night: the shelf look, for each game's first screen and lobby (see shelf.js).
+   Loaded last, and everything is under body.shelf, so the screens where you're playing keep the game's own look. */
+body.shelf {
+  --neon: #ffc53d; --tube: 'Bree Serif', Georgia, serif; --font: 'Outfit', system-ui, sans-serif; --display: var(--tube); --hd: 'Bree Serif', Georgia, serif; --tx: 'Outfit', system-ui, sans-serif;
+  --glass: rgba(24, 10, 3, 0.55); --glass-line: rgba(217, 154, 63, 0.45); --panel: var(--glass); --panel-2: var(--glass); --line: var(--glass-line);
+  --ink: #fff3dc; --muted: #ecd3ab; --dim: #ecd3ab; --mut: #ecd3ab; --hot: #ffc53d; --sun: #ffc53d; --amber: #ffd76a;
+  --glow: none; --glow-hot: none; --text-glow: none;
+  --gold: linear-gradient(#ffe27a, #f7b52a 55%, #d98b12);
+  color: #fff3dc; background: linear-gradient(rgba(20, 8, 2, 0.45), rgba(20, 8, 2, 0.1) 420px), #3d2010 url(boxes/wood.webp); background-size: auto, 320px 320px; background-attachment: scroll; background-position: 0 0;
+}
+body.shelf::before, body.shelf::after { display: none; }
+
+/* the box, standing on its shelf */
+.gn-box { position: relative; margin: 6px -16px 4px; padding: 8px 20px 0; isolation: isolate; }
+.gn-box::before { content: ''; position: absolute; z-index: -1; inset: -34px 0 0; background: radial-gradient(60% 75% at 50% 60%, rgba(255, 178, 66, 0.5), transparent); }
+.gn-box::after { content: ''; display: block; height: 17px; margin: 0 -20px; background: linear-gradient(#c47f3c, #8a4d1f 45%, #5b2f12); border-top: 1.5px solid #eab268; box-shadow: 0 10px 14px rgba(0, 0, 0, 0.55); }
+body.shelf .gn-box h1 { position: relative; display: block; margin: 0; font-size: 0; line-height: 0; }
+.gn-box img { display: block; width: 100%; height: auto; border-radius: 7px; box-shadow: 0 5px 12px rgba(0, 0, 0, 0.7); }
+.gn-box h1 b { position: absolute; left: 21.6%; top: 84.4%; transform: translate(-50%, -50%); font: 800 min(3.4vw, 15px)/1 'Outfit', sans-serif; letter-spacing: 0; color: #2a1409; text-shadow: none; }
+body.shelf[data-phase='lobby'] .gn-box { padding-inline: 74px; margin-bottom: 8px; } body.shelf[data-phase='lobby'] .gn-box::after { margin-inline: -74px; height: 12px; }
+body.shelf[data-phase='lobby'] .gn-box h1 b { font-size: min(2.35vw, 11px); }
+
+/* the carved sign under it */
+body.shelf .gn-sign { display: grid; gap: 14px; padding: 18px 16px 16px; border-radius: 14px; text-align: center; background: linear-gradient(rgba(140, 78, 32, 0.45), rgba(70, 33, 12, 0.45)), url(boxes/wood.webp) 40px 90px / 320px; border: 2px solid #d99a3f; box-shadow: inset 0 0 0 4px #2a1409, 0 8px 16px rgba(0, 0, 0, 0.55); }
+body.shelf .gn-sign > * { margin: 0; }
+body.shelf .gn-sign form { display: grid; gap: 14px; margin: 0; }
+body.shelf .menu { gap: 14px; justify-content: flex-start; }
+body.shelf .menu > .hub-link { margin: 4px 0 0; } body.shelf .menu:has(> .hub-link) > :last-child { margin-bottom: 0; }
+body.shelf .tagline { font: 400 21px/1.35 var(--tube); color: #ffd76a; text-shadow: 0 2px 3px rgba(0, 0, 0, 0.6); }
+body.shelf .lobby-info { font-size: 15.5px; line-height: 1.4; color: #f3dfbd; min-height: 0; }
+
+/* lettering */
+body.shelf :is(h1, h2) { color: #ffd76a; font-family: var(--tube); font-weight: 400; letter-spacing: 0; text-shadow: 0 2px 3px rgba(0, 0, 0, 0.65); }
+body.shelf h3 { color: #ecd3ab; font-family: 'Outfit', sans-serif; font-weight: 700; text-shadow: none; }
+body.shelf .eyebrow, body.shelf .topbar .title { color: #ffc53d; text-shadow: none; font-family: 'Outfit', sans-serif; font-weight: 800; }
+body.shelf :is(.dim b, .how b, .lobby-info b) { color: #fff3dc; }
+body.shelf .playing-as { color: #fff3dc; font-size: 17px; } body.shelf .playing-as b { font: 700 21px 'Outfit', sans-serif; color: #fff; text-shadow: none; }
+body.shelf .link { color: #ffd76a; text-shadow: none; } body.shelf :is(.mix, .money) { color: #ffd76a; text-shadow: none; }
+
+/* buttons: gold for the big ones, dark wood for the rest */
+body.shelf :is(.btn.primary, .go) { min-height: 60px; padding: 14px; border-radius: 14px; font: 400 25px/1.15 var(--tube); letter-spacing: 0; text-transform: none; color: #3a1804; text-shadow: none; background: var(--gold); border: 2px solid #8a4e0a; box-shadow: inset 0 2px 0 #fff3b8, 0 5px 0 #7a4208, 0 9px 14px rgba(0, 0, 0, 0.5); margin-bottom: 5px; }
+body.shelf :is(.btn.primary, .go):active:not(:disabled) { transform: translateY(4px); box-shadow: inset 0 2px 0 #fff3b8, 0 1px 0 #7a4208; }
+body.shelf :is(.btn.primary, .go):disabled { opacity: 1; color: #d9bf95; background: #5c3a1f; border-color: #7d5530; box-shadow: none; }
+body.shelf .btn:not(.primary) { background: rgba(24, 10, 3, 0.6); color: #ffe9c4; border: 2px solid #d99a3f; box-shadow: none; text-shadow: none; font-family: var(--tube); font-weight: 400; }
+body.shelf :is(.hub-link, .top .hub, .top button) { background: rgba(24, 10, 3, 0.8); border: 2.5px solid #d99a3f; color: #ffe9c4; box-shadow: none; border-radius: 999px; font: 800 18px/1 'Outfit', sans-serif; letter-spacing: 0; text-transform: none; min-height: 46px; padding: 8px 18px; }
+body.shelf :is(.hub-link, .top .hub, .top button):active { background: #ffd76a; color: #2a1409; }
+body.shelf .chip { background: rgba(24, 10, 3, 0.65); color: #ffe9c4; border: 1.5px solid rgba(217, 154, 63, 0.7); } body.shelf .chip.danger { background: #b3261e; color: #fff; }
+body.shelf input:not([type=hidden]) { background: #fdf3dc; color: #2a1409; border: 2px solid #d99a3f; box-shadow: none; text-shadow: none; } body.shelf input::placeholder { color: #9a7b55; }
+
+/* player rows, choices and rules */
+body.shelf :is(.row, .others li, .players li, .player-grid li, .toggle, .settings-ro, .note) { background: rgba(24, 10, 3, 0.55); border: 1.5px solid rgba(217, 154, 63, 0.45); color: #fff3dc; box-shadow: none; text-shadow: none; }
+body.shelf .toggle small, body.shelf .row em { color: #ecd3ab; } body.shelf .toggle.on i { background: #f5ac1d; box-shadow: none; }
+body.shelf .tag { text-shadow: none; box-shadow: none; } body.shelf .tag.host { background: #ffc53d; color: #2a1409; }
+body.shelf .seg { background: rgba(24, 10, 3, 0.55); } body.shelf .seg button { font-family: 'Outfit', sans-serif; font-weight: 600; color: #ecd3ab; text-shadow: none; }
+body.shelf .seg button.on { background: var(--gold); color: #2a1409; text-shadow: none; box-shadow: none; border-color: transparent; font-weight: 800; } body.shelf .seg button.on small { color: #5a3210; }
+body.shelf details.how { background: rgba(24, 10, 3, 0.6); border: 1.5px solid rgba(217, 154, 63, 0.6); color: #fff3dc; text-align: left; } body.shelf details.how summary { font: 400 19px var(--tube); } body.shelf details.how ol { color: #ecd3ab; }
+@media (max-height: 700px) { body.shelf .gn-sign { padding-block: 13px 12px; gap: 11px; } body.shelf .menu { gap: 11px; } body.shelf .tagline { font-size: 19px; } }
+
+/* a few games have their own pieces */
+body.shelf .seg { border-radius: 14px; overflow: hidden; }
+body.shelf .wrap .gn-box { margin-inline: -12px; padding-inline: 16px; } body.shelf[data-phase='lobby'] .wrap .gn-box { padding-inline: 74px; }
+body.shelf .hero .hin { padding-top: 10px; } body.shelf .hin h2 { font-size: 23px; } body.shelf .top button { min-height: 44px; }
+body.shelf .nm { background: rgba(24, 10, 3, 0.7); box-shadow: 0 5px 10px rgba(0, 0, 0, 0.4); } body.shelf .nm :is(.who, .waiting) { letter-spacing: 0; text-transform: none; } body.shelf .nm label { font: 700 13px 'Outfit', sans-serif; text-shadow: none; }
+body.shelf .nm .tag { background: #ffc53d; color: #2a1409; border: 0; font: 800 12px 'Outfit', sans-serif; letter-spacing: 0.04em; } body.shelf .names { margin-top: 22px; }
+body.shelf .money { letter-spacing: 0; }
+body.shelf .eras button { background: rgba(24, 10, 3, 0.6); border: 1.5px solid rgba(217, 154, 63, 0.45); color: #f3dfbd; font-size: 20px; letter-spacing: 0; text-transform: none; text-shadow: none; box-shadow: none; }
+body.shelf .eras button.on { background: var(--gold); border-color: #8a4e0a; color: #2a1409; } body.shelf .eras button.on small { color: #5a3210; }
+body.shelf ol.how li { background: rgba(24, 10, 3, 0.6); border: 1.5px solid rgba(217, 154, 63, 0.45); color: #f3dfbd; } body.shelf ol.how b { border-color: #d99a3f; color: #ffd76a; box-shadow: none; }
+body.shelf :is(.lobby-how, .settings-summary, .waiting) { color: #ecd3ab; } body.shelf .settings-summary span { color: #f3dfbd; border-color: rgba(217, 154, 63, 0.5); }
+body.shelf .secret-type input { background: #1d0b03; color: #ffd76a; }
+body.shelf [data-style].on { background: var(--gold); border-color: #8a4e0a; color: #2a1409; box-shadow: none; } body.shelf [data-style].on :is(b, small) { color: #2a1409; text-shadow: none; }
+body.shelf #ask-light > div { background: #3d2010 url(boxes/wood.webp) 0 0 / 320px; border-color: #d99a3f; box-shadow: 0 10px 30px #000; }
+body.shelf .tut { background: linear-gradient(rgba(20, 8, 2, 0.45), rgba(20, 8, 2, 0.45)), #3d2010 url(boxes/wood.webp) 0 0 / 320px; }

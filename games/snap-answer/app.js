@@ -220,8 +220,8 @@
   function menuHtml() {
     return `<section class="menu">
       <a class="hub-link" href="../../" aria-label="Back to all games">← BACK</a>
-      <div class="logo-hand">${HAND()}</div>
-      <h1 class="logo">SNAP ANSWER</h1>
+      ${window.GNBox()}
+      <div class="gn-sign">
       <p class="tagline">Knowing it isn't enough.<br>Be first.</p>
       <form id="menu-form" autocomplete="off">
         ${nameField()}
@@ -229,6 +229,7 @@
       </form>
       <p class="lobby-info" id="lobby-info">&nbsp;</p>
       <button class="link" id="fresh-btn" data-act="fresh" hidden>Start a new lobby instead</button>
+      </div>
       <details class="how"><summary>How to play</summary>
         <ol>
           <li>The same question pops up on every phone. The answer is a <b>number</b> or up to <b>4 letters</b>.</li>
@@ -288,7 +289,7 @@
 
   function lobbyHtml() {
     const r = S.room; const host = isHost(); const n = Math.min(S.players.filter((p) => p.connected).length, 12);
-    return `<p class="eyebrow">Lobby open</p>
+    return `${window.GNBox()}<p class="eyebrow">Lobby open</p>
       <h1>${host ? 'Get everyone in' : "You're in"}</h1>
       <p class="dim">Everyone else opens this page and taps <b>Join lobby</b>. 2 to 12 players.</p>
       <button class="link" data-act="share">Share the link</button>

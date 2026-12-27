@@ -173,7 +173,8 @@
   function menuHtml() {
     return `<section class="menu">
       <a class="hub-link" href="../../" aria-label="Back to all games">← BACK</a>
-      <h1 class="logo">WALLED<span>IN</span></h1>
+      ${window.GNBox()}
+      <div class="gn-sign">
       <p class="tagline">Race to the far side.<br>Or build a wall in their way.</p>
       <form id="menu-form" autocomplete="off">
         ${nameField()}
@@ -181,6 +182,7 @@
       </form>
       <p class="lobby-info" id="lobby-info">&nbsp;</p>
       <button class="link" id="fresh-btn" data-act="fresh" hidden>Start a new lobby instead</button>
+      </div>
       <details class="how"><summary>How to play</summary>
         <ol>
           <li>Your pawn starts on one edge. Be the first to reach the <b>opposite edge</b>.</li>
@@ -368,6 +370,7 @@
   }
 
   function render() {
+    document.body.dataset.phase = S ? S.room.phase : 'menu';
     if (!S) {
       const first = lastScreen !== 'menu';
       screen('menu', '<div id="r-menu"></div>');
@@ -386,6 +389,7 @@
       screen('lobby', '<div id="r-top"></div><section class="lobby"><div id="r-lobby"></div></section>');
       patch('r-top', topbar());
       patch('r-lobby', `
+        ${window.GNBox()}
         <p class="eyebrow">Lobby open</p>
         <h1>${host ? 'Get everyone in' : "You're in"}</h1>
         <p class="dim">Everyone else opens this page, types a name and taps <b>Join lobby</b>. 2 to 4 players, and the host can add bots.</p>

@@ -184,8 +184,8 @@
   function menuHtml() {
     return `<section class="menu">
       <a class="hub-link" href="../../" aria-label="Back to all games">← BACK</a>
-      <div class="moon" aria-hidden="true"></div>
-      <h1 class="logo">Full Moon</h1>
+      ${window.GNBox()}
+      <div class="gn-sign">
       <p class="tagline">Someone at this table is a werewolf.<br>Find them before the village falls.</p>
       <form id="menu-form" autocomplete="off">
         ${nameField()}
@@ -193,6 +193,7 @@
       </form>
       <p class="lobby-info" id="lobby-info">&nbsp;</p>
       <button class="link" id="fresh-btn" data-act="fresh" hidden>Start a new lobby instead</button>
+      </div>
       <details class="how"><summary>How to play</summary>
         <ol>
           <li>Sit together. Everyone gets a <b>secret role</b> on their own phone. No moderator needed.</li>
@@ -303,7 +304,7 @@
     const n = S.players.filter((p) => p.connected).length;
     const seg = (key, opts, label) => `<div class="seg">${opts.map((o) => `<button data-set="${key}" data-val="${o}" class="${s[key] === o ? 'on' : ''}">${label(o)}</button>`).join('')}</div>`;
     const toggle = (key, title, sub) => `<button class="toggle ${s[key] ? 'on' : ''}" data-toggle="${key}" role="switch" aria-checked="${!!s[key]}"><span><b>${title}</b><small>${sub}</small></span><i></i></button>`;
-    return `<p class="eyebrow">Lobby open</p>
+    return `${window.GNBox()}<p class="eyebrow">Lobby open</p>
       <h1>${host ? 'Gather the village' : "You're in"}</h1>
       <p class="dim">Everyone else opens this page, types a name and taps <b>Join lobby</b>. 5 to 16 players.</p>
       <button class="link" data-act="share">Share the link</button>

@@ -273,7 +273,8 @@
   function menuHtml() {
     return `<section class="menu">
       <a class="hub-link" href="../../" aria-label="Back to all games">← BACK</a>
-      <h1 class="logo">WORD<span>LINK</span></h1>
+      ${window.GNBox()}
+      <div class="gn-sign">
       <p class="tagline">Merry → Christmas → Break → Out…<br>Keep the chain going.</p>
       <form id="menu-form" autocomplete="off">
         ${nameField()}
@@ -281,6 +282,7 @@
       </form>
       <p class="lobby-info" id="lobby-info">&nbsp;</p>
       <button class="link" id="fresh-btn" data-act="fresh" hidden>Start a new lobby instead</button>
+      </div>
       <button class="btn howto" data-act="howto">▶ How to play (quick demo)</button>
       <details class="how"><summary>Full rules</summary>
         <ol>
@@ -372,7 +374,7 @@
     const empty = team && [...Array(r.teams).keys()].some((t) => !S.players.some((p) => p.team === t));
     const duel = r.mode === 'duel' || r.mode === 'bridge';
     const need = n < 2 ? 'Need 1 more player' : r.mode === 'potato' && n < 3 ? `Need ${3 - n} more player${3 - n === 1 ? '' : 's'}` : empty ? 'Every team needs a player' : '';
-    return `<p class="eyebrow">Lobby open</p>
+    return `${window.GNBox()}<p class="eyebrow">Lobby open</p>
       <h1>${host ? 'Get everyone in' : "You're in"}</h1>
       <p class="dim">Everyone else opens this page, types a name and taps <b>Join lobby</b>.</p>
       <div class="links-row"><button class="link" data-act="share">Share the link</button><span>·</span><button class="link" data-act="howto">How to play</button></div>

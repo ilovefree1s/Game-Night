@@ -265,16 +265,16 @@
     return { key: 'menu', html: `
       <section class="menu">
         <a class="hub-link" href="../../" aria-label="Back to all games">← BACK</a>
-        <div class="logo" aria-label="Over or Under">
-          <span class="logo-over">OVER <i>▲</i></span><span class="logo-or">or</span><span class="logo-under">UNDER <i>▼</i></span>
-        </div>
-        <p class="tagline">One player guesses the number.<br>Everyone else calls it.</p>
+      ${window.GNBox()}
+      <div class="gn-sign">
+      <p class="tagline">One player guesses the number.<br>Everyone else calls it.</p>
         <form id="menu-form" autocomplete="off">
           ${nameField()}
           <button class="btn primary big" id="main-btn" type="submit">Create lobby</button>
         </form>
         <p class="lobby-info" id="lobby-info">&nbsp;</p>
         <button class="chip fresh" id="fresh-btn" data-act="fresh" hidden>Start a new lobby instead</button>
+      </div>
         <details class="how"><summary>How to play</summary>
           <ol><li>Each round one player sits in the <b>Hot Seat</b> and guesses a number.</li>
           <li>Everyone else votes: is the real answer <b>OVER</b> or <b>UNDER</b> that guess? Or is it <b>SPOT ON</b>, exactly right?</li>
@@ -345,6 +345,7 @@
       key: 'lobby|' + JSON.stringify([S.players.map((p) => [p.id, p.nickname, p.connected]), r.settings, r.host_id]),
       html: `${topbar()}
       <section class="lobby">
+        ${window.GNBox()}
         <p class="eyebrow">Lobby open</p>
         <h1 class="lobby-h">${host ? 'Get everyone in!' : "You're in!"}</h1>
         <p class="lobby-how">Everyone else opens this page, types a name and taps <b>Join lobby</b>.</p>
@@ -607,6 +608,7 @@
   // ------------------------------------------------------------------ render
   let lastKey = '';
   function render() {
+    document.body.dataset.phase = S ? S.room.phase : 'menu';
     let v;
     if (!S) v = menuScreen();
     else v = ({ lobby: lobbyScreen, guess: guessScreen, vote: voteScreen, reveal: revealScreen, leaderboard: leaderboardScreen, final: finalScreen }[S.room.phase] || lobbyScreen)();

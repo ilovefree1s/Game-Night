@@ -198,7 +198,8 @@
   function menuHtml() {
     return `<section class="menu">
       <a class="hub-link" href="../../" aria-label="Back to all games">← BACK</a>
-      <h1 class="logo">ONE<span>MIND</span></h1>
+      ${window.GNBox()}
+      <div class="gn-sign">
       <p class="tagline">No talking. No signals.<br>Just feel the timing.</p>
       <form id="menu-form" autocomplete="off">
         ${nameField()}
@@ -206,6 +207,7 @@
       </form>
       <p class="lobby-info" id="lobby-info">&nbsp;</p>
       <button class="link" id="fresh-btn" data-act="fresh" hidden>Start a new lobby instead</button>
+      </div>
       <details class="how"><summary>How to play</summary>
         <ol>
           <li>Everyone gets cards numbered 1 to 100. Level 1 is one card each, level 2 is two, and so on.</li>
@@ -332,6 +334,7 @@
   }
 
   function render() {
+    document.body.dataset.phase = S ? S.room.phase : 'menu';
     if (!S) {
       const first = lastScreen !== 'menu';
       screen('menu', '<div id="r-menu"></div>');
@@ -351,6 +354,7 @@
       screen('lobby', '<div id="r-top"></div><section class="lobby"><div id="r-lobby"></div></section>');
       patch('r-top', topbar());
       patch('r-lobby', `
+        ${window.GNBox()}
         <p class="eyebrow">Lobby open</p>
         <h1>${host ? 'Get everyone in' : "You're in"}</h1>
         <p class="dim">Everyone else opens this page, types a name and taps <b>Join lobby</b>. 2 to 8 players.</p>

@@ -233,11 +233,11 @@
 
   // ------------------------------------------------------------------ menu (one shared lobby, no codes)
   function menuHtml() {
-    return `<div class="top"><a class="hub" href="../../" aria-label="Back to all games">← BACK</a></div><main class="wrap"><section class="hero">${title('LIVE DRAFT TONIGHT')}<div class="hin"><h2>Fantasy football auction for 2–4</h2>
+    return `<div class="top"><a class="hub" href="../../" aria-label="Back to all games">← BACK</a></div><main class="wrap"><section class="hero">${window.GNBox()}<div class="hin"><div class="gn-sign"><h2>Fantasy football auction for 2–4</h2>
       <form id="menu-form" autocomplete="off">${nameField()}<button class="go" id="main-btn" type="submit">Create lobby</button></form>
       <p class="mut lobby-info" id="lobby-info">&nbsp;</p>
       <button class="link" id="fresh-btn" data-act="fresh" type="button" hidden>Start a new lobby instead</button>
-      ${howHtml()}</div></section></main>`;
+      </div>${howHtml()}</div></section></main>`;
   }
   function paintMenu() {
     const btn = $('#main-btn'); if (!btn) return;
@@ -278,7 +278,7 @@
       ${p ? `<span class="face"></span><span class="who">${esc(p.nickname)}</span>` : '<span class="face open">?</span><span class="waiting">OPEN</span>'}
       <label>${TEAM[i]}${p && p.id === S.me ? ' · YOU' : ''}${p && !p.connected ? ' · AWAY' : ''}</label></div>`; };
     const ready = ps.length >= 2 && ps.every((p) => p.connected);
-    return `<div class="top">${leaveBtn}</div><main class="wrap"><section class="hero">${title('STARTING LINEUPS')}<div class="hin"><h2>${ps.length >= 2 ? `Ready to draft · ${n} teams` : 'Waiting for players'}</h2>
+    return `<div class="top">${leaveBtn}</div><main class="wrap"><section class="hero">${window.GNBox()}<div class="hin"><h2>${ps.length >= 2 ? `Ready to draft · ${n} teams` : 'Waiting for players'}</h2>
       <div class="names">${[0, 1, 2, 3].map(slot).join('')}</div>
       <p class="mut center money">${ps.length >= 2 ? `${n} players · $${25 * n} each` : '$25 a team for every player · up to 4'}</p>
       ${eraPick()}
