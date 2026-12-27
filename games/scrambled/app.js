@@ -211,7 +211,7 @@
       <details class="how"><summary>How to play</summary>
         <ol>
           <li>Everyone gets the same <b>mixed-up letters or numbers</b> at the same moment, usually with a clue.</li>
-          <li><b>Tap the tiles</b> to spell the answer. Fill the last spot and it's sent in. Tap a tile again to take it back.</li>
+          <li><b>Tap the tiles</b> to spell the answer. Fill the last spot and it's sent in. <b>⌫</b> takes back the last one, or tap any letter in your answer to take that one back.</li>
           <li>A wrong answer <b>freezes you for 4 seconds</b>. (Or the host can give everyone just one guess.)</li>
           <li>After 30 seconds, everybody gets the <b>first letter</b>.</li>
           <li>First to get it scores <b>5</b>, then <b>3</b>, <b>2</b>, and <b>1</b> for the rest. Once somebody has it, everyone else has 12 seconds left.</li>
@@ -296,7 +296,7 @@
   function workHtml() {
     const m = me(); if (m.got) return `<div class="done"><h1>${esc(S.room.answer || '')}</h1><p>You got it in <b>${secs(m.ms || 0)}</b> seconds!</p></div>`;
     if (m.out) return `${spotsHtml()}<p class="dim center">That was your one guess. Watch the others sweat.</p>`; if (!m.in_game) return `${spotsHtml()}${trayHtml()}`;
-    return `${spotsHtml()}${trayHtml()}<div class="keys"><button class="tool" data-act="shuffle">🔀 Shuffle</button><button class="tool" data-act="wipe">Clear</button></div>`;
+    return `${spotsHtml()}${trayHtml()}<div class="keys"><button class="tool" data-act="shuffle">🔀 Shuffle</button><button class="tool" data-act="wipe">Clear</button><button class="tool back" data-act="rub" aria-label="Backspace">⌫</button></div>`;
   }
 
   const tilesOf = (a) => `<div class="ans" style="--n:${a.replace(/ /g, '').length + (a.split(' ').length - 1) * 0.6}">${a.split(' ').map((w) => `<div class="word">${[...w].map((c) => `<b>${c}</b>`).join('')}</div>`).join('')}</div>`;
@@ -368,6 +368,7 @@
   function put(i) {
     if (!open() || T.spots.includes(i)) return; const k = T.spots.indexOf(null); if (k < 0) return; T.spots[k] = i; sfx.tile(); buzz(8); redo(); if (!T.spots.includes(null)) send();
   }
+  function rub() { for (let k = T.spots.length - 1; k >= (T.lock ? 1 : 0); k--) if (T.spots[k] !== null) { lift(k); return; } }      // backspace: the last letter comes off
   function lift(k) { if (!open() || T.spots[k] === null || (k === 0 && T.lock)) return; T.spots[k] = null; sfx.back(); redo(); }
   async function send() {
     const text = T.spots.map((s) => T.tiles.find((t) => t.i === s).c).join(''); const args = { p_round: T.round, p_text: text, p_ms: Math.round(performance.now() - T.shownAt) }; const round = T.round; T.sending = true;
@@ -377,7 +378,7 @@
   }
   addEventListener('keydown', (ev) => {                   // on a computer you can just type
     if (!S || S.room.phase !== 'play' || !S.room.letters || ev.ctrlKey || ev.metaKey || ev.altKey) return;
-    if (ev.key === 'Backspace') { ev.preventDefault(); for (let k = T.spots.length - 1; k >= (T.lock ? 1 : 0); k--) if (T.spots[k] !== null) { lift(k); break; } return; }
+    if (ev.key === 'Backspace') { ev.preventDefault(); rub(); return; }
     const c = ev.key.toUpperCase(); if (!/^[A-Z0-9]$/.test(c)) return; const t = T.tiles.find((x) => x.c === c && !T.spots.includes(x.i)); if (t) put(t.i);
   });
 
@@ -389,6 +390,7 @@
     if (d.opt) { sfx.tap(); act('scram_set_options', d.opt === 'one' ? { p_one: d.val === 'true' } : { p_puzzles: Number(d.val) }); return; }
     switch (d.act) {
       case 'shuffle': sfx.back(); for (let i = T.tiles.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [T.tiles[i], T.tiles[j]] = [T.tiles[j], T.tiles[i]]; } redo(); break;
+      case 'rub': rub(); break;
       case 'wipe': if (open()) { sfx.back(); T.spots = T.spots.map((s, k) => (k === 0 && T.lock ? s : null)); redo(); } break;
       case 'start': sfx.tap(); act('scram_start_game', {}, b); break;
       case 'next': sfx.tap(); act('scram_next', {}, b); break;
