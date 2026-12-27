@@ -373,7 +373,7 @@
       const back = (lead - xs[i]) * 9; const x = nose - 190 * (1 - Math.exp(-back / 190)); const off = hits ? hits.c[i] - hits.b[i] : 0; const show = hits && early > 0 && early < 2400 && (hits.c[i] || hits.b[i]);
       const b = going ? (beat + i) % 2 : 0; el.classList.toggle('two', going ? !!b : false); el.classList.toggle('trip', !!(show && off < 0)); el.classList.toggle('dash', !!(show && off > 0));
       el.style.transform = `translate3d(${x}px, ${going ? -Math.abs(Math.sin(now / 130 * 1.57 + i)) * 4 : 0}px, 0)`;
-      const hit = el.lastElementChild; const txt = show ? [hits.c[i] ? `🥕${hits.c[i] > 1 ? '×' + hits.c[i] : ''}` : '', hits.b[i] ? `🍌${hits.b[i] > 1 ? '×' + hits.b[i] : ''}` : ''].filter(Boolean).join(' ') : ''; if (hit.textContent !== txt) hit.textContent = txt;
+      const hit = el.lastElementChild; const txt = show ? [hits.c[i] ? `🥕${hits.c[i] > 1 ? '×' + hits.c[i] : ''}` : '', hits.b[i] ? `🍌${hits.b[i] > 1 ? '×' + hits.b[i] : ''}` : ''].filter(Boolean).join('\n') : ''; if (hit.textContent !== txt) hit.textContent = txt;
     });
     const key = `${r.race_no}:${leg}`; if (hits && early > 0 && early < 1200 && went !== key) { went = key; hits.b.some(Boolean) ? sfx.slip() : sfx.yum(); } else if (leg === 1 && t > 0 && t < 0.2 && went !== key) { went = key; sfx.bell(); }
     if (going && now - step > 130) { step = now; sfx.hoof(beat); }
