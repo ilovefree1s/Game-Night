@@ -1,0 +1,3 @@
+/* Scrambled, cards on the table: the few colors the shared look doesn't already have. */
+body.table .r.win { background: linear-gradient(#e2f3cf, #bfdf9f); border: 2px solid #2f8a46; } body.table .r > b { color: #24713a; } body.table .r.z > b { color: var(--card-dim); } body.table .r u { color: var(--card-ink); } body.table .r em { color: var(--card-dim); }
+body.table :is(.boom, .done) h1 { color: #fff; } body.table .boom .eyebrow { color: #ffd76a; }

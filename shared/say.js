@@ -52,6 +52,7 @@
     #gn-say .gs-bb { min-width: 0; max-width: 82%; overflow-wrap: anywhere; background: linear-gradient(#fff8e6, #f2dfb6); color: #3a2110; border-radius: 14px 14px 14px 4px; padding: 6px 12px; } #gn-say .gs-mine .gs-bb { background: linear-gradient(#ffe48c, #f5b52d); border-radius: 14px 14px 4px 14px; }
     #gn-say .gs-bb i { display: block; font: 700 12px/1.3 'Outfit', system-ui, sans-serif; color: #8a5a1c; }
     #gn-say form { display: flex; flex-direction: row; gap: 8px; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; }
+    #gn-say.gs-typing { margin-bottom: 55vh !important; }
     #gn-say input { flex: 1; min-width: 0; width: auto; height: 48px; margin: 0; padding: 0 14px; border-radius: 13px; border: 2px solid #b98f55; background: #fdf3dc; color: #3a2110; font: 500 17px/1 'Outfit', system-ui, sans-serif; text-align: left; box-shadow: none; text-shadow: none; } #gn-say input::placeholder { color: #9a7a50; opacity: 1; font-weight: 500; }
     #gn-say form button { flex: none; width: auto; text-shadow: none; text-transform: none; letter-spacing: 0; box-shadow: none; height: 48px; padding: 0 17px; border-radius: 13px; border: 2px solid #8a4e0a; background: linear-gradient(#ffe48c, #eba020); color: #3a1804; font: 400 19px/1 'Bree Serif', 'Outfit', serif; cursor: pointer; }
     #gn-say .gs-er { margin: 6px 0 0; color: #ffb3a6; font-size: 14px; } #gn-say .gs-er:empty { display: none; }
@@ -187,6 +188,15 @@
     sending = false;
   });
   // Taps and typing here are never the game's business.
+  // Typing: keep the box well above the keyboard, and above the bar of icons Chrome slides in on top of it a moment later.
+  const field = $('input'); let settle = []; const touch = matchMedia('(pointer: coarse)');
+  const clear = () => {
+    if (document.activeElement !== field || !touch.matches) return; const v = window.visualViewport; const bottom = v ? v.offsetTop + v.height : innerHeight;
+    const over = $('form').getBoundingClientRect().bottom - (bottom - 84); if (over > 3) scrollBy({ top: over, behavior: 'instant' });
+  };
+  field.addEventListener('focus', () => { if (touch.matches) box.classList.add('gs-typing'); settle.forEach(clearTimeout); settle = [80, 300, 600, 1000, 1600].map((t) => setTimeout(clear, t)); });
+  field.addEventListener('blur', () => { settle.forEach(clearTimeout); settle = [setTimeout(() => { if (document.activeElement !== field) box.classList.remove('gs-typing'); }, 350)]; });
+  field.addEventListener('input', clear); if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { clear(); setTimeout(clear, 120); });
   for (const el of [box, tray]) for (const t of ['pointerdown', 'pointerup', 'keydown', 'keyup', 'keypress', 'input', 'touchstart']) el.addEventListener(t, (ev) => ev.stopPropagation(), { passive: true });
   for (const el of [box, tray]) el.addEventListener('click', (ev) => { ev.stopPropagation(); const b = ev.target.closest('[data-e]'); if (b) emote(b.dataset.e); });
   document.addEventListener('pointerdown', (ev) => {
