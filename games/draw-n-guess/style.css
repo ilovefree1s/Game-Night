@@ -119,3 +119,6 @@ body.offline::after { content: 'Reconnecting…'; position: fixed; top: calc(8px
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* the label sits a hair higher on this box */
+body.shelf .gn-box h1 b { top: 82.4%; left: 20.6%; }
