@@ -6,4 +6,4 @@ Saved December 26, 2026. Names are placeholders.
 - **Cash Out**: Everyone's robbing the same vault. Each turn, secretly stay or walk out with a split of the money. Third alarm locks it.
 - **Dead Man's Dice**: Liar's Dice, with everyone's dice hidden on their own phone.
 
-Built already: **Dial It In**, **Who Said It** and **Tall Tale** (December 26, 2026), **Draw N Guess**, **Photo Finish**, **Loose Screw** and **Scrambled** (December 27, 2026).
+Built already: **Dial It In**, **Who Said It** and **Tall Tale** (December 26, 2026), **Draw N Guess**, **Photo Finish**, **Loose Screw**, **Scrambled** and **Ballgle** (December 27, 2026).
