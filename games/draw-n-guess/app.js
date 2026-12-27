@@ -476,7 +476,7 @@
     document.body.dataset.part = sub;
     const fresh = screen(`game:${ph}:${r.turn_no}:${sub}`, `<div id="r-top"></div>${play ? '<div class="bar"><i id="bar"></i></div>' : ''}<section class="${play ? 'play ' + sub : ''}">${play ? BOARD[sub]() : '<div id="r-main"></div>'}</section>`);
     patch('r-top', topbar());
-    if (fresh && ph === 'reveal') { holdUntil = Date.now() + 2000; setTimeout(render, 2050); }      // a tap meant for the Guess button does nothing here
+    if (fresh && ph === 'reveal') { holdUntil = Date.now() + 1000; setTimeout(render, 1050); }      // a tap meant for the Guess button does nothing here
     if (!play) { patch('r-main', { lobby: lobbyHtml, pick: pickHtml, draw: preHtml, reveal: revealHtml, over: overHtml }[ph]()); if (ph === 'reveal') paintAll(); return; }
     if (sub === 'pen') patch('r-word', esc(r.word)); else patch('r-under', underHtml(sub));
     patch('r-gs', chips() || (sub === 'pen' ? '<p class="rule">No words, letters or numbers.</p>' : ''));

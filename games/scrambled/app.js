@@ -344,7 +344,7 @@
     const fresh = screen(`${document.body.dataset.part}:${r.round_no}`, `<div id="r-top"></div>${on ? '<div class="bar"><i id="bar"></i></div>' : ''}<section>${on ? `<div class="clue"><small>${CAT[r.cat][0]}</small><b>${esc(r.clue || (r.cat === 'first' ? 'It starts with ' + r.first : 'You\'re on your own'))}</b></div><div id="r-work"></div><p class="ice" id="ice"></p><div class="gs" id="r-got"></div>` : '<div id="r-main"></div>'}</section>`);
     patch('r-top', topbar());
     if (on) { deal(); patch('r-work', workHtml()); patch('r-got', gotHtml()); paintClock(); return; }
-    if (fresh && r.phase === 'show') { holdUntil = Date.now() + 2000; setTimeout(render, 2050); }      // a tap meant for a tile can't skip the results
+    if (fresh && r.phase === 'show') { holdUntil = Date.now() + 1000; setTimeout(render, 1050); }      // a tap meant for a tile can't skip the results
     patch('r-main', { lobby: lobbyHtml, play: readyHtml, show: showHtml, over: overHtml }[r.phase]()); paintClock();
   }
 
