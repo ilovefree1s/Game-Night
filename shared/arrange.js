@@ -14,9 +14,9 @@
 
   const css = document.createElement('style');
   css.textContent = `
-    .shelf { background: none; overflow: hidden; }
-    .track { height: 100%; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; } .track::-webkit-scrollbar { display: none; }
-    .page { position: relative; flex: 0 0 100%; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; background: url(images/home-shelf.webp) 0 0 / 100% 100% no-repeat; }
+    .shelf { background: none; overflow: hidden; overflow: clip; }
+    .track { height: 100%; display: flex; will-change: transform; touch-action: pan-y pinch-zoom; }
+    .page { position: relative; flex: 0 0 100%; height: 100%; background: url(images/home-shelf.webp) 0 0 / 100% 100% no-repeat; }
     .cubby { position: absolute; border-radius: 6px; background: linear-gradient(#170a04, #331a0c); box-shadow: inset 0 5px 10px #000; } .cubby.aim { box-shadow: inset 0 5px 10px #000, 0 0 0 2.5px #ffd76a; z-index: 1; }
     .sign { position: absolute; left: 4.5%; top: 0.35%; width: 91%; height: 5.5%; padding: 0 28px; border: 2px solid transparent; border-radius: 12px; background: none; cursor: pointer; color: transparent; font: 400 27px/1 'Bree Serif', 'Outfit', serif; text-transform: uppercase; white-space: nowrap; overflow: hidden; -webkit-tap-highlight-color: transparent; }
     .sign.own { border-color: #1b0b04; background: repeating-linear-gradient(1deg, rgba(0, 0, 0, 0.13) 0 2px, transparent 2px 7px), linear-gradient(#6e3a1a, #3d1c0b); box-shadow: inset 0 2px 0 #96562a, inset 0 -3px 5px #1b0b04; color: #ffc94f; text-shadow: 0 -1px 0 #fff0b0, 0 2px 0 #7a4208, 0 4px 5px #000; }
@@ -113,11 +113,38 @@
     if (dots.dataset.h !== html) { dots.dataset.h = html; dots.innerHTML = html; }
     const [s] = find(state, 'join'); const lit = join.classList.contains('open') && s !== current; [...dots.children].forEach((b, i) => b.classList.toggle('lit', lit && i === s));      // a lobby is open and the button is on another shelf
   }
-  const width = () => track.clientWidth || 1;
-  const go = (i, smooth = true) => track.scrollTo({ left: i * width(), behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant' });
-  const settled = () => Math.abs(track.scrollLeft - Math.round(track.scrollLeft / width()) * width()) < 3;
-  track.addEventListener('scroll', () => { const c = Math.max(0, Math.min(count() - 1, Math.round(track.scrollLeft / width()))); if (c !== current) { current = c; drawDots(); try { sessionStorage.setItem(AT, String(c)); } catch { /* fine */ } } }, { passive: true });
-  addEventListener('resize', () => go(current, false));
+  // Sliding: the shelves stay under the finger, then glide the rest of the way and stop. No browser scrolling, so nothing bounces.
+  let gliding = 0; let swipe = null; const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const width = () => nav.clientWidth || 1; const where = () => new DOMMatrixReadOnly(getComputedStyle(track).transform).m41;
+  const settled = () => !gliding && !(swipe && swipe.on);
+  function go(i, smooth = true, speed = 0) {
+    const to = Math.max(0, Math.min(count() - 1, i)); const left = Math.abs(where() + to * width()); clearTimeout(gliding); gliding = 0;
+    const ms = smooth && !still.matches && left > 1 ? Math.round(Math.max(140, Math.min(300, speed > 0.3 ? (left / speed) * 1.8 : 300))) : 0;      // a quick flick arrives quickly
+    track.style.transition = ms ? `transform ${ms}ms cubic-bezier(0.25, 0.7, 0.3, 1)` : 'none'; track.style.transform = `translate3d(${-100 * to}%, 0, 0)`;
+    if (ms) gliding = setTimeout(() => { gliding = 0; track.style.transition = 'none'; }, ms + 20);
+    if (to !== current) { current = to; drawDots(); try { sessionStorage.setItem(AT, String(to)); } catch { /* fine */ } }
+  }
+  function endSwipe(keep) {
+    const w = swipe; swipe = null; if (!w || !w.on) return; const now = performance.now(); const old = w.trail.find((t) => now - t.t < 110) || w.trail[w.trail.length - 1];
+    const v = keep ? (w.x - old.x) / Math.max(16, now - old.t) : 0; const went = w.x - w.x0; const far = Math.abs(went) > width() * 0.4;
+    const step = v < -0.25 ? 1 : v > 0.25 ? -1 : keep && far ? (went < 0 ? 1 : -1) : 0; go(w.from + step, true, Math.abs(v)); if (w.mouse) quietUntil = Date.now() + 60;
+  }
+  nav.addEventListener('pointerdown', (ev) => { if (!ev.isPrimary || ev.button || drag) return; swipe = { id: ev.pointerId, mouse: ev.pointerType === 'mouse', x0: ev.clientX, y0: ev.clientY, x: ev.clientX, trail: [], on: false }; });
+  addEventListener('pointermove', (ev) => {
+    const w = swipe; if (!w || ev.pointerId !== w.id) return; if (drag) { swipe = null; return; }
+    const dx = ev.clientX - w.x0; const dy = ev.clientY - w.y0;
+    if (!w.on) {
+      if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { swipe = null; return; }
+      if (Math.abs(dx) < 7) return;
+      w.on = true; w.at = where(); w.from = current; w.x0 = ev.clientX; clearTimeout(gliding); gliding = 0; track.style.transition = 'none'; letGo(); try { track.setPointerCapture(w.id); } catch { /* fine */ }
+    }
+    w.x = ev.clientX; w.trail.push({ x: w.x, t: performance.now() }); if (w.trail.length > 12) w.trail.shift();
+    track.style.transform = `translate3d(${Math.max(-(count() - 1) * width(), Math.min(0, w.at + w.x - w.x0))}px, 0, 0)`;
+  });
+  addEventListener('pointerup', (ev) => { if (swipe && ev.pointerId === swipe.id) endSwipe(true); });
+  addEventListener('pointercancel', (ev) => { if (swipe && ev.pointerId === swipe.id) endSwipe(false); });
+  let wheelAt = 0; nav.addEventListener('wheel', (ev) => { if (Math.abs(ev.deltaX) <= Math.abs(ev.deltaY) || drag) return; ev.preventDefault(); const quiet = Date.now() - wheelAt > 180; wheelAt = Date.now(); if (quiet) go(current + Math.sign(ev.deltaX)); }, { passive: false });      // a laptop's touchpad
+  track.addEventListener('focusin', (ev) => { const i = pages.indexOf(ev.target.closest('.page')); nav.scrollLeft = 0; if (i >= 0 && i !== current && !drag && !swipe) go(i, false); });      // moving along with the Tab key
   dots.addEventListener('click', (ev) => { const b = ev.target.closest('[data-to]'); if (b) go(+b.dataset.to); });
   new MutationObserver(drawDots).observe(join, { attributes: true, attributeFilter: ['class'] });
 
@@ -161,8 +188,9 @@
   function drop(keep) {
     const d = drag; drag = null; quietUntil = Date.now() + 500; edges.forEach((e) => e.classList.remove('near', 'can')); nav.querySelectorAll('.cubby.aim').forEach((c) => c.classList.remove('aim'));
     const grew = keep && d.now.length > d.was.length; state = keep && d.s !== undefined ? d.now : d.was; const changed = JSON.stringify(state) !== JSON.stringify(d.was);
-    render(); const r = d.a.getBoundingClientRect(); const seen = r.left > -20 && r.right < innerWidth + 20; d.ghost.classList.add('land'); d.ghost.style.transform = 'none'; if (seen) { d.ghost.style.left = r.left + 'px'; d.ghost.style.top = r.top + 'px'; }
-    setTimeout(() => { d.a.classList.remove('away'); d.ghost.remove(); if (!drag) { nav.classList.remove('moving'); tidy(); } if (grew && box.hidden) nameIt(state.length - 1, true); }, 190);
+    d.a.style.transition = 'none'; render(); const r = d.a.getBoundingClientRect();      // straight to its new spot, so the lifted copy settles there and not back where it came from
+    const seen = r.left > -20 && r.right < innerWidth + 20; d.ghost.classList.add('land'); d.ghost.style.transform = 'none'; if (seen) { d.ghost.style.left = r.left + 'px'; d.ghost.style.top = r.top + 'px'; }
+    setTimeout(() => { d.a.classList.remove('away'); requestAnimationFrame(() => { d.a.style.transition = ''; }); d.ghost.remove(); if (!drag) { nav.classList.remove('moving'); tidy(); } if (grew && box.hidden) nameIt(state.length - 1, true); }, 190);
     if (changed) { save(); put(TIP, '1'); }
   }
   nav.addEventListener('pointerdown', (ev) => {
@@ -175,8 +203,8 @@
   });
   addEventListener('pointerup', (ev) => { if (press && ev.pointerId === press.id) letGo(); if (drag && ev.pointerId === drag.id) { aim(); drop(true); } });
   addEventListener('pointercancel', (ev) => { if (press && ev.pointerId === press.id) letGo(); if (drag && ev.pointerId === drag.id) drop(false); });
-  addEventListener('blur', () => { letGo(); if (drag) drop(false); }); track.addEventListener('scroll', letGo, { passive: true });
-  nav.addEventListener('touchmove', (ev) => { if (drag) ev.preventDefault(); }, { passive: false });                  // nothing scrolls away while a box is up
+  addEventListener('blur', () => { letGo(); if (drag) drop(false); });
+  nav.addEventListener('touchmove', (ev) => { if ((drag || (swipe && swipe.on)) && ev.cancelable) ev.preventDefault(); }, { passive: false });      // nothing scrolls away while a box is up, and after a swipe the browser doesn't think a fling is still going (it would eat the next tap)
   nav.addEventListener('contextmenu', (ev) => { if (ev.target.closest('.pn') && (drag || press || Date.now() < quietUntil)) ev.preventDefault(); });      // no "open in new tab" menu on a long press
   nav.addEventListener('dragstart', (ev) => ev.preventDefault());
   nav.addEventListener('click', (ev) => { if ((drag || Date.now() < quietUntil) && ev.target.closest('.pn')) { ev.preventDefault(); ev.stopPropagation(); } }, true);
