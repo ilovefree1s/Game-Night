@@ -113,6 +113,7 @@
   const inGame = () => S.players.filter((p) => p.in_game);
   const face = (p, cls = '') => `<span class="face ${cls}" data-n="${esc(p.nickname)}" style="--c:${COLORS[p.slot % 12]}">${esc((p.nickname || '?').trim().charAt(0).toUpperCase())}</span>`;
   function accept(state) {
+    lay(state);
     if (S && state.room.id === S.room.id && state.room.version < S.room.version) return;
     const prev = S;
     S = state; const off = state.now - Date.now(); offset = prev && Math.abs(off - offset) < 600 ? offset + (off - offset) * 0.12 : off;      // small wifi hiccups don't make the clock jump
@@ -178,15 +179,16 @@
   // ------------------------------------------------------------------ the words
   const N = 4; const pts = (w) => (w.length >= 8 ? 11 : [0, 0, 0, 1, 1, 2, 3, 5][w.length]); const ball = (c) => (c === 'q' ? 'Qu' : c.toUpperCase());
   const touching = (a, b) => a !== b && Math.abs((a % N) - (b % N)) < 2 && Math.abs((a / N | 0) - (b / N | 0)) < 2;
-  let BOARDS = null;                                       // letters -> { easy: everyday words, longest first; all: every word }
+  let BOARDS = null;                                       // board number -> { letters, easy: everyday words, longest first; all: every word }
+  const lay = (state) => { const b = BOARDS && state && BOARDS[state.room.board]; if (state) state.room.letters = b ? b.letters : null; };      // the server says which tray; the letters are on the phone
   async function loadBoards(wait = 800) {
     try {
-      const res = await fetch('boards.txt'); if (!res.ok) throw new Error(); const map = new Map();
-      for (const l of (await res.text()).split('\n')) { const [b, easy, rare] = l.split(' '); if (b) map.set(b, { easy: easy.toUpperCase().split(','), rare: (rare || '').toUpperCase().split(',') }); }
-      BOARDS = map; render();
+      const res = await fetch('boards.txt'); if (!res.ok) throw new Error();
+      BOARDS = [null, ...(await res.text()).trim().split('\n').map((l) => { const [letters, easy, rare] = l.split(' '); return { letters, easy: easy.toUpperCase().split(','), rare: (rare || '').toUpperCase().split(',') }; })];
+      lay(S); render();
     } catch { setTimeout(() => loadBoards(Math.min(wait * 1.6, 6000)), wait); }
   }
-  const board = () => { const b = BOARDS && BOARDS.get(S.room.letters); if (b && !b.all) b.all = new Set([...b.easy, ...b.rare].filter(Boolean)); return b; };
+  const board = () => { const b = BOARDS && BOARDS[S.room.board]; if (b && !b.all) b.all = new Set([...b.easy, ...b.rare].filter(Boolean)); return b; };
   // Where a word (or the start of one) lies in the tray: the balls in order, or null
   function trail(word, letters) {
     const L = [...letters].map((c) => ball(c).toUpperCase());
@@ -318,7 +320,7 @@
       ${nextBtn('What did we miss?')}`;
   }
   function showHtml() {
-    const r = S.room; const b = board(); const last = r.round_no >= r.rounds; const got = new Set(r.result.rows.flatMap((x) => x.words.map((w) => w[0]))); const list = [...inGame()].sort((a, c) => c.score - a.score); let top = '';
+    const r = S.room; const b = r.letters ? board() : null; const last = r.round_no >= r.rounds; const got = new Set(r.result.rows.flatMap((x) => x.words.map((w) => w[0]))); const list = [...inGame()].sort((a, c) => c.score - a.score); let top = '';
     if (b) {
       const left = b.easy.filter((w) => !got.has(w)); const w = left[0];
       top = w ? `<h1 class="center">${list.length > 1 ? 'You all missed this one' : 'You missed this one'}</h1><div class="wbox good"><b>${w}</b><u>${pts(w)}</u></div>${trayHtml(r.letters, trail(w, r.letters), 'small')}<p class="dim center">Also in there: <b>${left.slice(1, 7).join(', ').toLowerCase()}</b></p><p class="dim center">${list.length > 1 ? 'Together you' : 'You'} found <b>${got.size}</b> of <b>${b.all.size}</b> words.</p>` : '<h1 class="center">You found every everyday word!</h1>';
@@ -373,7 +375,7 @@
     const r = S && S.room; if (!r || r.phase !== 'play') return; const now = serverNow();
     if (!r.letters) {
       const n = Math.max(1, Math.ceil((r.starts_at - now) / 1000)); const el = $('#count'); if (el) el.textContent = n; if (n !== lastN && now < r.starts_at) { lastN = n; sfx.beep(); }
-      if (now >= r.starts_at && Date.now() - asked > 120) { asked = Date.now(); refresh(); } return;
+      if (now >= r.starts_at && !r.board && Date.now() - asked > 120) { asked = Date.now(); refresh(); } return;
     }
     lastN = 0; const left = Math.max(0, r.ends_at - now); const s = Math.ceil(left / 1000); const bar = $('#bar'); if (bar) { bar.style.transform = `scaleX(${Math.min(1, left / 1000 / r.secs)})`; bar.classList.toggle('low', s <= 10); }
     const c = $('#clock'); const t = `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`; if (c && c.textContent !== t) c.textContent = t;
@@ -398,7 +400,6 @@
   function submit() {
     const w = spelled(); G.path = []; G.typed = ''; if (!w || !open()) { paintWord(); return; }
     if (w.length < 3) { say('Too short', 'bad'); return; }
-    if (!board()) { toast('Still loading the words. Try that again in a second.'); paintWord(); return; }
     if (G.words.includes(w)) { sfx.dup(); say(`<b>${w}</b><i>got it already</i>`, 'dup'); return; }
     if (!valid(w)) { sfx.no(); buzz(60); say(`<b>${w}</b><i>not a word</i>`, 'bad'); return; }
     sfx.yes(pts(w)); buzz(25); add(w); say(`<b>${w}</b><u>+${pts(w)}</u>`, 'good');

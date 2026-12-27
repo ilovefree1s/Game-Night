@@ -1,4 +1,4 @@
-# Makes the boards for Ballgle: games/ballgle/boards.txt (letters + every word hiding in each one) and /tmp/ballgle-boards.sql (just the letters).
+# Makes the boards for Ballgle: games/ballgle/boards.txt (letters + every word hiding in each one); the server just picks a line number, so keep it at 500.
 # Needs:  npm i word-list   and   pip install wordfreq      Run:  python3 scripts/make-ballgle-boards.py path/to/word-list/words.txt
 import random, sys
 from wordfreq import zipf_frequency
@@ -25,6 +25,5 @@ while len(boards) < HOW_MANY:
     if not 70 <= len(w) <= 330 or len(easy) < 45 or max(map(len, easy)) < 7 or sum(len(x) >= 5 for x in easy) < 9: continue
     boards.append((b, sorted(easy, key=lambda x: (-len(x), -zipf_frequency(x, 'en'))), sorted(w - easy, key=lambda x: (-len(x), x))))
 open('games/ballgle/boards.txt', 'w').write('\n'.join(f"{b} {','.join(e)} {','.join(r)}" for b, e, r in boards) + '\n')
-open('/tmp/ballgle-boards.sql', 'w').write(','.join(b for b, _, _ in boards))
 n = sorted(len(e) + len(r) for _, e, r in boards); print(len(boards), 'boards; words each: fewest', n[0], 'middle', n[len(n)//2], 'most', n[-1], '; with a Qu:', sum('q' in b for b, _, _ in boards))
 print('longest everyday words:', ', '.join(sorted({e[0] for _, e, _ in boards}, key=len)[-40:]))
