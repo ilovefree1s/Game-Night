@@ -411,7 +411,7 @@
 
   function revealHtml() {
     const r = S.room; const res = r.result; const host = isHost();
-    const go = host ? `<button class="btn primary" data-act="next">${teams() ? (Math.max(...r.wins) >= r.target ? 'See who won' : 'Next word') : r.turn_no >= r.turns ? 'See who won' : 'Next drawing'}</button>` : '<p class="dim center">Next one in a moment…</p>';
+    const go = host ? `<button class="btn primary" data-act="next" ${Date.now() < holdUntil ? 'disabled' : ''}>${teams() ? (Math.max(...r.wins) >= r.target ? 'See who won' : 'Next word') : r.turn_no >= r.turns ? 'See who won' : 'Next drawing'}</button>` : '<p class="dim center">Next one in a moment…</p>';
     if (teams()) {
       const w = res.team; const by = res.by ? player(res.by) : null;
       return `<div class="verdict ${w === null ? 'none' : 's' + w}"><p class="eyebrow">${w === null ? "Time's up. No point" : `${TEAM[w]} gets the point`}</p><h1>${esc(res.word)}</h1>${by ? `<p><b class="who solo">${esc(by.nickname)}</b> got it in <b>${secs(res.ms)}</b> seconds</p>` : '<p>Nobody got it.</p>'}</div>
@@ -439,7 +439,7 @@
   }
 
   // ------------------------------------------------------------------ render
-  let regions = {}; let lastScreen = '';
+  let regions = {}; let lastScreen = ''; let holdUntil = 0;
   function patch(id, html) {
     if (regions[id] === html) return;
     const el = document.getElementById(id); if (!el) return;
@@ -476,6 +476,7 @@
     document.body.dataset.part = sub;
     const fresh = screen(`game:${ph}:${r.turn_no}:${sub}`, `<div id="r-top"></div>${play ? '<div class="bar"><i id="bar"></i></div>' : ''}<section class="${play ? 'play ' + sub : ''}">${play ? BOARD[sub]() : '<div id="r-main"></div>'}</section>`);
     patch('r-top', topbar());
+    if (fresh && ph === 'reveal') { holdUntil = Date.now() + 2000; setTimeout(render, 2050); }      // a tap meant for the Guess button does nothing here
     if (!play) { patch('r-main', { lobby: lobbyHtml, pick: pickHtml, draw: preHtml, reveal: revealHtml, over: overHtml }[ph]()); if (ph === 'reveal') paintAll(); return; }
     if (sub === 'pen') patch('r-word', esc(r.word)); else patch('r-under', underHtml(sub));
     patch('r-gs', chips() || (sub === 'pen' ? '<p class="rule">No words, letters or numbers.</p>' : ''));
@@ -515,7 +516,7 @@
     lastCount = 0; if (document.body.dataset.part === 'pre') render();
     const left = Math.max(0, r.starts_at + r.secs * 1000 - now); const s = Math.ceil(left / 1000); const bar = $('#bar');
     if (bar) { bar.style.transform = `scaleX(${left / (r.secs * 1000)})`; bar.classList.toggle('low', s <= 10); }
-    if (s !== lastSec) { lastSec = s; if (s <= 5 && s > 0 && part() !== 'got') sfx.tick(); if (!s) refresh(); }
+    if (s !== lastSec) { lastSec = s; if (s <= 5 && s > 0 && part() !== 'got') sfx.tick(); if (!s) { if (part() === 'ask') guess(); refresh(); } }      // time's up: whatever they'd typed goes in as their last guess (the server waits a second and a half for it)
   }, 60);
 
   // ------------------------------------------------------------------ taps
