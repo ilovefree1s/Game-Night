@@ -608,6 +608,9 @@
 
   // ------------------------------------------------------------------ render
   let lastKey = '';
+  // The button that moves on stays gray for a second when its screen appears, so a tap meant for the last screen can't skip this one.
+  let holdUntil = 0; const wait = (ms) => { holdUntil = Date.now() + ms; setTimeout(hold, ms + 20); };
+  function hold() { const b = $('[data-act="next"], [data-act="again"]'); if (b) b.disabled = Date.now() < holdUntil; }
   function render() {
     document.body.dataset.phase = S ? S.room.phase : 'menu';
     let v;
@@ -622,6 +625,8 @@
     if (!samePhase) { void app.offsetWidth; window.scrollTo(0, 0); }
     lastSecond = null;
     if (v.mount) v.mount();
+    const ph = S && S.room.phase; if (!samePhase && ['reveal', 'leaderboard', 'final'].includes(ph)) wait(ph === 'reveal' ? 2500 : 1000);      // the answer takes 1.5 seconds to count up
+    hold();
   }
 
   // ------------------------------------------------------------------ taps

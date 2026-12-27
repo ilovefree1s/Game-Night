@@ -528,6 +528,9 @@
 
   // ------------------------------------------------------------------ render
   let regions = {}; let lastScreen = '';
+  // The button that moves on stays gray for a second when its screen appears, so a tap meant for the last screen can't skip this one.
+  let holdUntil = 0; const wait = (ms) => { holdUntil = Date.now() + ms; setTimeout(hold, ms + 20); };
+  function hold() { const b = $('[data-act="next"], [data-act="again"]'); if (b) b.disabled = Date.now() < holdUntil; }
   function patch(id, html) {
     if (regions[id] === html) return;
     regions[id] = html;
@@ -536,6 +539,7 @@
   function screen(name, skeleton) {
     if (lastScreen === name) return;
     lastScreen = name; regions = {};
+    if (/^game:(boom|over):/.test(name)) wait(1000);
     app.innerHTML = skeleton; window.scrollTo(0, 0);
   }
 
@@ -557,6 +561,7 @@
     screen('game:' + ph + ':' + S.room.round_no, '<div id="r-top"></div><section><div id="r-main"></div></section>');
     patch('r-top', topbar());
     patch('r-main', ({ lobby: lobbyHtml, countdown: countdownHtml, play: playHtml, boom: boomHtml, over: overHtml }[ph])());
+    if (ph === 'boom' || ph === 'over') hold();
   }
 
   // The song plays only on the phone that has the bomb: from the top of the file (25 seconds into the song), loud, each time it lands, cut dead when it leaves or blows.

@@ -761,6 +761,9 @@
 
   // ------------------------------------------------------------------ render
   let regions = {}; let lastScreen = '';
+  // The button that moves on stays gray for a second when its screen appears, so a tap meant for the last screen can't skip this one.
+  let holdUntil = 0; const wait = (ms) => { holdUntil = Date.now() + ms; setTimeout(hold, ms + 20); };
+  function hold() { const b = $('[data-act="next"], .btn.primary[data-act="start"]'); if (b) b.disabled = Date.now() < holdUntil; }
   // Update everything around the word box, leaving the box itself (and what's typed in it) in place.
   function keepBox(old, next) {
     if (old.id === 'word-form') {
@@ -792,6 +795,7 @@
   function screen(name, skeleton) {
     if (lastScreen === name) return;
     lastScreen = name; regions = {};
+    if (/^game:(result|done):/.test(name)) wait(1000);
     app.innerHTML = skeleton; window.scrollTo(0, 0);
   }
 
@@ -826,7 +830,7 @@
       : r.mode === 'team' ? teamPlayHtml : ph === 'check' ? soloCheckHtml : ph === 'vote' ? soloVoteHtml : r.mode === 'duel' ? duelPlayHtml : ph === 'check' ? soloCheckHtml : ph === 'vote' ? soloVoteHtml : soloPlayHtml;
     screen('game:' + ph + ':' + r.round, '<div id="r-top"></div><section><div id="r-main"></div></section>');
     patch('r-top', topbar());
-    patch('r-main', view());
+    patch('r-main', view()); if (ph === 'result' || ph === 'done') hold();
     paintTimers();
     // Put the cursor in the box once, when it first appears. After that the player decides if the keyboard is up.
     const inp = $('#word-in'); if (inp && !inp.dataset.seen && myTurn()) { inp.dataset.seen = '1'; inp.focus({ preventScroll: true }); }
