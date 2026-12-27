@@ -212,7 +212,7 @@
     // My time's up. If I haven't finished the challenge, it goes off here; if I have, my pass is already on its way.
     if (next.fuse_up && mine && stage === 'challenge') {
       const key = `${b.round_no}:${mine.key}:${mine.passes}`; const same = () => { const h = S && bombOf(S, S.me); return !!h && `${S.room.round_no}:${h.key}:${h.passes}` === key; };
-      setTimeout(() => { if (same() && stage === 'challenge') { why = { did: 'You ran out of time.', want: '' }; blowIt('bomb_blow'); } }, Math.max(0, 500 - (performance.now() - gotAt)));      // never less than half a second on this screen
+      setTimeout(() => { if (same() && stage === 'challenge') { why = null; blowIt('bomb_blow'); } }, Math.max(0, 500 - (performance.now() - gotAt)));      // never less than half a second on this screen
     }
     if (!a) return;
     if (b.phase === 'boom' && a.phase !== 'boom') {
@@ -281,26 +281,28 @@
     if (!S.room.wrong_boom) setTimeout(() => { if (ch === c && stage === 'challenge') { c.again = c.tries; calm(c); render(); } }, 900);
   }
 
-  // Why it blew up, in plain words, for the person it blew up on.
-  let why = null;                     // { did, want } or null
+  // Why it blew up, in plain words, for everyone's BOOM screen. "did" follows the person's name: "Craig cut the BLUE wire."
+  // It travels as plain text: *BLUE* is bold, and {RED|BLUE} is the word RED in blue letters.
+  let why = null;                     // { did, want } or null when the time ran out
   const inkWord = (w, col) => `<b style="color:${col};text-shadow:0 0 12px ${col}">${w}</b>`;
+  const whyText = (t) => esc(t).replace(/\{([A-Z]+)\|([A-Z]+)\}/g, (m, w, ink) => { const c = WIRES.find((x) => x[0] === ink); return c ? inkWord(w, c[1]) : w; }).replace(/\*([^*]+)\*/g, '<b>$1</b>');
   function mistake(c, v) {
-    const b = (x) => `<b>${x}</b>`; const dir = (i) => b(DIRS[i][0]);
+    const dir = (i) => `*${DIRS[i][0]}*`;
     switch (c.kind) {
-      case 'wire': return { did: `You cut the ${b(v)} wire.`, want: `It said to cut the ${b(c.want)} one.` };
-      case 'sneaky': return { did: `You cut the ${b(v)} wire.`, want: `The word was ${inkWord(c.want, c.ink[1])}, so you had to cut the ${b(c.want)} one.${v === c.ink[0] ? ' The color of the letters was the trick.' : ''}` };
-      case 'ink': return { did: `You tapped ${b(v)}.`, want: `The word ${inkWord(c.word, c.ink[1])} was written in ${b(c.want)}.` };
-      case 'hands': return { did: 'You touched the screen.', want: `It said ${b("DON'T")} touch anything.` };
-      case 'back': return { did: `You swiped ${dir(v)}.`, want: `The arrow pointed ${dir(c.see[c.n])}, so you had to swipe ${dir(c.want[c.n])}.` };
-      case 'swipe': return { did: `You swiped ${dir(v)}.`, want: `It said to swipe ${dir(c.want[c.n])}.` };
-      case 'big': return { did: `You tapped the ${b(v)}.`, want: `The biggest number was ${b(c.ans)}, even though it was written small.` };
-      case 'math': return { did: `You tapped ${b(v)}.`, want: `${c.text} = ${b(c.ans)}` };
-      case 'order': return { did: `You tapped ${b(v)}.`, want: `${b(c.next)} was next.` };
-      case 'count': return { did: `You said ${b(v)}.`, want: `There were ${b(c.ans)} ${c.icon}` };
-      case 'stop': return { did: 'You stopped it outside the green.', want: '' };
-      case 'hold': return { did: 'You let go too early.', want: 'You had to hold the button until it filled up.' };
-      case 'odd': return { did: `You tapped ${c.common}`, want: `The odd one out was ${c.odd}` };
-      default: return null;
+      case 'wire': return { did: `cut the *${v}* wire.`, want: `It said to cut the *${c.want}* one.` };
+      case 'sneaky': return { did: `cut the *${v}* wire.`, want: `The word was {${c.want}|${c.ink[0]}}, so the *${c.want}* one was right.${v === c.ink[0] ? ' The color of the letters was the trick.' : ''}` };
+      case 'ink': return { did: `tapped *${v}*.`, want: `The word {${c.word}|${c.ink[0]}} was written in *${c.want}*.` };
+      case 'hands': return { did: 'touched the screen.', want: "It said *DON'T* touch anything." };
+      case 'back': return { did: `swiped ${dir(v)}.`, want: `The arrow pointed ${dir(c.see[c.n])}, so the opposite was ${dir(c.want[c.n])}.` };
+      case 'swipe': return { did: `swiped ${dir(v)}.`, want: `It said to swipe ${dir(c.want[c.n])}.` };
+      case 'big': return { did: `tapped the *${v}*.`, want: `The biggest number was *${c.ans}*, even though it was written small.` };
+      case 'math': return { did: `tapped *${v}*.`, want: `${c.text} = *${c.ans}*` };
+      case 'order': return { did: `tapped *${v}*.`, want: `*${c.next}* was next.` };
+      case 'count': return { did: `said *${v}*.`, want: `There were *${c.ans}* ${c.icon}` };
+      case 'stop': return { did: 'stopped it outside the green.', want: '' };
+      case 'hold': return { did: 'let go too early.', want: 'The button had to be held until it filled up.' };
+      case 'odd': return { did: `tapped ${c.common}`, want: `The odd one out was ${c.odd}` };
+      default: return { did: 'got it wrong.', want: '' };
     }
   }
 
@@ -330,12 +332,12 @@
   function wrong(v) {
     lockUntil = Date.now() + 900; sfx.bad(); buzz(80);
     const el = $('#play-area'); if (el) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
-    if (S.room.wrong_boom && stage === 'challenge') { why = mistake(ch, v); blowIt(); }
+    if (S.room.wrong_boom && stage === 'challenge') { why = mistake(ch, v); blowIt('bomb_wrong', S.room.why === undefined ? {} : { p_why: why }); }      // undefined: that database can't pass it on yet
   }
   // Host option: one wrong answer and it goes off in your hands.
-  async function blowIt(fn = 'bomb_wrong') {
+  async function blowIt(fn, args) {
     stage = 'blown'; clearTimeout(ch && ch.timer);
-    const ok = await act(fn);
+    const ok = await act(fn, args);
     if (!ok && holding() && stage === 'blown') stage = 'challenge';
   }
   function solved() { sfx.good(); throwIt(); }
@@ -384,7 +386,7 @@
           <li>To get rid of it, beat a <b>quick challenge</b>: tap it, cut the right wire, swipe the arrows, stop the needle… and it flies to a <b>random player</b>. Read carefully: some of them are <b>tricks</b>.</li>
           <li>It never goes straight back to whoever gave it to you, unless only two are left.</li>
           <li>Nobody knows how long the fuse is. Whoever is holding it when it <b>blows</b> is out.</li>
-          <li>If the host picks <b>Blows up</b> for wrong answers, one mistake sets it off in your hands, and your phone shows you what you got wrong.</li>
+          <li>If the host picks <b>Blows up</b> for wrong answers, one mistake sets it off in your hands, and everyone gets to see what you did.</li>
           <li>With <b>2 bombs</b>, two people play at once. Nobody can hold both, and the first one to blow ends the round. It drops to 1 bomb when 4 or fewer are left.</li>
           <li>Last one standing wins. (Or play a set number of rounds: fewest blow-ups wins. If it's a tie, the tied players keep going: blow up and you're out.)</li>
         </ol>
@@ -502,6 +504,7 @@
 
   function boomHtml() {
     const r = S.room; const l = player(r.loser_id); const mine = r.loser_id === S.me;
+    const w = r.why !== undefined ? r.why : mine ? why : undefined;
     const left = alive().length;
     const sub = knockout()
       ? (left <= 1 ? 'That settles it.' : `${mine ? "You're" : esc(l.nickname) + ' is'} out. ${left} left.`)
@@ -509,7 +512,7 @@
     return `<div class="boom ${mine ? 'me' : ''}"><p class="word">BOOM!</p>
         ${face(l, 'big')}
         <h1>${mine ? 'It blew up on you' : `It blew up on ${esc(l.nickname)}`}</h1>
-        ${mine ? `<div class="why"><p>${(why && why.did) || 'You ran out of time.'}</p>${why && why.want ? `<p>${why.want}</p>` : ''}</div>` : ''}
+        ${w === undefined ? '' : `<div class="why"><p>${mine ? 'You' : esc(l.nickname)} ${w ? whyText(w.did) : 'ran out of time.'}</p>${w && w.want ? `<p>${whyText(w.want)}</p>` : ''}</div>`}
         <p class="dim">${sub} It lasted ${r.passes} pass${r.passes === 1 ? '' : 'es'}.</p></div>
       ${roster(inGame(), { cls: scoreCls, mark: scoreMark })}
       ${isHost() ? '<button class="btn primary" data-act="next">Keep going</button>' : '<p class="dim center">Next bomb coming up…</p>'}`;
