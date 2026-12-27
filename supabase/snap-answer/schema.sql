@@ -381,6 +381,7 @@ declare
   rm snap.rooms;
   me snap.players;
   k text;
+  pers boolean;
   x text := upper(btrim(coalesce(p_answer, '')));
   gone int;
 begin
@@ -392,10 +393,12 @@ begin
     return snap.state(a.rid, a.pid);            -- too late, or already in: nothing to do
   end if;
   if now() < rm.starts_at - interval '0.5 seconds' then raise exception 'Wait for the question!'; end if;
-  select kind into k from snap.questions where id = rm.question_id;
+  select kind, personal into k, pers from snap.questions where id = rm.question_id;
   if k = 'n' and x !~ '^[0-9]{1,4}$' then raise exception 'Type a number first.'; end if;
   if k = 'l' and x !~ '^[A-Z]{1,4}$' then raise exception 'Type your answer first.'; end if;
   if k = 'n' then x := (x::int)::text; end if;
+  -- About-you questions all want one letter ("Y or N", "first letter of..."): YES counts as Y, BLUE as B.
+  if k = 'l' and pers then x := case when rm.question_id = 381 and x in ('NONE', 'NO', 'NA') then 'X' else left(x, 1) end; end if;
   gone := greatest(0, (extract(epoch from (now() - rm.starts_at)) * 1000)::int);
   update snap.players set answer = x, took_ms = least(gone, greatest(coalesce(p_ms, gone), gone - 4000, 200)) where id = a.pid;
   perform snap.bump(a.rid);

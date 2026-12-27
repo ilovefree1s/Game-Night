@@ -128,7 +128,7 @@
   const inGame = () => S.players.filter((p) => p.in_game);
   const face = (p, cls = '') => `<span class="face ${cls}" style="--c:${COLORS[p.slot % 12]}">${esc((p.nickname || '?').trim().charAt(0).toUpperCase())}</span>`;
   const nth = (n) => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
-  const secs = (ms) => (ms / 1000).toFixed(1);
+  const secs = (ms) => (ms / 1000).toFixed(3);
   const slapped = () => inGame().filter((p) => p.ms !== null && p.ms !== undefined && p.id !== S.room.about_id).sort((a, b) => a.ms - b.ms);
   // What part of a question we're in: 'pre' (3-2-1), 'ask' (typing), 'wait' (slapped or watching)
   function part() {
@@ -344,7 +344,7 @@
     const mine = rank(S.me); const about = S.room.about_id;
     const note = !me().in_game ? "You're in from the next question."
       : about === S.me ? `You said <b>${esc(S.my_answer || buf)}</b>. Now they guess.`
-      : S.my_answer === null && !sent ? "Time's up!" : `You were ${mine ? `<b>${nth(mine)}</b> in` : 'in'} with <b>${esc(say(S.my_answer || buf))}</b>`;
+      : S.my_answer === null && !sent ? "Time's up!" : `You were ${mine ? `<b>${nth(mine)}</b> in` : 'in'} with <b>${esc(say(S.my_answer || buf))}</b>${me().ms ? `<br><b>${secs(me().ms)}</b> seconds` : ''}`;
     return `<div class="q sm">${questionText()}</div>
       <div class="ring ${n > 8 ? 'many' : ''}">${list.map((p, i) => {
         const a = (i / n) * 2 * Math.PI - Math.PI / 2; const k = rank(p.id); const inn = k || (p.id === about && p.ms !== null);
@@ -379,7 +379,7 @@
       ${head}
       <ul class="list ${rows.length > 5 ? 'tight' : ''}">${rows.map((x) => {
         const p = player(x.id); const win = done && x.id === res.winner_id; const bad = x.open && !x.right && !win;
-        const sub = done && !res.exact && r.kind === 'n' && res.answer !== null ? `Off by ${x.off}` : `${nth(x.i + 1)} · ${secs(x.ms)} seconds`;
+        const sub = done && !res.exact && r.kind === 'n' && res.answer !== null ? `Off by ${x.off} · ${secs(x.ms)} seconds` : `${nth(x.i + 1)} · ${secs(x.ms)} seconds`;
         return `<li class="r ${x.open ? 'open' : 'shut'} ${win ? 'win' : bad ? 'no' : ''}">${face(p)}<span class="who">${esc(p.nickname)}</span>${win ? `<span class="pt">${res.exact ? '+1' : 'Closest +1'}</span>` : ''}<small>${sub}</small><b>${x.open ? esc(say(x.answer)) : '•••'}</b></li>`;
       }).join('')}</ul>
       ${none.length && done ? `<p class="dim center">No slap: ${none.map((p) => esc(p.nickname)).join(', ')}</p>` : ''}

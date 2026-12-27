@@ -381,6 +381,7 @@ declare
   rm snap.rooms;
   me snap.players;
   k text;
+  pers boolean;
   x text := upper(btrim(coalesce(p_answer, '')));
   gone int;
 begin
@@ -392,10 +393,12 @@ begin
     return snap.state(a.rid, a.pid);            -- too late, or already in: nothing to do
   end if;
   if now() < rm.starts_at - interval '0.5 seconds' then raise exception 'Wait for the question!'; end if;
-  select kind into k from snap.questions where id = rm.question_id;
+  select kind, personal into k, pers from snap.questions where id = rm.question_id;
   if k = 'n' and x !~ '^[0-9]{1,4}$' then raise exception 'Type a number first.'; end if;
   if k = 'l' and x !~ '^[A-Z]{1,4}$' then raise exception 'Type your answer first.'; end if;
   if k = 'n' then x := (x::int)::text; end if;
+  -- About-you questions all want one letter ("Y or N", "first letter of..."): YES counts as Y, BLUE as B.
+  if k = 'l' and pers then x := case when rm.question_id = 381 and x in ('NONE', 'NO', 'NA') then 'X' else left(x, 1) end; end if;
   gone := greatest(0, (extract(epoch from (now() - rm.starts_at)) * 1000)::int);
   update snap.players set answer = x, took_ms = least(gone, greatest(coalesce(p_ms, gone), gone - 4000, 200)) where id = a.pid;
   perform snap.bump(a.rid);
@@ -730,7 +733,7 @@ insert into snap.questions (id, kind, personal, q, a) values
 (262,'l',false,'What''s the 13th letter of the alphabet?','M'),
 (263,'l',false,'What''s the 10th letter of the alphabet?','J'),
 (264,'l',false,'What direction is the opposite of NW?','SE'),
-(265,'l',false,'Which way is left when you face north? One letter.','W'),
+(265,'l',false,'Which way is left when you face north?','WEST|W'),
 (266,'l',false,'What''s 100 in Roman numerals?','C'),
 (267,'l',false,'What''s 1000 in Roman numerals?','M'),
 (268,'l',false,'What''s 9 in Roman numerals?','IX'),
@@ -746,7 +749,7 @@ insert into snap.questions (id, kind, personal, q, a) values
 (278,'l',false,'What was President Kennedy''s middle initial?','F'),
 (279,'l',false,'What letter is James Bond''s gadget guy?','Q'),
 (280,'l',false,'What letter is James Bond''s boss?','M'),
-(281,'l',false,'What letter was Will Smith in Men in Black?','J'),
+(281,'l',false,'What letter was Will Smith in Men in Black?','J|JAY'),
 (282,'l',false,'According to Cookie Monster, what letter is for cookie?','C'),
 (283,'l',false,'What letters do you text for "be right back"?','BRB'),
 (284,'l',false,'What letters do you text for "I don''t know"?','IDK'),
@@ -766,7 +769,7 @@ insert into snap.questions (id, kind, personal, q, a) values
 (298,'l',false,'What''s a baby goat?','KID'),
 (299,'l',false,'What''s a female deer?','DOE'),
 (300,'l',false,'What''s a female horse?','MARE'),
-(301,'l',false,'What animal says moo?','COW'),
+(301,'l',false,'What animal says moo?','COW|COWS|BULL'),
 (302,'l',false,'Which planet is called the red planet?','MARS'),
 (303,'l',false,'What''s the snowman''s name in Frozen?','OLAF'),
 (304,'l',false,'Who''s the ice queen in Frozen?','ELSA'),
@@ -780,8 +783,8 @@ insert into snap.questions (id, kind, personal, q, a) values
 (312,'l',false,'What''s the capital of Norway?','OSLO'),
 (313,'l',false,'Havana is the capital of what country?','CUBA'),
 (314,'l',false,'Tehran is the capital of what country?','IRAN'),
-(315,'l',false,'What state is Cleveland in?','OHIO'),
-(316,'l',false,'What state is Salt Lake City in?','UTAH'),
+(315,'l',false,'What state is Cleveland in?','OHIO|OH'),
+(316,'l',false,'What state is Salt Lake City in?','UTAH|UT'),
 (317,'l',false,'Which Great Lake has the shortest name?','ERIE'),
 (318,'l',false,'What''s the famous long river in Egypt?','NILE'),
 (319,'l',false,'What''s the biggest continent?','ASIA'),
@@ -790,8 +793,8 @@ insert into snap.questions (id, kind, personal, q, a) values
 (322,'l',false,'Who''s the Norse god with the hammer?','THOR'),
 (323,'l',false,'Red and white paint make what color?','PINK'),
 (324,'l',false,'What shape is a die?','CUBE'),
-(325,'l',false,'What card beats a king?','ACE'),
-(326,'l',false,'What do birds live in?','NEST'),
+(325,'l',false,'What card beats a king?','ACE|ACES|A'),
+(326,'l',false,'What do birds live in?','NEST|TREE'),
 (327,'l',false,'What does E.T. want to phone?','HOME'),
 (328,'l',false,'Bananas are berries. T or F?','T'),
 (329,'l',false,'Bats are totally blind. T or F?','F'),
