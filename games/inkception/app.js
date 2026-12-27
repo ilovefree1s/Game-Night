@@ -225,6 +225,7 @@
     S = state; offset = state.now - Date.now();
     code = state.room.code; store.set('code', code);
     subscribe(state.room.id);
+    if (window.GNSay) window.GNSay('inkc', state, token);
     react(prev, state);
     loadWork();
     if (live.key !== liveKey()) { live.key = liveKey(); live.strokes = []; live.heardAt = 0; }

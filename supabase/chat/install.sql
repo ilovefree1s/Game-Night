@@ -1,0 +1,95 @@
+-- Game Night: chat in lobbies and on end screens, and emotes during games. For Supabase (Postgres).
+-- Works for every game. Safe to re-run. It keeps its own tables and changes nothing in the games.
+-- Only someone who is in the room can read or send. Messages are thrown away after a day.
+
+create schema if not exists gnsay;
+revoke all on schema gnsay from public;
+
+create table if not exists gnsay.lines (
+  id      bigserial primary key,
+  room_id uuid not null,
+  who     uuid not null,                      -- the player's id in that game
+  name    text not null,
+  kind    text not null,                      -- c = chat, e = emote
+  body    text not null,
+  at      timestamptz not null default clock_timestamp()
+);
+create index if not exists gnsay_lines_room on gnsay.lines (room_id, id);
+
+-- Phones listen to this one: it only says "something new in this room", never what.
+create table if not exists public.gnsay_pings (room_id uuid primary key, version bigint not null default 0);
+alter table public.gnsay_pings enable row level security;
+drop policy if exists "anyone can read pings" on public.gnsay_pings;
+create policy "anyone can read pings" on public.gnsay_pings for select using (true);
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'gnsay_pings') then
+    alter publication supabase_realtime add table public.gnsay_pings;
+  end if;
+end $$;
+
+create or replace function gnsay.me(p_game text, p_code text, p_token uuid, out rid uuid, out pid uuid, out nm text) language plpgsql as $$
+begin
+  if p_game <> all (array['ou','insync','walls','wolf','fakeit','bomb','wrongq','dpath','inkc','szero','auc','fb','crew','link','snap','dial','said','tale']) then
+    raise exception 'Unknown game.';
+  end if;
+  execute format('select r.id, p.id, p.nickname from %1$I.rooms r join %1$I.players p on p.room_id = r.id where r.code = upper(btrim($1)) and p.token = $2 and not p.has_left', p_game)
+    into rid, pid, nm using p_code, p_token;
+  if pid is null then raise exception 'You''re not in this lobby.'; end if;
+end $$;
+
+create or replace function gnsay.since(p_rid uuid, p_after bigint) returns jsonb language sql stable as $$
+  select jsonb_build_object(
+    'last', coalesce((select max(id) from gnsay.lines where room_id = p_rid), 0),
+    'lines', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'who', who, 'name', name, 'kind', kind, 'body', body) order by id)
+      from (select * from gnsay.lines where room_id = p_rid and id > p_after
+              and (kind = 'c' or (p_after >= 0 and at > now() - interval '8 seconds'))
+            order by id desc limit 60) x), '[]'::jsonb))
+$$;
+
+-- p_after: the newest line this phone already has (-1 = just arrived: chat so far, no old emotes)
+create or replace function public.gnsay_get(p_game text, p_code text, p_token uuid, p_after bigint default -1) returns jsonb
+language plpgsql security definer set search_path = gnsay, public, pg_temp as $$
+declare m record;
+begin
+  m := gnsay.me(p_game, p_code, p_token);
+  return gnsay.since(m.rid, coalesce(p_after, -1));
+end $$;
+
+create or replace function public.gnsay_send(p_game text, p_code text, p_token uuid, p_kind text, p_body text, p_after bigint default -1) returns jsonb
+language plpgsql security definer set search_path = gnsay, public, pg_temp as $$
+declare
+  m record;
+  b text := left(btrim(regexp_replace(coalesce(p_body, ''), '\s+', ' ', 'g')), 160);
+begin
+  m := gnsay.me(p_game, p_code, p_token);
+  if p_kind = 'e' then
+    if b <> all (array['happy','laugh','sad','angry','shock','clap']) then raise exception 'Unknown emote.'; end if;
+  elsif p_kind = 'c' then
+    if b = '' then raise exception 'Type something first.'; end if;
+  else raise exception 'Unknown message.'; end if;
+  insert into public.gnsay_pings (room_id, version) values (m.rid, 1)
+    on conflict (room_id) do update set version = public.gnsay_pings.version + 1;      -- first, so one room's lines go in one at a time, in order
+  if exists (select 1 from gnsay.lines where room_id = m.rid and who = m.pid and kind = p_kind
+              and at > clock_timestamp() - case when p_kind = 'e' then interval '2 seconds' else interval '0.6 seconds' end) then
+    raise exception 'Slow down a second.';
+  end if;
+  insert into gnsay.lines (room_id, who, name, kind, body) values (m.rid, m.pid, m.nm, p_kind, b);
+  if random() < 0.03 then
+    delete from gnsay.lines where at < now() - interval '1 day';
+  end if;
+  return gnsay.since(m.rid, coalesce(p_after, -1));
+end $$;
+
+do $$
+declare f text;
+begin
+  foreach f in array array['public.gnsay_get(text,text,uuid,bigint)', 'public.gnsay_send(text,text,uuid,text,text,bigint)'] loop
+    execute format('revoke all on function %s from public', f);
+    if exists (select 1 from pg_roles where rolname = 'anon') then execute format('grant execute on function %s to anon', f); end if;
+    if exists (select 1 from pg_roles where rolname = 'authenticated') then execute format('grant execute on function %s to authenticated', f); end if;
+  end loop;
+end $$;
+
+notify pgrst, 'reload schema';

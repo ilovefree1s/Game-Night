@@ -126,6 +126,11 @@ end $$;
 
 -- ---------------------------------------------------------------- game flow
 
+-- Thrown with less than a second left: it gets half a second more, so nobody is handed a bomb that's already going off.
+create or replace function bomb.extra(due timestamptz) returns timestamptz language sql stable as $$
+  select case when due < now() + interval '1 second' then greatest(due, now()) + interval '0.5 seconds' else due end
+$$;
+
 -- Lights a new bomb (or two): a random player gets it, with a secret fuse length.
 create function bomb.light(rid uuid) returns void language plpgsql as $$
 declare
@@ -502,9 +507,9 @@ begin
    order by (last_seen > now() - interval '4 seconds') desc, bomb.connected(last_seen) desc, random() limit 1;
   if t.id is null then return bomb.state(a.rid, a.pid); end if;
   if second then
-    update bomb.rooms set holder2_id = t.id, prev2_id = a.pid, passes2 = passes2 + 1, got2_at = now(), seen2_at = null where id = a.rid;
+    update bomb.rooms set holder2_id = t.id, prev2_id = a.pid, passes2 = passes2 + 1, got2_at = now(), seen2_at = null, explode2_at = bomb.extra(explode2_at) where id = a.rid;
   else
-    update bomb.rooms set holder_id = t.id, prev_holder_id = a.pid, passes = passes + 1, got_at = now(), seen_at = null where id = a.rid;
+    update bomb.rooms set holder_id = t.id, prev_holder_id = a.pid, passes = passes + 1, got_at = now(), seen_at = null, explode_at = bomb.extra(explode_at) where id = a.rid;
   end if;
   perform bomb.bump(a.rid);
   return bomb.state(a.rid, a.pid);

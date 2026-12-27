@@ -263,6 +263,7 @@
     S = state; offset = state.now - Date.now();
     code = state.room.code; store.set('code', code);
     subscribe(state.room.id);
+    if (window.GNSay) window.GNSay('szero', state, token);
     if (window.GNAway) window.GNAway('szero', state, (id) => rpc('gnaway_skip', { p_game: 'szero', p_code: code, p_token: token, p_player: id }).catch((e) => toast(e.message)).then(refresh));
     if (!myTurn()) { keys = ''; teleporting = false; }
     if (!myAlarm()) shields = [];

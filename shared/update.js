@@ -7,7 +7,7 @@
    phone can never mix a new page with old saved files. The pages themselves can be saved too, so the home page pulls
    fresh copies of all of them the first time it opens on a new version. */
 (function () {
-  const BUILD = '2.45';
+  const BUILD = '2.46';
   const me = document.currentScript && document.currentScript.src;
   const base = me ? new URL('../', me) : new URL('./', location.href);
   let shown = null; let dismissed = null;

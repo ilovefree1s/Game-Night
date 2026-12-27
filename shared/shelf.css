@@ -72,3 +72,5 @@ body.shelf [data-style].on { background: var(--gold); border-color: #8a4e0a; col
 body.shelf #ask-light > div { background: #3d2010 url(boxes/wood.webp) 0 0 / 320px; border-color: #d99a3f; box-shadow: 0 10px 30px #000; }
 body.shelf .tut { background: linear-gradient(rgba(20, 8, 2, 0.45), rgba(20, 8, 2, 0.45)), #3d2010 url(boxes/wood.webp) 0 0 / 320px; }
 body.shelf.offline::after, body.table.offline::after { background: #b3261e; color: #fff; }
+/* the box is only a picture: it never gets in the way of the buttons above it */
+body.shelf .gn-box { pointer-events: none; } body.shelf .topbar { position: relative; z-index: 3; }

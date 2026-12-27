@@ -48,3 +48,5 @@ body.table .table .ping-btn { padding: 9px; min-height: 0; }
 body.table .others:has(li:nth-child(5)) li { grid-template-columns: auto 1fr auto; grid-template-rows: auto; column-gap: 7px; } body.table .others:has(li:nth-child(5)) .face { grid-row: 1; width: 28px; height: 28px; } body.table .others:has(li:nth-child(5)) .backs b:nth-child(n+2) { display: none; }
 body.table .table:has(.vote.ask) #r-banner { display: none; }
 body.table .table:has(li:nth-child(5)):has(.vote.ask, .banner) .by { display: none; }
+/* won or lost: the chat button joins the top bar, so the level and lives sit a little closer */
+body.table .hud .lvl { white-space: nowrap; } body.table.gn-between .hud { gap: 8px; font-size: 15px; } body.table.gn-between .lives, body.table.gn-between .pings { font-size: 17px; letter-spacing: 1px; }

@@ -106,6 +106,7 @@
     S = state;
     code = state.room.code; store.set('code', code);
     subscribe(state.room.id);
+    if (window.GNSay) window.GNSay('crew', state, token);
     if (window.GNAway) window.GNAway('crew', state, (id) => rpc('gnaway_skip', { p_game: 'crew', p_code: code, p_token: token, p_player: id }).catch((e) => toast(e.message)).then(refresh));
     react(prev, state);
     render();

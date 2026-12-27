@@ -138,6 +138,7 @@
     S = state; offset = state.now - Date.now();
     code = state.room.code; store.set('code', code);
     subscribe(state.room.id);
+    if (window.GNSay) window.GNSay('fb', state, token);
     if (S.room.phase !== 'auction') { showRos = false; showBoard = false; }
     render(); react(prev, state);
     // check in with the server the moment the clock runs out, and when the "Sold!" moment is over

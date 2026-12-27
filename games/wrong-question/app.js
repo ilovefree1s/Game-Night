@@ -107,6 +107,7 @@
     S = state; offset = state.now - Date.now();
     code = state.room.code; store.set('code', code);
     subscribe(state.room.id);
+    if (window.GNSay) window.GNSay('wrongq', state, token);
     if (window.GNAway) window.GNAway('wrongq', state, (id) => rpc('gnaway_skip', { p_game: 'wrongq', p_code: code, p_token: token, p_player: id }).catch((e) => toast(e.message)).then(refresh));
     react(prev, state);
     render();
