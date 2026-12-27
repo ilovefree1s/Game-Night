@@ -404,6 +404,7 @@
   function underHtml(sub) {
     const r = S.room;
     if (sub === 'ask') return `<div class="mask" aria-label="The word has ${(r.mask || '').replace(/[^_a-z0-9]/gi, '').length} letters">${maskHtml(r.mask)}</div>`;
+    if (!me().in_game) return '<div class="mask know"><em>You can guess starting with the next drawing</em></div>';
     if (sub === 'got') return `<div class="mask know">${me().got ? `<em>You got it${me().ms !== null ? ` in ${secs(me().ms)} seconds` : ''}!</em>` : ''}<strong>${esc(r.word || '')}</strong></div>`;
     return '';
   }

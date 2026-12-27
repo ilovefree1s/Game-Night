@@ -38,6 +38,12 @@ begin
     select case when count(*) filter (where team = 0) > count(*) filter (where team = 1) then 1 else 0 end into t from draw.players where room_id = rm.id and not has_left;
     insert into draw.players (room_id, token, nickname, slot, team) values (rm.id, p_token, draw.clean_nick(rm.id, p_nickname), coalesce(s, 0), t) returning id into pid;
   end if;
+  -- walking in while someone's drawing: you're in right away, as if you'd been taking turns all along
+  if rm.phase in ('pick', 'draw') then
+    update draw.players p set in_game = true, got_ms = null, gain = 0, score = case when rm.mode = 'teams' then rm.wins[p.team + 1] else 0 end,
+        draws = coalesce((select min(draws) from draw.players q where q.room_id = rm.id and q.in_game and not q.has_left), 0)
+     where id = pid and not in_game;
+  end if;
   perform draw.bump(rm.id);
   return draw.state(rm.id, pid);
 end $$;
