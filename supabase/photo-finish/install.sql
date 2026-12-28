@@ -151,34 +151,31 @@ begin
   o := array(select g from generate_series(1, 6) g order by random());
   update race.rooms set race_no = race_no + 1, phase = 'bet', leg = 0, places = null, hits = '[]', pos = '[[0,0,0,0,0,0]]', total = '{0,0,0,0,0,0}', starts_at = null, ends_at = null,
     pays = array(select (array[2, 3, 4, 5, 7, 10])[x] from unnest(o) with ordinality u(x, n) order by n),
-    form = array(select (array[3.4, 2.0, 0.3, -0.8, -1.8, -3.2])[x] from unnest(o) with ordinality u(x, n) order by n) where id = rid;
+    form = array(select (array[2.7, 1.6, 0.3, -0.6, -1.4, -2.4])[x] from unnest(o) with ordinality u(x, n) order by n) where id = rid;
   perform race.bots(rid);
 end $$;
 
--- Run the next quarter of the race. Carrots and bananas from the stop just before count here, a little less each when there are more people.
+-- Run the next quarter of the race. The field bunches up a bit at each stop, then the carrots and bananas from that stop hit all at once.
+-- One of them is worth more than a whole leg of luck, and only a little less each when there are more than 4 people.
 create or replace function race.run_leg(rid uuid) returns void language plpgsql as $$
-declare rm race.rooms; n int; unit numeric; c int[]; b int[]; t numeric[]; p jsonb; best numeric; prev numeric; x numeric; w int; lg int;
+declare rm race.rooms; n int; unit numeric; c int[]; b int[]; t numeric[]; p jsonb; best numeric; lg int;
 begin
   select * into rm from race.rooms where id = rid; lg := rm.leg + 1; t := rm.total;
-  select count(*) into n from race.players where room_id = rid and in_game and not has_left; unit := 1.4 * sqrt(2.0 / greatest(2, n));
+  select count(*) into n from race.players where room_id = rid and in_game and not has_left; unit := round(5 * power(4.0 / greatest(4, n), 0.25), 2);
   c := '{0,0,0,0,0,0}'; b := c;
   if rm.leg > 0 then
     select array_agg(v.k order by v.g), array_agg(v.l order by v.g) into c, b from (
       select g, count(*) filter (where q ->> 'k' = 'carrot')::int k, count(*) filter (where q ->> 'k' = 'banana')::int l
         from generate_series(1, 6) g left join (select z.picks -> (rm.leg - 1) q from race.players z where z.room_id = rid and z.in_game) y on (y.q ->> 'h')::int = g group by g) v;
-    rm.hits := rm.hits || jsonb_build_array(jsonb_build_object('c', to_jsonb(c), 'b', to_jsonb(b)));
+    rm.hits := rm.hits || jsonb_build_array(jsonb_build_object('c', to_jsonb(c), 'b', to_jsonb(b), 'u', unit * 0.9));
+    select max(v) into best from unnest(t) v;
+    for h in 1..6 loop t[h] := best - (best - t[h]) * 0.7; end loop;
   end if;
   for h in 1..6 loop
-    t[h] := t[h] + greatest(10, 25 + rm.form[h] / 4 + (random() + random() + random() - 1.5) * 6 + unit * (c[h] - b[h]));
+    t[h] := t[h] + greatest(5, 25 + rm.form[h] / 4 + (random() + random() + random() - 1.5) * 3.5 + unit * (c[h] - b[h]));
   end loop;
-  select max(v) into best from unnest(t) v; p := '[]'; select g into w from generate_series(1, 6) g order by t[g] desc limit 1;
-  for h in 1..6 loop
-    prev := (rm.pos -> rm.leg ->> (h - 1))::numeric;
-    if lg < 4 then x := greatest(prev + 3, t[h] * 0.88);
-    elsif h = w then x := 100;                                                -- its nose is on the line, and that's when the photo is taken
-    else x := 100 - (best - t[h]) * 1.15; end if;
-    p := p || to_jsonb(round(x, 2));
-  end loop;
+  select max(v) into best from unnest(t) v; p := '[]';
+  for h in 1..6 loop p := p || to_jsonb(round(case when lg < 4 then 22 * lg else 100 end - (best - t[h]) * 0.9, 2)); end loop;      -- whoever's in front is at 22, 44, 66 and then the line
   update race.rooms set phase = 'run', leg = lg, total = t, hits = rm.hits, pos = rm.pos || jsonb_build_array(p),
     starts_at = now() + interval '1.2 seconds', ends_at = now() + make_interval(secs => case when lg = 4 then 8.2 else 6.2 end) where id = rid;
 end $$;
