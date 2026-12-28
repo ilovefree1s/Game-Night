@@ -36,5 +36,5 @@ Built already: **Dial It In**, **Who Said It** and **Tall Tale** (December 26, 2
 
 Turned down, don't pitch again: Oh Hell, President, Cheat, Hearts, Spades, Crazy Eights, Hold'em (December 27, 2026).
 
-- **Smarty Pants** (pitched December 27, 2026, waiting on a yes): quick brain games in five rounds, everybody racing on the same ones. Figure it out, numbers, memory, shapes, faces (uses the family pictures). Ends with a silly brain rating.
+- **Blockheads** (pitched December 27, 2026, waiting on a yes): cubes fly in fast and pile up, then vanish. Everybody counts, and the first right answer gets the most. (A bigger brain game collection, Smarty Pants, was turned down.)
 - Phone-friendly card ideas, no answer yet: **Forehead** (everybody sees your card but you), **One More** (flip for points, a repeat loses the pile), **Slap**, **Beat the House**, **Four of a Kind** (cards), **Card Thief**.
