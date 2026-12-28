@@ -113,6 +113,7 @@
     if (window.GNAway) window.GNAway('insync', state, (id) => rpc('gnaway_skip', { p_game: 'insync', p_code: code, p_token: token, p_player: id }).catch((e) => toast(e.message)).then(refresh));
     react(prev, state);
     render();
+    if (!prev || prev.room.phase !== state.room.phase || lastHolder() && !playing) playOut();
   }
 
   async function refresh() {
@@ -215,6 +216,7 @@
           <li>As a team, play every card in <b>rising order</b>. There are no turns, and <b>no talking</b>.</li>
           <li>Play a card while someone holds a lower one and the team loses a life.</li>
           <li>Press and hold your card to show you're close. Let go to play it, or slide off to back out.</li>
+          <li>When only one person has cards left, they play themselves.</li>
           <li>Stuck? Spend a <b>ping</b>: if everyone agrees, each player drops their lowest card.</li>
         </ol>
       </details>
@@ -274,11 +276,24 @@
         : (p.cards ? `<i class="backs">${'<b></b>'.repeat(Math.min(p.cards, 12))}</i> ${p.cards}` : 'done')}</span>
     </li>`).join('')}</ul>`;
 
+  // Only one person has cards left? Then there's nothing to time: their cards play themselves, lowest first, so nobody sits there waiting.
+  const lastHolder = () => { if (!S || S.room.phase !== 'play') return null; const left = S.players.filter((p) => p.cards > 0); return left.length === 1 ? left[0] : null; };
+  let autoT = 0;
+  function playOut() {
+    clearTimeout(autoT); const p = lastHolder(); if (!p || p.id !== S.me) return;
+    autoT = setTimeout(() => {
+      const q = lastHolder(); if (!q || q.id !== S.me || !(S.hand || []).length) return; if (playing || held) { playOut(); return; }
+      playing = true; act('insync_play_card', { p_card: S.hand[0] }).finally(() => { playing = false; playOut(); });
+    }, 1400);
+  }
+
   const handHtml = (playable) => {
     const h = S.hand || [];
-    if (!h.length) return `<p class="hand-empty">${(me() || {}).cards === 0 && S.room.phase === 'play' ? 'You have no cards left. Watch the table.' : 'No cards this level.'}</p>`;
+    const last = lastHolder();
+    if (!h.length) return `<p class="hand-empty">${(me() || {}).cards === 0 && S.room.phase === 'play' ? (last ? (last.connected ? `Only <b>${esc(last.nickname)}</b> has cards left. They'll play themselves.` : `Waiting for <b>${esc(last.nickname)}</b>'s phone to come back.`) : 'You have no cards left. Watch the table.') : 'No cards this level.'}</p>`;
+    if (playable && last) playable = 'auto';
     return `<div class="hand">${h.map((c, i) => i === 0
-      ? `<button class="card mine low" ${playable ? `data-card="${c}"` : 'disabled'}><b>${c}</b>${playable ? '<small>hold, then let go to play</small>' : ''}</button>`
+      ? `<button class="card mine low" ${playable ? `data-card="${c}"` : 'disabled'}><b>${c}</b>${playable === 'auto' ? '<small>playing by itself…</small>' : playable ? '<small>hold, then let go to play</small>' : ''}</button>`
       : `<span class="card mine"><b>${c}</b></span>`).join('')}</div>`;
   };
 
