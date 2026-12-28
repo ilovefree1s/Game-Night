@@ -195,9 +195,11 @@
         <ol>
           <li>Cubes come <b>flying in from every side</b> and they're gone in a flash. Count them.</li>
           <li>Sometimes they all come at once, <b>lined up in rows</b>. Or a <b>whole stack</b> flashes up with some cubes hiding behind the others. Nothing floats, so if one's up high, there's something under it.</li>
+          <li><b>Lights:</b> some squares light up for a second. Tap every one that was lit.</li>
+          <li><b>Sides:</b> two bunches flash up, and it asks which side had more of one color. Don't fall for the bigger pile.</li>
           <li>Then it asks <b>how many</b>. One tap and you're locked in, so be quick, but be right.</li>
           <li>First right answer gets <b>3 points</b>. Second gets <b>2</b>. Everybody else who's right gets <b>1</b>.</li>
-          <li>Watch out: it might ask how many <b>red ones</b> there were, after they're gone. And if there are balls mixed in, only count the cubes.</li>
+          <li>Watch out: it might ask how many <b>red ones</b> there were, after they're gone. And if there are other shapes mixed in, only count the cubes.</li>
           <li>More of them, faster, every round. Most points at the end wins.</li>
         </ol>
       </details>
@@ -248,7 +250,11 @@
   </header>`;
   const seg = (name, cur, opts) => `<div class="seg" role="group">${opts.map(([v, label]) => `<button class="${String(cur) === String(v) ? 'on' : ''}" data-opt="${name}" data-val="${v}" aria-pressed="${String(cur) === String(v)}">${label}</button>`).join('')}</div>`;
   const you = (p) => (p.id === S.me ? ' <em>(you)</em>' : '');
-  const HUES = ['red', 'blue', 'green', 'yellow', 'purple']; const secs = (ms) => (ms / 1000).toFixed(1) + ' sec';
+  // Every round looks different: its own background, five of the eight colors, and its own style of stack, lights and decoys. All from the round's seed, so every phone matches.
+  const HUES = ['red', 'blue', 'green', 'yellow', 'purple', 'orange', 'pink', 'white']; const SETS = [[0, 1, 2, 3, 4], [5, 1, 7, 2, 6], [6, 3, 1, 2, 7], [0, 7, 1, 3, 2], [4, 5, 2, 7, 1], [3, 6, 2, 1, 0], [7, 0, 2, 4, 3], [1, 5, 6, 7, 2]];
+  const hx = (k) => SETS[S.room.plan.seed % SETS.length][k]; const look = (n, salt) => Math.floor(S.room.plan.seed / salt) % n;
+  const BACKS = [['#3aa0a6', '#0f4a50'], ['#4f74c4', '#16244f'], ['#a05aa8', '#3d1844'], ['#4b9a5a', '#12401f'], ['#b8545c', '#4a141c'], ['#6d7f92', '#212c38'], ['#b9823e', '#4a2a0c'], ['#7a62c9', '#271a56']]; const back = () => BACKS[(parseInt(S.room.id.slice(0, 6), 16) + S.room.round_no * 3) % BACKS.length];
+ const secs = (ms) => (ms / 1000).toFixed(1) + ' sec';
 
   function lobbyHtml() {
     const r = S.room; const host = isHost(); const list = S.players; const n = list.length;
@@ -258,7 +264,7 @@
       <button class="link" data-act="share">Share the link</button>
       <h3>Players <span>${n}</span></h3><ul class="roster">${list.map((p) => `<li class="row">${face(p)}<span class="who">${esc(p.nickname)}${you(p)}</span>${p.id === r.host_id ? '<span class="tag host">Host</span>' : ''}${p.connected ? '' : '<span class="tag">away</span>'}</li>`).join('')}</ul>
       ${host ? `<div class="opt"><span>Rounds</span>${seg('rounds', r.rounds, [[5, '5'], [10, '10'], [15, '15']])}</div>
-        <div class="opt"><span>What comes out</span>${seg('kind', r.kind || 'mix', [['mix', 'Everything'], ['fly', 'Flying'], ['stack', 'Stacks']])}</div>
+        <div class="opt"><span>What comes out</span>${seg('kind', r.kind || 'mix', [['mix', 'All'], ['fly', 'Flying'], ['stack', 'Stacks'], ['lit', 'Lights'], ['side', 'Sides']])}</div>
         <button class="btn primary" data-act="start">${n > 1 ? 'Start' : 'Practice alone'}</button>`
       : `<p class="dim center">${r.rounds} rounds. Waiting for <b>${esc(player(r.host_id).nickname)}</b> to start…</p>`}`;
   }
@@ -266,18 +272,19 @@
   // Which part of the round this phone is on, by the clock (the question comes up on time even if the wifi hiccups)
   const part = () => { const r = S.room; if (r.step === 'show') return 'show'; return r.step === 'answer' || serverNow() >= r.phase_ends_at ? 'answer' : 'watch'; };
   const picked = () => S.room.my_pick ?? (sent && sent.round === S.room.round_no ? sent.pick : null);
-  const QUESTION = { all: () => 'How many cubes?', cubes: () => 'How many <b>cubes</b>?', hue: (k) => `How many <b class="h${k}">${HUES[k]}</b> ones?` };
+  const QUESTION = { all: () => 'How many cubes?', cubes: () => 'How many <b>cubes</b>?', lit: () => `Tap all ${S.room.plan.lit.length} that lit up!`, side: () => { const k = hx(S.room.plan.hue); return `Which side had more <b class="h${k}">${HUES[k]}</b>?`; }, hue: (k) => `How many <b class="h${hx(k)}">${HUES[hx(k)]}</b> ones?` };
   const question = () => { const a = S.room.plan.ask; return QUESTION[a] ? QUESTION[a]() : QUESTION.hue(a); };
   function lowHtml() {
     const r = S.room; const p = r.plan; const at = part(); const inIt = me().in_game;
-    if (at === 'watch') { const ready = serverNow() < r.go_at - 100; return `<div class="qq ${ready && p.ask === 'cubes' ? 'cb' : ''}">${p.ask === 'cubes' ? 'Only count the cubes!' : ready ? (p.stack ? 'Here comes a stack…' : 'Get ready…') : p.stack ? 'Count the stack!' : 'Count them!'}</div>`; }
+    if (at === 'watch') { const ready = serverNow() < r.go_at - 100; return `<div class="qq ${ready && p.ask === 'cubes' ? 'cb' : ''}">${p.ask === 'cubes' ? 'Only count the cubes!' : p.lit ? (ready ? 'Watch the squares…' : 'Remember them!') : p.left ? (ready ? 'Two bunches coming…' : 'Look at both sides!') : ready ? (p.stack ? 'Here comes a stack…' : 'Get ready…') : p.stack ? 'Count the stack!' : 'Count them!'}</div>`; }
     const faces = `<div class="fc">${S.players.filter((x) => x.in_game && !x.gone).map((x) => `<span class="${x.in ? 'in' : ''} ${x.skipped ? 'zz' : ''}">${face(x)}</span>`).join('')}</div>`;
-    if (at === 'answer') { const my = picked(); return `<div class="qq">${question()}</div><div class="kk ${my !== null ? 'lk' : ''}">${Array.from({ length: 8 }, (_, i) => p.lo + i).map((v) => `<button data-n="${v}" class="${my === v ? 'on' : ''}" ${my !== null || !inIt ? 'disabled' : ''}>${v}</button>`).join('')}</div>${S.players.length > 1 ? faces : ''}`; }
-    const list = S.players.filter((x) => x.in_game).sort((x, y) => (y.pts || 0) - (x.pts || 0) || (x.ms ?? 1e9) - (y.ms ?? 1e9)); const what = p.ask.length === 1 ? ` ${HUES[p.ask]}` : p.ask === 'cubes' ? ' cubes' : '';
-    const note = (x) => (x.pick === null ? 'No answer' : x.pick === p.n ? (x.pts === 3 && list.filter((y) => y.pick === p.n).length > 1 ? 'First! ' : '') + secs(x.ms) : `Said ${x.pick}, off by ${Math.abs(x.pick - p.n)}`);
-    return `<div class="qq sm" id="was">${revealed() ? `There were <b>${p.n}</b>${what}!` : 'Count them out…'}</div><ul class="res ${list.length > 4 ? 'two' : ''} ${revealed() ? '' : 'hid'}">${list.map((x) => `<li class="${x.pts ? 'ok' : ''} ${x.id === S.me ? 'me' : ''}">${face(x)}<span><b>${x.id === S.me ? 'You' : esc(x.nickname)}</b><small>${note(x)}</small></span><i>${x.pts ? '+' + x.pts : ''}</i><u>${x.score}</u></li>`).join('')}</ul>`;
+    if (at === 'answer') { const my = picked(); if (p.lit) return `<div class="qq">${my !== null ? 'Locked in!' : question()}</div><p class="left">${my !== null ? '&nbsp;' : inIt ? `<b>${p.lit.length - tiles.length}</b> to go. Tap one again to take it back.` : '&nbsp;'}</p>${S.players.length > 1 ? faces : ''}`; if (p.left) return `<div class="qq">${question()}</div><div class="kk sd ${my !== null ? 'lk' : ''}">${[[1, '← Left'], [2, 'Right →']].map(([v, t]) => `<button data-n="${v}" class="${my === v ? 'on' : ''}" ${my !== null || !inIt ? 'disabled' : ''}>${t}</button>`).join('')}</div>${S.players.length > 1 ? faces : ''}`; return `<div class="qq">${question()}</div><div class="kk ${my !== null ? 'lk' : ''}">${Array.from({ length: 8 }, (_, i) => p.lo + i).map((v) => `<button data-n="${v}" class="${my === v ? 'on' : ''}" ${my !== null || !inIt ? 'disabled' : ''}>${v}</button>`).join('')}</div>${S.players.length > 1 ? faces : ''}`; }
+    const list = S.players.filter((x) => x.in_game).sort((x, y) => (y.pts || 0) - (x.pts || 0) || (x.ms ?? 1e9) - (y.ms ?? 1e9)); const what = p.ask.length === 1 ? ` ${HUES[hx(p.ask)]}` : p.ask === 'cubes' ? ' cubes' : '';
+    const note = (x) => (x.pick === null ? 'No answer' : x.pick === p.n ? (x.pts === 3 && list.filter((y) => y.pick === p.n).length > 1 ? 'First! ' : '') + secs(x.ms) : p.lit ? `Got ${x.pick} of ${p.n}` : p.left ? `Said ${x.pick === 1 ? 'left' : 'right'}` : `Said ${x.pick}, off by ${Math.abs(x.pick - p.n)}`);
+    return `<div class="qq sm" id="was">${revealed() ? (p.lit ? `These <b>${p.n}</b> were lit!` : p.left ? `<b>${p.n === 1 ? 'Left' : 'Right'}</b>, ${[of(p.left, p.hue), of(p.right, p.hue)].sort((x, y) => y - x).join(' to ')} ${HUES[hx(p.hue)]}!` : `There were <b>${p.n}</b>${what}!`) : p.lit ? 'It was…' : 'Count them out…'}</div><ul class="res ${list.length > 4 ? 'two' : ''} ${revealed() ? '' : 'hid'}">${list.map((x) => `<li class="${x.pts ? 'ok' : ''} ${x.id === S.me ? 'me' : ''}">${face(x)}<span><b>${x.id === S.me ? 'You' : esc(x.nickname)}</b><small>${note(x)}</small></span><i>${x.pts ? '+' + x.pts : ''}</i><u>${x.score}</u></li>`).join('')}</ul>`;
   }
-  const revealAt = () => { const p = S.room.plan; return S.room.phase_ends_at - 4600 - 170 * p.n + 450 + counted(p) * 170; }; const revealed = () => serverNow() >= revealAt(); const counted = (p) => p.n;
+  const of = (l, k) => l.filter((x) => x === k).length; const steps = (p) => p.cnt || p.n;
+  const revealAt = () => { const p = S.room.plan; return S.room.phase_ends_at - 4600 + 450; }; const revealed = () => serverNow() >= revealAt();
 
   function overHtml() {
     const r = S.room; const list = S.players.filter((p) => p.in_game).sort((a, b) => b.score - a.score || (a.best_ms ?? 1e9) - (b.best_ms ?? 1e9)); const top = list.length ? list[0].score : 0; const w = list.filter((p) => p.score === top && top > 0); const quick = list.filter((p) => p.best_ms).sort((a, b) => a.best_ms - b.best_ms)[0];
@@ -289,7 +296,7 @@
 
   // ------------------------------------------------------------------ the cubes
   // Everything on the screen is worked out from the round's plan and the clock, so every phone shows the same thing at the same moment.
-  const PAINT = [[222, 58, 46], [47, 127, 220], [62, 160, 72], [245, 178, 34], [150, 76, 196]];
+  const PAINT = [[222, 58, 46], [47, 127, 220], [62, 160, 72], [250, 200, 40], [150, 76, 196], [240, 122, 28], [240, 110, 170], [232, 236, 240]];
   const VERT = [[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1], [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]]; const SIDES = [[0, 1, 2, 3], [5, 4, 7, 6], [4, 0, 3, 7], [1, 5, 6, 2], [4, 5, 1, 0], [3, 2, 6, 7]];
   function drawCube(g, x, y, s, ax, ay, c) {
     const ca = Math.cos(ax); const sa = Math.sin(ax); const cb = Math.cos(ay); const sb = Math.sin(ay);
@@ -301,21 +308,40 @@
     }
   }
   function drawBall(g, x, y, s, c) { const r = s * 1.25; const gr = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r); gr.addColorStop(0, '#fff'); gr.addColorStop(0.3, `rgb(${c})`); gr.addColorStop(1, `rgb(${c.map((v) => (v * 0.5) | 0)})`); g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = gr; g.fill(); g.strokeStyle = '#1d0d05'; g.lineWidth = Math.max(1.4, s * 0.09); g.stroke(); }
-  const thing = (g, v, x, y, s, ax, ay) => (v > 9 ? drawBall(g, x, y, s, PAINT[v - 10]) : drawCube(g, x, y, s, ax, ay, PAINT[v]));
+  function drawStar(g, x, y, s, a, c) { const R = s * 1.55; g.beginPath(); for (let i = 0; i < 10; i++) { const q = a + i * Math.PI / 5; const d = i % 2 ? R * 0.5 : R; g[i ? 'lineTo' : 'moveTo'](x + Math.cos(q) * d, y + Math.sin(q) * d); } g.closePath(); const gr = g.createLinearGradient(x, y - R, x, y + R); gr.addColorStop(0, `rgb(${c.map((v) => Math.min(255, v * 1.2) | 0)})`); gr.addColorStop(1, `rgb(${c.map((v) => (v * 0.6) | 0)})`); g.fillStyle = gr; g.fill(); g.strokeStyle = '#1d0d05'; g.lineWidth = Math.max(1.4, s * 0.09); g.lineJoin = 'round'; g.stroke(); }
+  function drawRing(g, x, y, s, c) { const R = s * 0.95; const line = (w, k) => { g.beginPath(); g.arc(x, y, R, 0, 7); g.lineWidth = w; g.strokeStyle = k; g.stroke(); }; line(s * 0.95, '#1d0d05'); line(s * 0.77, `rgb(${c})`); g.beginPath(); g.arc(x, y, R * 1.08, 3.6, 5.2); g.lineWidth = s * 0.16; g.lineCap = 'round'; g.strokeStyle = 'rgba(255, 255, 255, 0.65)'; g.stroke(); }
+  const thing = (g, v, x, y, s, ax, ay) => { const c = PAINT[hx(v % 10)]; if (v < 10) drawCube(g, x, y, s, ax, ay, c); else [() => drawBall(g, x, y, s, c), () => drawStar(g, x, y, s, ay, c), () => drawRing(g, x, y, s, c)][look(3, 11)](); };
   // A stack on a faint grid. Drawn from the back corner forward and from the bottom up, which is also the order it's counted out in afterwards.
   function drawStack(g, W, H, p, many, pop = 1) {
     const n = p.grid; const top = Math.max(...p.stack); const u = Math.min(W * 0.9 / (n * 1.732), H * 0.86 / (n + top + 0.4)); const A = u * 0.866; const B = u * 0.5; const oy = (H + (top - n) * u) / 2; const at = (i, j, k) => [W / 2 + (i - j) * A, oy + (i + j) * B - k * u];
     g.strokeStyle = 'rgba(255, 255, 255, 0.3)'; g.lineWidth = 1.5; g.beginPath(); for (let i = 0; i <= n; i++) { let a = at(i, 0, 0); let b = at(i, n, 0); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); a = at(0, i, 0); b = at(n, i, 0); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); } g.stroke();
-    const hue = PAINT[p.seed % 5]; const pale = [226, 230, 234]; const shade = (c, m) => `rgb(${c.map((v) => Math.min(255, v * m) | 0)})`; let c = 0;
+    const style = look(5, 7); const one = look(5, 13); const two = (one + 1 + look(4, 17)) % 5; const paintOf = (i, j, k) => { const c = [one, k % 2 ? two : one, k % 2 ? two : one, (i * 2 + j * 3 + one) % 5, (i * 7 + j * 3 + k * 5 + ((i * j + k) % 3) + one) % 5][style]; return style === 2 && k % 2 ? [226, 230, 234] : PAINT[hx(c)]; };      // plain, striped, striped with white, a color for each column, or all mixed up
+    const shade = (c, m) => `rgb(${c.map((v) => Math.min(255, v * m) | 0)})`; let c = 0;
     for (let d = 0; d <= 2 * n - 2; d++) for (let i = Math.max(0, d - n + 1); i <= Math.min(d, n - 1); i++) { const j = d - i; for (let k = 0; k < p.stack[i * n + j]; k++) {
-      if (c++ >= many) return; const [x, y0] = at(i, j, k); const y = y0 - (c === many ? (1 - pop) * u * 0.9 : 0); const col = k % 2 ? pale : hue; g.strokeStyle = '#1d0d05'; g.lineWidth = Math.max(1.5, u * 0.045); g.lineJoin = 'round';
+      if (c++ >= many) return; const [x, y0] = at(i, j, k); const y = y0 - (c === many ? (1 - pop) * u * 0.9 : 0); const col = paintOf(i, j, k); g.strokeStyle = '#1d0d05'; g.lineWidth = Math.max(1.5, u * 0.045); g.lineJoin = 'round';
       const f = (pts, m) => { g.beginPath(); pts.forEach(([a, b], q) => g[q ? 'lineTo' : 'moveTo'](x + a * A, y + b * B)); g.closePath(); g.fillStyle = shade(col, m); g.fill(); g.stroke(); };
       f([[0, 0], [1, 1], [0, 2], [-1, 1]].map(([a, b]) => [a, b - 2]), 1.18); f([[-1, -1], [0, 0], [0, 2], [-1, 1]], 0.92); f([[1, -1], [0, 0], [0, 2], [1, 1]], 0.66);
     } }
   }
+  // Squares that light up
+  let tiles = [];
+  const tileBox = (W, H, n) => { const side = Math.min(W, H) * 0.93; const gap = side * 0.028; const t = (side - gap * (n - 1)) / n; return { t, gap, x: (W - side) / 2, y: (H - side) / 2 }; };
+  function drawTiles(g, W, H, p, state) {                 // state(i): off, lit, mine, miss, wrong
+    const b = tileBox(W, H, p.grid); const glow = ['#ffd76a', '#8df07a', '#7fe3ff', '#ff9bd2', '#ffb35c'][look(5, 19)]; const party = look(4, 23) === 0;      // now and then every light is its own color
+    const paint = { off: ['rgba(0, 0, 0, 0.36)', 'rgba(255, 255, 255, 0.24)'], lit: [glow, '#fff'], mine: ['#fff6dc', glow], miss: ['rgba(255, 215, 106, 0.4)', '#ffe9a8'], wrong: ['#d8392e', '#ffb3a6'] };
+    for (let i = 0; i < p.grid * p.grid; i++) { const k = state(i); const x = b.x + (i % p.grid) * (b.t + b.gap); const y = b.y + Math.floor(i / p.grid) * (b.t + b.gap); g.save(); if (k === 'lit') { g.shadowColor = '#ffb728'; g.shadowBlur = 16; } g.beginPath(); if (g.roundRect) g.roundRect(x, y, b.t, b.t, b.t * 0.17); else g.rect(x, y, b.t, b.t); g.fillStyle = k === 'lit' && party ? ['#ffd76a', '#8df07a', '#7fe3ff', '#ff9bd2', '#ffb35c', '#c9a4ff'][(i * 5 + p.seed) % 6] : paint[k][0]; g.fill(); g.restore(); g.strokeStyle = paint[k][1]; g.lineWidth = 3; g.stroke(); }
+  }
+  // Two bunches, scattered on each half
+  function drawSides(g, W, H, p, z) {                    // z: how far the count has got, or null while it's just a look
+    const f = flight; const rows = f.rows; const cw = W / 2 / 3.25; const ch = H / (rows + 0.35); const s = Math.min(cw, ch) * 0.29;
+    g.setLineDash([3, 12]); g.lineCap = 'round'; g.strokeStyle = 'rgba(255, 255, 255, 0.8)'; g.lineWidth = 4; g.beginPath(); g.moveTo(W / 2, 14); g.lineTo(W / 2, H - 14); g.stroke(); g.setLineDash([]);
+    [p.left, p.right].forEach((l, side) => { let c = 0; const at = l.map((v, i) => { const [cell, dx, dy, a] = f.at[side][i]; return { v, a, x: (side ? W * 0.75 : W * 0.25) + ((cell % 3) - 1 + dx) * cw, y: H / 2 + (Math.floor(cell / 3) - (rows - 1) / 2 + dy) * ch }; }).sort((m, n) => m.y - n.y);
+      for (const o of at) { const yes = o.v === p.hue; if (z === null) { drawCube(g, o.x, o.y, s, 0.62, o.a, PAINT[hx(o.v)]); continue; } if (yes) c++; const on = yes && z >= (c - 1) * 0.17; g.globalAlpha = yes ? (on ? 1 : 0.35) : 0.16; drawCube(g, o.x, o.y, s, 0.62, o.a, PAINT[hx(o.v)]); g.globalAlpha = 1; if (on) { g.font = `800 ${Math.round(s * 1.15)}px Outfit, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 5; g.lineJoin = 'round'; g.strokeStyle = '#1d0d05'; g.strokeText(c, o.x, o.y + s * 0.1); g.fillStyle = '#fff'; g.fillText(c, o.x, o.y + s * 0.1); } } });
+  }
   let flight = null;                                     // this round's paths
   function plot(p) {
     let sd = p.seed % 2147483646 + 1; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 5; i++) R(); const n = p.items.length;
+    if (p.left) { const rows = Math.min(6, Math.ceil(Math.max(p.left.length, p.right.length) / 3) + (Math.max(p.left.length, p.right.length) % 3 ? 0 : 1)); const spots = (l) => Array.from({ length: rows * 3 }, (_, i) => [R(), i]).sort((a, b) => a[0] - b[0]).slice(0, l.length).map(([, i]) => [i, (R() - 0.5) * 0.24, (R() - 0.5) * 0.24, R() * 1.5]); return { rows, at: [spots(p.left), spots(p.right)] }; }
     if (p.wall) { const w = n <= 6 ? 3 : n <= 12 ? 4 : 5; const rows = Math.ceil(n / w); const last = n - (rows - 1) * w; const spots = [0, 1, 2, 3, 4].slice(0, w).map((i) => [R(), i]).sort((a, b) => a[0] - b[0]).slice(0, last).map((x) => x[1]);
       return { wall: true, side: Math.floor(R() * 4), w, rows, turn: R() * 0.5, at: p.items.map((_, i) => { const y = Math.floor(i / w); return [y < rows - 1 ? i % w : spots[i - (rows - 1) * w], y]; }) }; }
     // spread out over the round, never from the same side three times running
@@ -338,23 +364,26 @@
     }
   }
   function drawCount(g, W, H, p, z) {                    // the answer: they come back in rows and number themselves, or the stack builds itself again one by one
-    if (p.stack) { const many = Math.min(p.n, Math.floor(z / 0.17) + 1); drawStack(g, W, H, p, many, many < p.n || z < p.n * 0.17 ? Math.min(1, (z - (many - 1) * 0.17) / 0.12) : 1); g.font = '400 54px "Bree Serif", Georgia, serif'; g.textAlign = 'right'; g.textBaseline = 'top'; g.lineWidth = 7; g.lineJoin = 'round'; g.strokeStyle = '#0c3d42'; g.strokeText(many, W - 16, 10); g.fillStyle = '#ffd76a'; g.fillText(many, W - 16, 10); return; }
+    if (p.left) { drawSides(g, W, H, p, z); return; }
+    if (p.lit) { const mine = S.room.my_tiles || []; const many = Math.floor(z / 0.17) + 1; const order = [...p.lit].sort((a, b) => a - b); drawTiles(g, W, H, p, (i) => { const k = order.indexOf(i); return k >= 0 && k < many ? (mine.includes(i) || !me().in_game || !mine.length ? 'lit' : 'miss') : k < 0 && mine.includes(i) ? 'wrong' : 'off'; }); return; }
+    if (p.stack) { const many = Math.min(p.n, Math.floor(z / 0.17) + 1); drawStack(g, W, H, p, many, many < p.n || z < p.n * 0.17 ? Math.min(1, (z - (many - 1) * 0.17) / 0.12) : 1); g.font = '400 54px "Bree Serif", Georgia, serif'; g.textAlign = 'right'; g.textBaseline = 'top'; g.lineWidth = 7; g.lineJoin = 'round'; g.strokeStyle = '#1d0d05'; g.strokeText(many, W - 16, 10); g.fillStyle = '#ffd76a'; g.fillText(many, W - 16, 10); return; }
     const counts = (v) => (p.ask === 'all' ? true : p.ask === 'cubes' ? v < 10 : v === Number(p.ask)); const list = [...p.items].sort((a, b) => counts(b) - counts(a)); const n = list.length; const w = n <= 6 ? 3 : n <= 12 ? 4 : n <= 20 ? 5 : 6; const rows = Math.ceil(n / w); const gx = W / (w + 0.25); const gy = Math.min(gx * 1.12, (H - 8) / rows); const s = Math.min(gx, gy) * 0.275;
     list.forEach((v, i) => { const yes = counts(v); const t = yes ? z - i * 0.17 : z; if (t < 0) return; const e = Math.min(1, t / 0.15); const row = Math.floor(i / w); const k = Math.min(w, n - row * w); const x = W / 2 + ((i % w) - (k - 1) / 2) * gx; const y = H / 2 + (row - (rows - 1) / 2) * gy - gy * 0.13; g.globalAlpha = yes ? e : 0.22;
-      thing(g, v, x, y - (1 - e) * 40, s, 0.62, 0.78); if (yes) { g.font = `800 ${Math.round(gy * 0.24)}px Outfit, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = '#0c3d42'; g.strokeText(i + 1, x, y + gy * 0.45); g.fillStyle = '#fff'; g.fillText(i + 1, x, y + gy * 0.45); } g.globalAlpha = 1; });
+      thing(g, v, x, y - (1 - e) * 40, s, 0.62, 0.78); if (yes) { g.font = `800 ${Math.round(gy * 0.24)}px Outfit, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = '#1d0d05'; g.strokeText(i + 1, x, y + gy * 0.45); g.fillStyle = '#fff'; g.fillText(i + 1, x, y + gy * 0.45); } g.globalAlpha = 1; });
   }
   let beeped = ''; let whoosh = '';
   function paintBoard() {
     if (!S || S.room.phase !== 'play') return; const cv = $('#cv'); if (!cv) return; const r = S.room; const p = r.plan; const W = cv.clientWidth; const H = cv.clientHeight; if (!W || !H) return; const dpr = Math.min(2.5, window.devicePixelRatio || 1);
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
-    const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); if (!flight || flight.seed !== p.seed) { flight = plot(p); flight.seed = p.seed; }
+    const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); { const [a, b] = back(); const gr = g.createRadialGradient(W / 2, H * 0.42, 10, W / 2, H * 0.45, Math.max(W, H) * 0.72); gr.addColorStop(0, a); gr.addColorStop(1, b); g.fillStyle = gr; g.fillRect(0, 0, W, H); } if (!flight || flight.seed !== p.seed) { flight = plot(p); flight.seed = p.seed; }
     const at = part(); const now = serverNow(); const word = (t, size, c, a = 1) => { g.globalAlpha = a; g.font = `400 ${size}px "Bree Serif", Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = c; g.fillText(t, W / 2, H / 2); g.globalAlpha = 1; };
     if (at === 'watch') {
       const left = (r.go_at - now) / 1000;
-      if (left > 0) { if (p.stack) drawStack(g, W, H, p, 0); const n = Math.ceil(left / 0.7); if (n <= 3) { const k = 1 - (left / 0.7 - (n - 1)); word(n, 150 - k * 40, '#ffd76a', 1 - k * 0.5); const key = r.round_no + ':' + n; if (beeped !== key) { beeped = key; sfx.beep(); } } }
-      else { if (p.stack) drawStack(g, W, H, p, -left < p.d ? 999 : 0); else drawFlight(g, W, H, p, -left); if (whoosh !== String(r.round_no)) { whoosh = String(r.round_no); sfx.go(); if (p.wall || p.stack) tone(180, 0.05, p.d * 0.8, 'sine', 0.09, 520); } }
-    } else if (at === 'answer') word(picked() !== null ? 'Locked in!' : 'Quick!', 52, '#fff3dc');
-    else { const z = (now - (r.phase_ends_at - 4600 - 170 * p.n)) / 1000 - 0.35; if (z > 0) drawCount(g, W, H, p, z); const n = Math.min(p.n, Math.floor(z / 0.17) + 1); const key = r.round_no + '#' + n; if (z > 0 && n > 0 && beeped !== key) { beeped = key; if (now < revealAt() + 100) tone(440 + n * 28, 0, 0.06, 'triangle', 0.08); } }
+      if (left > 0) { if (p.stack) drawStack(g, W, H, p, 0); if (p.lit) drawTiles(g, W, H, p, () => 'off'); const n = Math.ceil(left / 0.7); if (n <= 3) { const k = 1 - (left / 0.7 - (n - 1)); word(n, 150 - k * 40, '#ffd76a', 1 - k * 0.5); const key = r.round_no + ':' + n; if (beeped !== key) { beeped = key; sfx.beep(); } } }
+      else { if (p.lit) drawTiles(g, W, H, p, (i) => (-left < p.d && p.lit.includes(i) ? 'lit' : 'off')); else if (p.left) { if (-left < p.d) drawSides(g, W, H, p, null); } else if (p.stack) drawStack(g, W, H, p, -left < p.d ? 999 : 0); else drawFlight(g, W, H, p, -left); if (whoosh !== String(r.round_no)) { whoosh = String(r.round_no); sfx.go(); if (p.wall || p.stack || p.lit || p.left) tone(180, 0.05, p.d * 0.8, 'sine', 0.09, 520); } }
+    } else if (at === 'answer' && p.lit) drawTiles(g, W, H, p, (i) => ((S.room.my_tiles || tiles).includes(i) ? 'mine' : 'off'));
+    else if (at === 'answer') word(picked() !== null ? 'Locked in!' : 'Quick!', 52, '#fff3dc');
+    else { const z = (now - (r.phase_ends_at - 4600 - 170 * steps(p))) / 1000 - 0.35; if (z > 0) drawCount(g, W, H, p, z); const n = Math.min(steps(p), Math.floor(z / 0.17) + 1); const key = r.round_no + '#' + n; if (z > 0 && n > 0 && beeped !== key) { beeped = key; if (now < revealAt() + 100) tone(440 + n * 28, 0, 0.06, 'triangle', 0.08); } }
   }
   let mode = '';
   (function loop() { requestAnimationFrame(loop); if (!S || S.room.phase !== 'play') return; paintBoard();
@@ -387,14 +416,14 @@
       paintMenu(); if (first) checkLobby();
       return;
     }
-    const r = S.room; const name = r.phase; document.body.dataset.part = name; if (sent && (sent.round !== r.round_no || r.phase !== 'play')) sent = null;
+    const r = S.room; const name = r.phase; document.body.dataset.part = name; if (tileRound !== r.round_no || r.phase !== 'play') { tileRound = r.round_no; tiles = []; } if (sent && (sent.round !== r.round_no || r.phase !== 'play')) sent = null;
     const fresh = screen(name, name === 'play' ? '<div id="r-top"></div><section class="pl"><div class="bd"><canvas id="cv" role="img" aria-label="Cubes flying across the screen"></canvas></div><div id="r-low"></div></section>' : '<div id="r-top"></div><section><div id="r-main"></div></section>');
     if (fresh && name === 'over') { holdUntil = Date.now() + 1000; setTimeout(render, 1050); }
     patch('r-top', topbar()); if (name === 'play') { patch('r-low', lowHtml()); paintBoard(); } else patch('r-main', { lobby: lobbyHtml, over: overHtml }[name]()); paintClock();
   }
 
   // Nudging the server when a step is over
-  let sent = null;
+  let sent = null; let tileRound = 0;
   function paintClock() {
     const r = S && S.room; if (!r || r.phase !== 'play' || !r.phase_ends_at) return; const late = serverNow() - r.phase_ends_at;
     if (late > (r.step === 'answer' ? 720 : 15) && Date.now() - asked > 350) { asked = Date.now(); refresh(); }
@@ -404,10 +433,18 @@
   // ------------------------------------------------------------------ taps
   // Answers count the moment your finger lands.
   document.addEventListener('pointerdown', async (ev) => {
-    const b = ev.target.closest('[data-n]'); if (!b || b.disabled || picked() !== null || part() !== 'answer') return; ev.preventDefault(); const r = S.room;
-    const ms = Math.round(onTime === r.round_no ? performance.now() - shownAt : serverNow() - openedAt()); sent = { round: r.round_no, pick: Number(b.dataset.n) }; sfx.key(); buzz(20); render();
-    for (let i = 0; i < 4 && sent && S && S.room.round_no === r.round_no && S.room.my_pick === null; i++) { try { accept(await rpc('cube_answer', { p_code: code, p_token: token, p_round: r.round_no, p_pick: sent.pick, p_ms: ms })); } catch { /* try again */ } if (S && S.room.my_pick === null) await new Promise((ok) => setTimeout(ok, 350)); }
+    const b = ev.target.closest('[data-n]'); if (!b || b.disabled || picked() !== null || part() !== 'answer') return; ev.preventDefault();
+    send({ p_pick: Number(b.dataset.n) });
   });
+  document.addEventListener('pointerdown', (ev) => {       // squares: the last one locks it in
+    if (ev.target.id !== 'cv' || !S || S.room.phase !== 'play' || !S.room.plan.lit || part() !== 'answer' || picked() !== null || !me().in_game) return; ev.preventDefault();
+    const p = S.room.plan; const r = ev.target.getBoundingClientRect(); const b = tileBox(ev.target.clientWidth, ev.target.clientHeight, p.grid); const c = Math.floor((ev.clientX - r.left - ev.target.clientLeft - b.x + b.gap / 2) / (b.t + b.gap)); const y = Math.floor((ev.clientY - r.top - ev.target.clientTop - b.y + b.gap / 2) / (b.t + b.gap)); if (c < 0 || y < 0 || c >= p.grid || y >= p.grid) return;
+    const i = y * p.grid + c; if (tiles.includes(i)) { tiles = tiles.filter((x) => x !== i); sfx.back(); } else { tiles = [...tiles, i]; sfx.key(); } buzz(12); if (tiles.length === p.lit.length) send({ p_tiles: tiles }); else render();
+  });
+  async function send(what) {
+    const r = S.room; const ms = Math.round(onTime === r.round_no ? performance.now() - shownAt : serverNow() - openedAt()); sent = { round: r.round_no, pick: what.p_tiles ? 0 : what.p_pick }; sfx.key(); buzz(20); render();
+    for (let i = 0; i < 4 && sent && S && S.room.round_no === r.round_no && S.room.my_pick === null; i++) { try { accept(await rpc(what.p_tiles ? 'cube_tap' : 'cube_answer', { p_code: code, p_token: token, p_round: r.round_no, p_ms: ms, ...what })); } catch { /* try again */ } if (S && S.room.my_pick === null) await new Promise((ok) => setTimeout(ok, 350)); }
+  }
   app.addEventListener('click', async (ev) => {
     const b = ev.target.closest('button'); if (!b || b.disabled) return;
     const d = b.dataset;

@@ -38,4 +38,4 @@ Turned down, don't pitch again: Oh Hell, President, Cheat, Hearts, Spades, Crazy
 
 - A brain game collection (Smarty Pants) was turned down.
 - Phone-friendly card ideas, no answer yet: **Forehead** (everybody sees your card but you), **One More** (flip for points, a repeat loses the pile), **Slap**, **Beat the House**, **Four of a Kind** (cards), **Card Thief**.
-- Quick games to go with Blockheads (pitched December 28, 2026, waiting on picks): **Who's Home?** (family faces run in and out of a house, how many are inside), **Where'd It Go?** (cups shuffle), **What Lit Up?**, **Odd One Out**, **What's Missing?**, **Which Side?**
+- Quick rounds for Blockheads: What Lit Up? and Which Side? were picked and built in (December 28, 2026). Not picked: Who's Home?, Where'd It Go?, Odd One Out, What's Missing?. Pitched next, waiting on picks: **In Order** (numbers flash on squares, tap them in order), **Hop** (a cube hops around the board, tap where it stopped), **What Color Was It?** (a grid of colors flashes, it asks about one square), **Fill the Hole** (how many cubes to finish the block), **From Behind** (which picture is the same stack from the back).

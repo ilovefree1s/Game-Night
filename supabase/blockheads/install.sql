@@ -13,9 +13,10 @@ create table cube.rooms (
   phase         text not null default 'lobby', -- lobby | play | over
   step          text,                          -- watch (3-2-1 and then they fly), answer, show
   rounds        int not null default 10,
-  kind          text not null default 'mix',   -- mix | fly | stack: what the host wants to come out
+  kind          text not null default 'mix',   -- mix | fly | stack | lit | side: what the host wants to come out
   round_no      int not null default 0,
-  plan          jsonb,                         -- {seed, wall, items: [color, or color + 10 for a ball], spread, d, ask: all | cubes | 0 to 4 (a color), n, lo, stack: heights on a grid}
+  plan          jsonb,                         -- {seed, wall, items: [color, or color + 10 for a ball], spread, d, ask: all | cubes | 0 to 4 (a color), n, lo, stack: heights on a grid,
+                                               --  lit: squares that light up, left and right: two bunches (n is then the side with more of the color, 1 or 2), cnt: steps in the count at the end}
   go_at         timestamptz,                   -- when the first one flies
   phase_ends_at timestamptz,
   version       bigint not null default 0,
@@ -37,6 +38,7 @@ create table cube.players (
   pick      int,                               -- this round
   ms        int,
   pts       int not null default 0,
+  tiles     int[],                             -- the squares they tapped, in a lights round (pick is then how many were right)
   has_left  boolean not null default false,
   skipped   boolean not null default false,
   last_seen timestamptz not null default now(),
@@ -169,7 +171,7 @@ begin
 end $$;
 
 create or replace function cube.deal(rid uuid) returns void language plpgsql as $$
-declare rm cube.rooms; f numeric; r numeric := random(); w boolean; q text := 'all'; n int; hues int[]; it int[]; a int; sp numeric := 0; d numeric; c int; dur numeric; st int[]; sz int;
+declare rm cube.rooms; f numeric; r numeric := random(); w boolean; q text := 'all'; n int; hues int[]; it int[]; a int; sp numeric := 0; d numeric; c int; dur numeric; st int[]; sz int; lit int[]; lf int[]; rt int[]; cnt int; z text; o int; hue int;
 begin
   select * into rm from cube.rooms where id = rid;
   f := case when rm.rounds > 1 then rm.round_no::numeric / (rm.rounds - 1) else 0 end;      -- 0 in the first round, 1 in the last
@@ -192,18 +194,30 @@ begin
   else
     a := n; select array_agg(floor(random() * 5)::int) into it from generate_series(1, n);
   end if;
-  if rm.kind = 'stack' or (rm.kind = 'mix' and rm.round_no > 0 and random() < case when rm.plan ->> 'q' = 'stack' then 0.15 else 0.45 end) then
-    q := 'stack'; w := false; it := '{}'; a := round(4 + f * 11 + random() * 3); sz := case when f > 0.55 then 5 else 4 end; st := cube.build(a, sz);
+  z := case when rm.kind = 'mix' then case when rm.round_no = 0 then 'fly' when r < 0.30 then 'stack' when r < 0.50 then 'lit' when r < 0.68 then 'side' else 'fly' end else rm.kind end;
+  if rm.kind = 'mix' and z <> 'fly' and rm.plan ->> 'q' = z then z := 'fly'; end if;
+  if z <> 'fly' then q := z; w := false; it := '{}'; end if;
+  if q = 'stack' then a := round(4 + f * 11 + random() * 3); sz := case when f > 0.55 then 5 else 4 end; st := cube.build(a, sz);
+  elsif q = 'lit' then
+    a := least(9, 3 + round(f * 5 + random())::int); sz := case when f < 0.15 then 3 when f < 0.65 then 4 else 5 end;
+    select array_agg(x) into lit from (select x from generate_series(0, sz * sz - 1) x order by random() limit a) y;
+  elsif q = 'side' then                                 -- one side has more of the color, and usually the other one has more cubes (not always, or you'd just pick the small pile)
+    hue := floor(random() * 5)::int; cnt := 4 + round(f * 3 + random())::int; o := cnt + 2 + round(random() + f)::int; c := cnt - (3 - round(f * 2)::int);
+    select array_agg(v order by random()) into lf from (select case when g <= cnt then hue else (hue + 1 + floor(random() * 4)::int) % 5 end v from generate_series(1, o) g) y;
+    select array_agg(v order by random()) into rt from (select case when g <= c then hue else (hue + 1 + floor(random() * 4)::int) % 5 end v from generate_series(1, case when random() < 0.75 then o + 3 + round(random())::int else greatest(c + 2, o - 2) end) g) y;
+    a := 1; if random() < 0.5 then a := 2; st := lf; lf := rt; rt := st; st := null; end if;
   end if;
-  if q = 'stack' then d := 1.3 + a * 0.05 - f * 0.6;     -- a flash, and it's gone
+  if q = 'lit' then d := 1.05 + a * 0.07 - f * 0.35;
+  elsif q = 'side' then d := 2.1 - f * 0.7;
+  elsif q = 'stack' then d := 1.3 + a * 0.05 - f * 0.6;     -- a flash, and it's gone
   elsif w then d := 2.7 - f * 1.0;                          -- all at once, straight through
   else d := 1.45 - f * 0.6; sp := n * (0.40 - f * 0.21); end if;
   dur := sp + d + 0.25;
-  update cube.players set pick = null, ms = null, pts = 0, in_game = true where room_id = rid and not has_left;
+  update cube.players set pick = null, ms = null, pts = 0, tiles = null, in_game = true where room_id = rid and not has_left;
   update cube.rooms set step = 'watch', round_no = rm.round_no + 1, go_at = now() + case when rm.round_no = 0 then interval '3.4 seconds' else interval '2.4 seconds' end,
     phase_ends_at = now() + case when rm.round_no = 0 then interval '3.4 seconds' else interval '2.4 seconds' end + make_interval(secs => dur),
     plan = jsonb_build_object('seed', floor(random() * 2000000000)::bigint + 1, 'wall', w, 'items', to_jsonb(it), 'spread', round(sp, 3), 'd', round(d, 3), 'q', q,
-      'stack', to_jsonb(st), 'grid', sz, 'ask', case when q = 'hue' then c::text when q = 'stack' then 'all' else q end, 'n', a, 'lo', greatest(1, a - floor(random() * 8)::int)) where id = rid;
+      'stack', to_jsonb(st), 'grid', sz, 'lit', to_jsonb(lit), 'left', to_jsonb(lf), 'right', to_jsonb(rt), 'cnt', coalesce(cnt, a), 'hue', hue, 'ask', case when q = 'hue' then c::text when q = 'stack' then 'all' else q end, 'n', a, 'lo', greatest(1, a - floor(random() * 8)::int)) where id = rid;
 end $$;
 
 -- First right answer 3, second 2, every other right one 1
@@ -213,7 +227,7 @@ begin
   select * into rm from cube.rooms where id = rid;
   with ok as (select id, ms, rank() over (order by ms) p from cube.players where room_id = rid and not has_left and pick = (rm.plan ->> 'n')::int)
   update cube.players p set pts = greatest(1, 4 - ok.p)::int, score = score + greatest(1, 4 - ok.p)::int, hits = hits + 1, firsts = firsts + (ok.p = 1)::int, best_ms = least(p.best_ms, ok.ms) from ok where p.id = ok.id;
-  update cube.rooms set step = 'show', phase_ends_at = now() + make_interval(secs => 4.6 + 0.17 * (rm.plan ->> 'n')::int) where id = rid;
+  update cube.rooms set step = 'show', phase_ends_at = now() + make_interval(secs => 4.6 + 0.17 * (rm.plan ->> 'cnt')::int) where id = rid;
 end $$;
 
 create or replace function cube.tick(rid uuid) returns void language plpgsql as $$
@@ -244,7 +258,7 @@ begin
   select * into rm from cube.rooms where id = rid; open_ := rm.step = 'show';
   return jsonb_build_object('now', cube.ms(clock_timestamp()), 'me', pid,
     'room', jsonb_build_object('id', rm.id, 'code', rm.code, 'phase', rm.phase, 'version', rm.version, 'host_id', rm.host_id, 'step', rm.step, 'rounds', rm.rounds, 'kind', rm.kind, 'round_no', rm.round_no,
-      'plan', case when rm.phase = 'play' then case when open_ then rm.plan else rm.plan - 'n' end end, 'go_at', cube.ms(rm.go_at), 'phase_ends_at', cube.ms(rm.phase_ends_at), 'my_pick', (select pick from cube.players where id = pid)),
+      'plan', case when rm.phase = 'play' then case when open_ then rm.plan else rm.plan - 'n' end end, 'go_at', cube.ms(rm.go_at), 'phase_ends_at', cube.ms(rm.phase_ends_at), 'my_pick', (select case when pick is null or open_ then pick when rm.plan ->> 'q' = 'lit' then 0 else pick end from cube.players where id = pid), 'my_tiles', (select to_jsonb(tiles) from cube.players where id = pid)),
     'players', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'nickname', p.nickname, 'slot', p.slot, 'in_game', p.in_game, 'score', p.score, 'hits', p.hits, 'firsts', p.firsts, 'best_ms', p.best_ms, 'in', p.pick is not null,
         'pick', case when open_ then p.pick end, 'ms', case when open_ then p.ms end, 'pts', case when open_ then p.pts end,
         'gone', p.has_left, 'skipped', p.skipped, 'connected', cube.connected(p.last_seen)) order by p.joined_at, p.id), '[]'::jsonb)
@@ -311,7 +325,7 @@ begin
   select * into rm from cube.rooms where id = a.rid for update;
   if rm.host_id is distinct from a.pid then raise exception 'Only the host can change settings.'; end if;
   if rm.phase <> 'lobby' then raise exception 'Settings can only be changed in the lobby.'; end if;
-  update cube.rooms set rounds = case when p_rounds in (5, 10, 15) then p_rounds else rounds end, kind = case when p_kind in ('mix', 'fly', 'stack') then p_kind else kind end where id = a.rid;
+  update cube.rooms set rounds = case when p_rounds in (5, 10, 15) then p_rounds else rounds end, kind = case when p_kind in ('mix', 'fly', 'stack', 'lit', 'side') then p_kind else kind end where id = a.rid;
   perform cube.bump(a.rid);
   return cube.state(a.rid, a.pid);
 end $$;
@@ -343,6 +357,24 @@ begin
     update cube.players set pick = p_pick, ms = greatest(100, saw - 4000, least(coalesce(p_ms, 12000), 13000))::int where id = a.pid and in_game and pick is null;
     if found then perform cube.bump(a.rid); end if;
     perform cube.tick(a.rid);
+  end if;
+  return cube.state(a.rid, a.pid);
+end $$;
+
+-- A lights round: all the squares at once. It counts as right only if every one of them was lit.
+create or replace function public.cube_tap(p_code text, p_token uuid, p_round int, p_tiles jsonb, p_ms int) returns jsonb
+language plpgsql security definer set search_path = cube, public, pg_temp as $$
+declare a record; rm cube.rooms; t int[]; good int;
+begin
+  a := cube.auth(p_code, p_token);
+  select * into rm from cube.rooms where id = a.rid;
+  if rm.round_no = p_round and rm.plan ->> 'q' = 'lit' then
+    select array_agg(distinct x::int) into t from jsonb_array_elements_text(p_tiles) x;
+    if cardinality(t) = (rm.plan ->> 'n')::int then
+      select count(*) into good from unnest(t) x where rm.plan -> 'lit' @> to_jsonb(x);
+      perform public.cube_answer(p_code, p_token, p_round, good, p_ms);
+      update cube.players set tiles = t where id = a.pid and tiles is null and pick is not null;
+    end if;
   end if;
   return cube.state(a.rid, a.pid);
 end $$;
