@@ -233,6 +233,10 @@
   render(); tidy();
   const sws = [...document.querySelectorAll('[data-long]')]; const paintSw = () => sws.forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.long === '1') === long))); paintSw();
   for (const b of sws) b.addEventListener('click', () => { if ((b.dataset.long === '1') === long) return; const at = current; long = !long; put(LONG, long ? '1' : null); root.classList.toggle('long', long); paintSw(); render(); current = at; if (long) { track.style.transform = 'none'; if (at) go(at, false); } else { scrollTo({ top: 0, behavior: 'instant' }); current = -1; go(at, false); } drawDots(); });
+  // Settings: once it's how they like it, the Swipe / Scroll choice can come off the main menu.
+  const HIDE = 'gn_hide_how' + who; const hideBtn = document.createElement('button'); hideBtn.type = 'button'; hideBtn.className = 'ghost-btn'; hideBtn.id = 'hide-how'; if (close) reset.before(hideBtn);
+  const paintHide = () => { const off = get(HIDE) === '1'; root.classList.toggle('no-how', off); hideBtn.textContent = off ? 'Show the Swipe / Scroll button again' : 'Hide the Swipe / Scroll button'; }; paintHide();
+  hideBtn.addEventListener('click', () => { put(HIDE, get(HIDE) === '1' ? null : '1'); paintHide(); });
   let posAt = 0; addEventListener('scroll', () => {          // the dot for the shelf you're looking at, and where to come back to after a game
     if (!long || drag) return; const line = innerHeight * 0.4; const at = pages.findIndex((p) => line < bottomOf(p)); const now = at < 0 ? count() - 1 : at; if (now !== current) { current = now; drawDots(); }
     clearTimeout(posAt); posAt = setTimeout(() => { try { sessionStorage.setItem(POS, String(Math.round(scrollY))); sessionStorage.setItem(AT, String(current)); } catch { /* fine */ } }, 150);

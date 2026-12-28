@@ -42,6 +42,7 @@
     .only [aria-checked=true] { color: #ffd76a; } .only [aria-checked=true] i { background: #f5ac1d; border-color: #ffe48c; } .only [aria-checked=true] i::after { transform: translateX(22px); background: #fff; }
     .only .how { display: grid; grid-template-columns: 1fr 1fr; margin: 5px 6px; border-left: 0; border-radius: 12px; border: 2px solid #8a5426; background: #170a04; overflow: hidden; }
     .only .how button { padding: 0 7px; border: 0; font-size: 15px; color: #8f7250; } .only .how [aria-pressed=true] { background: linear-gradient(#ffd964, #f5ac1d); color: #2a1409; }
+    .no-how .only { grid-template-columns: 1fr 1fr; } .no-how .only .how { display: none; }
     .only button { white-space: nowrap; } @media (max-width: 372px) { .only > button { gap: 5px; font-size: 14px; } .only > button i { width: 40px; height: 24px; } .only > button i::after { width: 16px; height: 16px; } .only > button[aria-checked=true] i::after { transform: translateX(16px); } .only .how button { font-size: 14px; padding: 0 5px; } }
     .only button:focus-visible { outline: 3px solid #ffd21f; outline-offset: -3px; }
     .only-coop:not(.only-team) .pn[data-db]:not([data-kind~=coop]), .only-team:not(.only-coop) .pn[data-db]:not([data-kind~=team]), .only-coop.only-team .pn[data-db]:not([data-kind]) { filter: brightness(0.38) saturate(0.7); }
@@ -138,7 +139,7 @@
     <header class="top">
       <button class="hello" id="hello" type="button" hidden></button>
       <!-- Version: scripts/bump-version.mjs bumps this every time the site changes, so everyone can tell they have the latest. -->
-      <span class="version" aria-label="Version 2.84">v2.84</span>
+      <span class="version" aria-label="Version 2.85">v2.85</span>
       <button class="gear" id="open-settings" type="button" aria-label="Settings">⚙</button>
     </header>
     <div class="only" role="group" aria-label="Light up">
@@ -228,13 +229,13 @@
     </div>
   </div>
 
-  <script src="shared/config.js?v=2.84"></script>
-  <script src="shared/audio.js?v=2.84" data-song="curious-motif.mp3"></script>
-  <script src="shared/faces.js?v=2.84"></script>
-  <script src="shared/update.js?v=2.84"></script>
-  <script src="shared/trophies.js?v=2.84"></script>
-  <script src="shared/arrange.js?v=2.84"></script>
-  <script src="shared/party.js?v=2.84"></script>
+  <script src="shared/config.js?v=2.85"></script>
+  <script src="shared/audio.js?v=2.85" data-song="curious-motif.mp3"></script>
+  <script src="shared/faces.js?v=2.85"></script>
+  <script src="shared/update.js?v=2.85"></script>
+  <script src="shared/trophies.js?v=2.85"></script>
+  <script src="shared/arrange.js?v=2.85"></script>
+  <script src="shared/party.js?v=2.85"></script>
   <script>
     // The Co-op and Teams switches: remembered on this phone. The darkened games still open.
     document.querySelectorAll('[data-only]').forEach((b) => {
