@@ -2,6 +2,7 @@
    Swipe between shelves, tap a sign to name it, put up as many as eight. Hold a box until it lifts, drag it to any cubby on
    any shelf (hold it at the edge of the screen to flip to the next shelf) and it stays exactly there, gaps and all. Drop it on
    another box and the two trade places. Everything is saved on this phone only, and a quick tap still opens the game.
+   The Scroll switch stacks the shelves on top of each other instead, for anyone who'd rather scroll down than swipe.
    A box added to the page later goes in the first empty cubby. */
 (() => {
   'use strict';
@@ -17,6 +18,7 @@
     .shelf { background: none; overflow: hidden; overflow: clip; }
     .track { height: 100%; display: flex; will-change: transform; touch-action: pan-y pinch-zoom; }
     .page { position: relative; flex: 0 0 100%; height: 100%; background: url(images/home-shelf.webp) 0 0 / 100% 100% no-repeat; }
+    .long .shelf { aspect-ratio: auto; } .long .track { display: block; height: auto; will-change: auto; touch-action: auto; } .long .page { height: auto; aspect-ratio: 941 / 1672; } .long .edge { display: none; }
     .cubby { position: absolute; border-radius: 6px; background: linear-gradient(#170a04, #331a0c); box-shadow: inset 0 5px 10px #000; } .cubby.aim { box-shadow: inset 0 5px 10px #000, 0 0 0 2.5px #ffd76a; z-index: 1; }
     .sign { position: absolute; left: 4.5%; top: 0.35%; width: 91%; height: 5.5%; padding: 0 28px; border: 2px solid transparent; border-radius: 12px; background: none; cursor: pointer; color: transparent; font: 400 27px/1 'Bree Serif', 'Outfit', serif; text-transform: uppercase; white-space: nowrap; overflow: hidden; -webkit-tap-highlight-color: transparent; }
     .sign.own { border-color: #1b0b04; background: repeating-linear-gradient(1deg, rgba(0, 0, 0, 0.13) 0 2px, transparent 2px 7px), linear-gradient(#6e3a1a, #3d1c0b); box-shadow: inset 0 2px 0 #96562a, inset 0 -3px 5px #1b0b04; color: #ffc94f; text-shadow: 0 -1px 0 #fff0b0, 0 2px 0 #7a4208, 0 4px 5px #000; }
@@ -88,6 +90,11 @@
   // ------------------------------------------------------------------ drawing it
   const track = make('div', 'track'); nav.append(track); const edges = ['l', 'r'].map((c) => { const e = make('i', 'edge ' + c); nav.append(e); return e; });
   const dots = make('div', 'dots'); document.querySelector('.top .version').after(dots);
+  // Scrolling instead of swiping: a shelf that isn't full stops one empty row after its last game, so there's no long gap to scroll past.
+  const LONG = 'gn_scroll' + who; const POS = 'gn_scroll_at' + who; let long = get(LONG) === '1'; const root = document.documentElement; root.classList.toggle('long', long);
+  const rowsOf = (sh) => { if (!long) return N / 2; if (!sh) return 5; let last = -1; sh.g.forEach((k, i) => { if (k) last = i >> 1; }); return Math.min(N / 2, last + 2); };
+  const trim = (p, sh) => { const n = rowsOf(sh); p.rows = n; const cut = n < N / 2 ? 100 - parseFloat(slots[n * 2].top) + 0.25 : 0; p.style.clipPath = cut ? `inset(0 0 ${cut}% 0)` : ''; p.style.marginBottom = cut ? `${-cut * 1672 / 941}%` : ''; };
+  const bottomOf = (p) => { const b = p.getBoundingClientRect(); return b.bottom + parseFloat(getComputedStyle(p).marginBottom); };
   let pages = []; let current = 0; const count = () => pages.length;
   const pageEl = () => { const p = make('div', 'page'); p.setAttribute('role', 'group'); slots.forEach((s) => { const c = make('i', 'cubby'); c.setAttribute('aria-hidden', 'true'); Object.assign(c.style, s); p.append(c); }); const sign = make('button', 'sign'); sign.type = 'button'; p.append(sign); return p; };
   function render(st = state) {
@@ -95,7 +102,7 @@
     while (pages.length < want) { const p = pageEl(); pages.push(p); track.append(p); }
     while (pages.length > want) pages.pop().remove();
     pages.forEach((p, s) => {
-      const sh = st[s]; const sign = p.querySelector('.sign'); const more = p.querySelector('.more'); const own = !!sh && sh.n !== NAME; const text = sh ? sh.n : 'New shelf';
+      const sh = st[s]; trim(p, sh); const sign = p.querySelector('.sign'); const more = p.querySelector('.more'); const own = !!sh && sh.n !== NAME; const text = sh ? sh.n : 'New shelf';
       sign.textContent = text; sign.classList.toggle('own', own || !sh); sign.style.fontSize = Math.min(27, 27 * 15 / Math.max(15, [...text].length * 1.12)) + 'px'; sign.setAttribute('aria-label', sh ? `${sh.n}. Tap to rename this shelf` : 'New shelf'); p.setAttribute('aria-label', text);
       if (sh && more) more.remove();
       if (!sh && !more) p.append(make('div', 'more', '<button class="gold" type="button">+ Put up a new shelf</button><p>Then drag any games you want onto it.</p>'));
@@ -118,6 +125,7 @@
   const width = () => nav.clientWidth || 1; const where = () => new DOMMatrixReadOnly(getComputedStyle(track).transform).m41;
   const settled = () => !gliding && !(swipe && swipe.on);
   function go(i, smooth = true, speed = 0) {
+    if (long) { const p = pages[Math.max(0, Math.min(count() - 1, i))]; track.style.transition = track.style.transform = 'none'; scrollTo({ top: i > 0 ? p.getBoundingClientRect().top + scrollY : 0, behavior: smooth && !still.matches ? 'smooth' : 'instant' }); return; }
     const to = Math.max(0, Math.min(count() - 1, i)); const left = Math.abs(where() + to * width()); clearTimeout(gliding); gliding = 0;
     const ms = smooth && !still.matches && left > 1 ? Math.round(Math.max(140, Math.min(300, speed > 0.3 ? (left / speed) * 1.8 : 300))) : 0;      // a quick flick arrives quickly
     track.style.transition = ms ? `transform ${ms}ms cubic-bezier(0.25, 0.7, 0.3, 1)` : 'none'; track.style.transform = `translate3d(${-100 * to}%, 0, 0)`;
@@ -129,7 +137,7 @@
     const v = keep ? (w.x - old.x) / Math.max(16, now - old.t) : 0; const went = w.x - w.x0; const far = Math.abs(went) > width() * 0.4;
     const step = v < -0.25 ? 1 : v > 0.25 ? -1 : keep && far ? (went < 0 ? 1 : -1) : 0; go(w.from + step, true, Math.abs(v)); if (w.mouse) quietUntil = Date.now() + 60;
   }
-  nav.addEventListener('pointerdown', (ev) => { if (!ev.isPrimary || ev.button || drag) return; swipe = { id: ev.pointerId, mouse: ev.pointerType === 'mouse', x0: ev.clientX, y0: ev.clientY, x: ev.clientX, trail: [], on: false }; });
+  nav.addEventListener('pointerdown', (ev) => { if (long || !ev.isPrimary || ev.button || drag) return; swipe = { id: ev.pointerId, mouse: ev.pointerType === 'mouse', x0: ev.clientX, y0: ev.clientY, x: ev.clientX, trail: [], on: false }; });
   addEventListener('pointermove', (ev) => {
     const w = swipe; if (!w || ev.pointerId !== w.id) return; if (drag) { swipe = null; return; }
     const dx = ev.clientX - w.x0; const dy = ev.clientY - w.y0;
@@ -143,8 +151,8 @@
   });
   addEventListener('pointerup', (ev) => { if (swipe && ev.pointerId === swipe.id) endSwipe(true); });
   addEventListener('pointercancel', (ev) => { if (swipe && ev.pointerId === swipe.id) endSwipe(false); });
-  let wheelAt = 0; nav.addEventListener('wheel', (ev) => { if (Math.abs(ev.deltaX) <= Math.abs(ev.deltaY) || drag) return; ev.preventDefault(); const quiet = Date.now() - wheelAt > 180; wheelAt = Date.now(); if (quiet) go(current + Math.sign(ev.deltaX)); }, { passive: false });      // a laptop's touchpad
-  track.addEventListener('focusin', (ev) => { const i = pages.indexOf(ev.target.closest('.page')); nav.scrollLeft = 0; if (i >= 0 && i !== current && !drag && !swipe) go(i, false); });      // moving along with the Tab key
+  let wheelAt = 0; nav.addEventListener('wheel', (ev) => { if (long || Math.abs(ev.deltaX) <= Math.abs(ev.deltaY) || drag) return; ev.preventDefault(); const quiet = Date.now() - wheelAt > 180; wheelAt = Date.now(); if (quiet) go(current + Math.sign(ev.deltaX)); }, { passive: false });      // a laptop's touchpad
+  track.addEventListener('focusin', (ev) => { if (long) return; const i = pages.indexOf(ev.target.closest('.page')); nav.scrollLeft = 0; if (i >= 0 && i !== current && !drag && !swipe) go(i, false); });      // moving along with the Tab key
   dots.addEventListener('click', (ev) => { const b = ev.target.closest('[data-to]'); if (b) go(+b.dataset.to); });
   new MutationObserver(drawDots).observe(join, { attributes: true, attributeFilter: ['class'] });
 
@@ -177,8 +185,8 @@
   }
   const follow = () => { drag.ghost.style.left = drag.x - drag.dx + 'px'; drag.ghost.style.top = drag.y - drag.dy + 'px'; drag.ghost.style.transform = 'scale(1.07)'; };
   function aim() {
-    if (!settled()) return; const r = pages[current].getBoundingClientRect(); const x = drag.x - drag.dx + drag.w / 2; const y = drag.y - drag.dy + drag.h / 2; let best = 0; let near = Infinity;
-    slots.forEach((t, i) => { const d = Math.hypot(r.left + (parseFloat(t.left) / 100) * r.width + drag.w / 2 - x, (r.top + (parseFloat(t.top) / 100) * r.height + drag.h / 2 - y) * 1.6); if (d < near) { near = d; best = i; } });
+    if (!settled()) return; if (long) { const mid = drag.y - drag.dy + drag.h / 2; const at = pages.findIndex((p) => mid < bottomOf(p)); current = at < 0 ? count() - 1 : at; } const r = pages[current].getBoundingClientRect(); const x = drag.x - drag.dx + drag.w / 2; const y = drag.y - drag.dy + drag.h / 2; let best = 0; let near = Infinity;
+    slots.forEach((t, i) => { if (i >= pages[current].rows * 2) return; const d = Math.hypot(r.left + (parseFloat(t.left) / 100) * r.width + drag.w / 2 - x, (r.top + (parseFloat(t.top) / 100) * r.height + drag.h / 2 - y) * 1.6); if (d < near) { near = d; best = i; } });
     if (drag.s === current && drag.i === best) return; drag.s = current; drag.i = best;
     nav.querySelectorAll('.cubby.aim').forEach((c) => c.classList.remove('aim')); pages[current].querySelectorAll('.cubby')[best].classList.add('aim');
     drag.now = moved(drag.was, drag.k, current, best);
@@ -209,7 +217,7 @@
   nav.addEventListener('dragstart', (ev) => ev.preventDefault());
   nav.addEventListener('click', (ev) => { if ((drag || Date.now() < quietUntil) && ev.target.closest('.pn')) { ev.preventDefault(); ev.stopPropagation(); } }, true);
   setInterval(() => {                                       // held at the side: flip to the next shelf. Near the top or bottom: scroll along
-    if (!drag) return; const r = nav.getBoundingClientRect(); const side = drag.x < r.left + 30 ? -1 : drag.x > r.right - 30 ? 1 : 0; const can = [current > 0, current < count() - 1];
+    if (!drag) return; const r = nav.getBoundingClientRect(); const side = long ? 0 : drag.x < r.left + 30 ? -1 : drag.x > r.right - 30 ? 1 : 0; const can = [current > 0, current < count() - 1];
     edges.forEach((e, i) => { e.classList.toggle('can', can[i]); e.classList.toggle('near', can[i] && side === (i ? 1 : -1)); });
     if (side !== drag.edge) { drag.edge = side; drag.since = Date.now(); }
     if (side && can[side > 0 ? 1 : 0] && settled() && Date.now() - drag.since > 550) { drag.since = Date.now() + 500; go(current + side); }
@@ -223,7 +231,14 @@
   reset.addEventListener('click', () => { if (!reset.dataset.sure) { reset.dataset.sure = '1'; reset.textContent = 'Tap again. This clears all your shelves'; setTimeout(() => { delete reset.dataset.sure; reset.textContent = 'Put my shelves back to normal'; }, 4000); return; } state = standard(); save(); render(); tidy(); go(0, false); settings.hidden = true; });
   reset.hidden = !custom();
   render(); tidy();
-  try { const at = +sessionStorage.getItem(AT); if (at > 0 && at < state.length) { current = at; go(at, false); drawDots(); } } catch { /* start at the first one */ }      // back from a game: the shelf you left
+  const sw = document.querySelector('[data-long]'); const paintSw = () => { if (sw) sw.setAttribute('aria-checked', String(long)); }; paintSw();
+  if (sw) sw.addEventListener('click', () => { const at = current; long = !long; put(LONG, long ? '1' : null); root.classList.toggle('long', long); paintSw(); render(); current = at; if (long) { track.style.transform = 'none'; if (at) go(at, false); } else { scrollTo({ top: 0, behavior: 'instant' }); current = -1; go(at, false); } drawDots(); });
+  let posAt = 0; addEventListener('scroll', () => {          // the dot for the shelf you're looking at, and where to come back to after a game
+    if (!long || drag) return; const line = innerHeight * 0.4; const at = pages.findIndex((p) => line < bottomOf(p)); const now = at < 0 ? count() - 1 : at; if (now !== current) { current = now; drawDots(); }
+    clearTimeout(posAt); posAt = setTimeout(() => { try { sessionStorage.setItem(POS, String(Math.round(scrollY))); sessionStorage.setItem(AT, String(current)); } catch { /* fine */ } }, 150);
+  }, { passive: true });
+  if (long) { try { const y = +sessionStorage.getItem(POS); if (y > 0) scrollTo({ top: y, behavior: 'instant' }); } catch { /* start at the top */ } }
+  else try { const at = +sessionStorage.getItem(AT); if (at > 0 && at < state.length) { current = at; go(at, false); drawDots(); } } catch { /* start at the first one */ }      // back from a game: the shelf you left
 
   // ------------------------------------------------------------------ the tip, once per phone
   if (get(TIP)) return;
