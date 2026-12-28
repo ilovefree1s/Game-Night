@@ -63,7 +63,7 @@
   }
 
   // ------------------------------------------------------------------ the page around the games
-  const link = (k) => `./?${[k && 'g=' + k, DEV && 'dev', who && 'p=' + who].filter(Boolean).join('&')}`; const SHELF = link('');
+  const link = (k) => { const q = [k && 'g=' + k, DEV && 'dev', who && 'p=' + who].filter(Boolean).join('&'); return './' + (q ? '?' + q : ''); }; const SHELF = link('');
   let D = null; let stop = () => {}; const SAVE = `day_${G}${who}`; const LATE = 'day_owed' + who;
   const top = (t) => `<div class="top"><a class="x" href="${G ? SHELF : `../../${DEV ? '?dev' : ''}${who ? '&p=' + who : ''}`}" aria-label="${G ? 'Back to the daily games' : 'Back to Game Night'}">${G ? '✕' : '←'}</a><b>${t}</b><button class="x" data-act="mute" aria-label="Sound">${muted ? '🔇' : '🔊'}</button></div>`;
   const page = (html, phase = 'menu') => { stop(); stop = () => {}; document.body.dataset.phase = phase; app.innerHTML = html; scrollTo(0, 0); };
