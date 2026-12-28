@@ -76,9 +76,14 @@
   const OTHERS = '<h3 id="others-h" hidden>The other games today</h3><div class="others" id="others"></div>';
 
   const ART = (k) => `../../shared/boxes/daily-${k}.webp`;
+  // A box with its high score built in, spelled out in that game's own pieces: blocks, balls on a tray, tiles on the chef's table, tiles in a rack.
+  function box(k, g) {
+    const t = g && g.top; const me = t && t.name.toLowerCase() === myName().toLowerCase(); const got = g && g.mine !== null && g.mine !== undefined;
+    const pieces = [...(t ? String(t.score) : '?')].map((c) => `<i>${c}</i>`).join('');
+    return `<img src="${ART(k)}" alt="${INFO[k].name}"><div class="st">${g ? `${t ? face(t.name) : ''}<span class="nm"><b>${t ? (me ? 'You' : esc(t.name)) : 'Be the first'}</b><small>${!t ? 'No score yet today' : me ? 'Today’s high score' : got ? `You got ${g.mine}` : 'Your turn to beat it'}</small></span><span class="pcs" role="img" aria-label="${t ? t.score : 'No score yet'}">${pieces}</span>` : ''}</div>`;
+  }
   function shelf(h) {
-    page(`${top('')}<h1 class="sign">Daily Games</h1><p class="sub">Same letters for everybody. New ones at midnight.</p>${Object.keys(INFO).map((k) => { const g = h && h.games[k]; const t = g && g.top; const me = t && t.name.toLowerCase() === myName().toLowerCase();
-      return `<a class="gb" href="${link(k)}"><img src="${ART(k)}" alt="${INFO[k].name}"><div class="st">${!h ? '' : t ? `${face(t.name)}<b>${me ? 'You' : esc(t.name)}</b>${g.mine === null ? '<em class="go">Your turn</em>' : me ? '' : `<em>You got ${g.mine}</em>`}<u>${t.score}</u>` : '<b class="go">Be the first today</b>'}</div></a>`; }).join('')}`);
+    page(`${top('')}<h1 class="sign">Daily Games</h1><p class="sub">Same letters for everybody. New ones at midnight.</p>${Object.keys(INFO).map((k) => `<a class="gb g-${k}" href="${link(k)}">${box(k, h && h.games[k])}</a>`).join('')}`);
     document.body.classList.add('is-shelf');
   }
   async function openShelf() { if (!D) shelf(null); try { await payUp(); D = await rpc('day_home', { p_name: myName() }); shelf(D); } catch (e) { shelf(null); app.insertAdjacentHTML('beforeend', `<p class="err">${esc(e.message)}</p>`); } }
@@ -90,7 +95,7 @@
     try { await payUp(); D = await rpc('day_look', { p_game: G, p_name: myName() }); } catch (e) { page(`${top(NAME)}<h1 class="big">${NAME}</h1><p class="err">${esc(e.message)}</p><div class="foot"><button class="btn" data-act="again-open">Try again</button></div>`); return; }
     if (D.mine && D.mine.done) { results(null); return; }
     const going = ONCE && D.mine; const lead = D.board[0];
-    page(`${top(NAME)}<h1 class="bx"><img src="${ART(G)}" alt="${NAME}"></h1><p class="sub">${lead ? `${lead.me ? 'You have' : `<b>${esc(lead.name)}</b> has`} today’s high score: <b>${lead.score}</b>` : 'New letters today, and nobody’s played yet.'}</p>
+    page(`${top(NAME)}<div class="gb g-${G}">${box(G, { top: lead || null, mine: D.mine ? D.mine.score : null })}</div>
       <button class="btn" id="go" data-act="go" style="margin-top:16px">${going ? 'Keep going' : 'Start'}</button><ul class="how">${INFO[G].how.map((x) => `<li>${x}</li>`).join('')}</ul>${D.board.length ? '<h3 style="margin-top:0">Today</h3>' + board() : ''}${last()}${OTHERS}`); others();
   }
   async function go() {
