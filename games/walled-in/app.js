@@ -41,7 +41,7 @@
     return data;
   }
 
-  const COLORS = ['#ff6b6b', '#4dabf7', '#69db7c', '#da77f2'];
+  const COLORS = ['#d8392e', '#2f7fd6', '#3c9a45', '#9148bd'];
   const COLOR_NAMES = ['Red', 'Blue', 'Green', 'Purple'];
   const $ = (sel, el = document) => el.querySelector(sel);
   const app = $('#app');
@@ -242,24 +242,33 @@
   const flips = () => rotation() % 2 === 1;
   const viewO = (o) => (flips() ? (o === 'h' ? 'v' : 'h') : o);
 
+  // A wall is a little plank standing in the groove, a touch wider than the groove itself.
   function wallRect(k, o, cls) {
-    const [vr, vc] = toView(Math.floor(k / 8), k % 8, 7);
-    return viewO(o) === 'h'
-      ? `<rect class="wall ${cls}" x="${vc * STEP}" y="${vr * STEP + CELL}" width="${2 * CELL + GAP}" height="${GAP}" rx="0.7"/>`
-      : `<rect class="wall ${cls}" x="${vc * STEP + CELL}" y="${vr * STEP}" width="${GAP}" height="${2 * CELL + GAP}" rx="0.7"/>`;
+    const [vr, vc] = toView(Math.floor(k / 8), k % 8, 7); const W = GAP + 1.1; const L = 2 * CELL + GAP - 0.6; const flat = viewO(o) === 'h';
+    const x = vc * STEP + (flat ? 0.3 : CELL - 0.55); const y = vr * STEP + (flat ? CELL - 0.55 : 0.3);
+    return `<g class="wall ${cls}"><rect class="sh" x="${x + 0.35}" y="${y + 0.75}" width="${flat ? L : W}" height="${flat ? W : L}" rx="0.7"/><rect class="pk" x="${x}" y="${y}" width="${flat ? L : W}" height="${flat ? W : L}" rx="0.7" fill="url(#${flat ? 'pkh' : 'pkv'})"/></g>`;
+  }
+  const DEFS = `<defs><linearGradient id="pkh" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff3cf"/><stop offset="1" stop-color="#e9b45c"/></linearGradient><linearGradient id="pkv" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#fff3cf"/><stop offset="1" stop-color="#e9b45c"/></linearGradient>
+    <linearGradient id="sqa" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#c98d52"/><stop offset="1" stop-color="#ad7038"/></linearGradient><linearGradient id="sqb" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#bb7d44"/><stop offset="1" stop-color="#9d622f"/></linearGradient>
+    <radialGradient id="shine" cx=".35" cy=".28" r=".75"><stop stop-color="#fff" stop-opacity=".75"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".38"/></radialGradient></defs>`;
+  // A turned wooden pawn, standing on its square
+  function pawnSvg(p, cx, cy) {
+    const c = COLORS[p.slot % 4]; const body = 'M-3.3 3.6C-3.3 1.9 -1.7 1.5 -1.25 -0.9H1.25C1.7 1.5 3.3 1.9 3.3 3.6C3.3 4.7 -3.3 4.7 -3.3 3.6Z';
+    return `<g class="pawn ${S.room.turn_id === p.id ? 'active' : ''}"><circle class="ring" cx="${cx}" cy="${cy}" r="4.9"/><g transform="translate(${cx} ${cy})"><ellipse cx="0.7" cy="4.1" rx="3.9" ry="1.1" fill="#000" opacity=".45"/>
+      ${[c, 'url(#shine)'].map((f, i) => `<path d="${body}" fill="${f}" ${i ? '' : 'stroke="#1d0d05" stroke-width="0.5"'}/><circle cx="0" cy="-2.2" r="2.15" fill="${f}" ${i ? '' : 'stroke="#1d0d05" stroke-width="0.5"'}/>`).join('')}<ellipse cx="0" cy="-0.35" rx="1.75" ry="0.5" fill="${p.id === S.me ? '#ffd76a' : c}" stroke="#1d0d05" stroke-width="0.3"/></g></g>`;
   }
 
   function boardSvg() {
     const mine = me(); const canAct = myTurn();
     const h = S.hwalls; const v = S.vwalls; const ev = S.event || {};
-    let out = '<svg class="board" viewBox="-2.4 -2.4 104.8 104.8" role="img" aria-label="Game board">';
+    let out = '<svg class="board" viewBox="-4 -4 108 108" role="img" aria-label="Game board">' + DEFS;
 
     // Goal edges, in each player's color.
     for (const p of pawns()) {
       const side = { 0: { r0: 'top', r8: 'bottom', c0: 'left', c8: 'right' }, 1: { c8: 'top', c0: 'bottom', r0: 'left', r8: 'right' },
         2: { r8: 'top', r0: 'bottom', c8: 'left', c0: 'right' }, 3: { c0: 'top', c8: 'bottom', r8: 'left', r0: 'right' } }[rotation()][p.goal];
-      const bar = { top: [0, -2.2, 100, 1.2], bottom: [0, 101, 100, 1.2], left: [-2.2, 0, 1.2, 100], right: [101, 0, 1.2, 100] }[side];
-      out += `<rect class="goal" x="${bar[0]}" y="${bar[1]}" width="${bar[2]}" height="${bar[3]}" rx="0.6" fill="${COLORS[p.slot % 4]}"/>`;
+      const bar = { top: [0, -3.4, 100, 2], bottom: [0, 101.4, 100, 2], left: [-3.4, 0, 2, 100], right: [101.4, 0, 2, 100] }[side];
+      out += `<rect class="goal" x="${bar[0]}" y="${bar[1]}" width="${bar[2]}" height="${bar[3]}" rx="1" fill="${COLORS[p.slot % 4]}"/>`;
     }
 
     // Cells, with the squares I can move to marked.
@@ -268,7 +277,7 @@
       for (let vc = 0; vc < 9; vc++) {
         const [r, c] = toBoard(vr, vc, 8); const id = r * 9 + c;
         const ok = legal.includes(id);
-        out += `<rect class="cell ${ok ? 'legal' : ''} ${ev.type === 'move' && (ev.from === id || ev.to === id) ? 'trail' : ''}" x="${vc * STEP}" y="${vr * STEP}" width="${CELL}" height="${CELL}" rx="1.3" ${ok ? `data-move="${id}"` : ''}/>`;
+        out += `<rect class="cell ${(vr + vc) % 2 ? 'b' : 'a'} ${ok ? 'legal' : ''} ${ev.type === 'move' && (ev.from === id || ev.to === id) ? 'trail' : ''}" x="${vc * STEP}" y="${vr * STEP}" width="${CELL}" height="${CELL}" rx="1.3" ${ok ? `data-move="${id}"` : ''}/>`;
         if (ok) out += `<circle class="dot" cx="${vc * STEP + CELL / 2}" cy="${vr * STEP + CELL / 2}" r="1.7"/>`;
       }
     }
@@ -281,10 +290,7 @@
     for (const p of pawns()) {
       const [vr, vc] = toView(p.r, p.c, 8);
       const cx = vc * STEP + CELL / 2; const cy = vr * STEP + CELL / 2;
-      out += `<g class="pawn ${S.room.turn_id === p.id ? 'active' : ''}">
-        <circle class="ring" cx="${cx}" cy="${cy}" r="4.6" stroke="${COLORS[p.slot % 4]}"/>
-        <circle cx="${cx}" cy="${cy}" r="3.5" fill="${COLORS[p.slot % 4]}"/>
-        ${p.id === S.me ? `<circle cx="${cx}" cy="${cy}" r="1.2" fill="#11141b"/>` : ''}</g>`;
+      out += pawnSvg(p, cx, cy);
     }
 
     // Wall mode: the wall being lined up, plus a tap target on every inner corner.
@@ -344,7 +350,7 @@
         : `<p class="dim center">Waiting for <b>${esc(player(r.host_id).nickname)}</b> to start a new game…</p>`;
     }
     if (!mine.playing) return '<p class="dim center">You\'re watching this game. You\'ll play in the next one.</p>';
-    if (!myTurn()) return `<p class="dim center">You are <b style="color:${COLORS[mine.slot % 4]}">${COLOR_NAMES[mine.slot % 4]}</b>. Reach the top edge. ${mine.walls_left} wall${mine.walls_left === 1 ? '' : 's'} left.</p>`;
+    if (!myTurn()) return `<p class="dim center">You are <b style="--mine:${COLORS[mine.slot % 4]}">${COLOR_NAMES[mine.slot % 4]}</b>. Reach the top edge. ${mine.walls_left} wall${mine.walls_left === 1 ? '' : 's'} left.</p>`;
     const tabs = `<div class="tabs">
       <button class="${mode === 'move' ? 'on' : ''}" data-mode="move">Move pawn</button>
       <button class="${mode === 'wall' ? 'on' : ''}" data-mode="wall" ${mine.walls_left ? '' : 'disabled'}>Place wall (${mine.walls_left})</button></div>`;

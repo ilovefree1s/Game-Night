@@ -34,3 +34,13 @@ Co-op WORD games for playing apart, all on at the same time (what Justin actuall
 
 Built already: **Dial It In**, **Who Said It** and **Tall Tale** (December 26, 2026), **Draw N Guess**, **Photo Finish**, **Loose Screw**, **Scrambled**, **Ballgle**, **Sticky Fingers**, **Fill It In**, **Split Keys**, **Dead Weight** and **Euchre** (December 27, 2026).
 
+
+Card games (pitched December 27, 2026, after Euchre):
+
+- **Oh Hell**: Say exactly how many tricks you'll take. Hit it on the nose or get nothing. 3 to 8 players.
+- **President**: Get rid of your cards first and you're president. Last one out is the bum and hands over their best cards. 3 to 8 players.
+- **Cheat**: Play cards face down and say what they are. Lie all you want until somebody calls it. 3 to 8 players.
+- **Hearts**: Everybody for themselves. Don't take hearts, and really don't take the queen of spades. 4 players.
+- **Spades**: Two on two, bid your tricks, spades are always trump. 4 players.
+- **Crazy Eights**: Match the suit or number, eights are wild. 2 to 8 players.
+- **Hold'em**: Poker for pretend chips. 2 to 9 players.
