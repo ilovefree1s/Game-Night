@@ -73,3 +73,4 @@ body[data-part="play"] { overflow: hidden; } body[data-part="play"] #app { heigh
 @media (max-height: 660px) { #r-low { min-height: 214px; gap: 8px; } .kk button { height: 54px; font-size: 29px; } .qq { font-size: 25px; padding: 7px; } .topbar { margin-bottom: 5px; } #app { padding-top: 8px; } .res { gap: 4px; } }
 .left { text-align: center; font: 600 17px/1.3 'Outfit', sans-serif; color: #ecd3ab; } .left b { color: #ffd76a; font-size: 21px; } .kk.sd { grid-template-columns: 1fr 1fr; } .kk.sd button { height: 104px; font-size: 32px; } #cv { touch-action: none; } .qq:has(+ .sd) { font-size: 26px; } .seg:has([data-opt="kind"]) button { padding: 11px 1px; font-size: 14.5px; }
 @media (max-height: 660px) { .kk.sd button { height: 84px; } }
+body.shelf .gn-box h1 b { top: 82.6%; left: 18%; }
