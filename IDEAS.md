@@ -29,7 +29,7 @@ Co-op ideas for people who aren't in the same room (no talking needed):
 
 Co-op WORD games for playing apart, all on at the same time (what Justin actually wants, December 27, 2026):
 
-- **Split Keys**: The keyboard is split up between everybody's phones. A clue shows up and the team has to type the answer together, each person hitting only their own letters.
+- **Split Keys** (box art ready): The keyboard is split up between everybody's phones. A clue shows up and the team has to type the answer together, each person hitting only their own letters.
 - **Four of a Kind**: 16 words, four hidden groups of four. Everybody picks in secret, then all the picks show at once. Four mistakes and it's over.
 - **Crossed Words**: One crossword everybody fills in live, against the clock.
 - **Ballgle team mode**: Same tray, one shared list, and a number of words to reach before time runs out.
