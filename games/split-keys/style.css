@@ -93,5 +93,5 @@ body.offline::after { content: 'Reconnecting…'; position: fixed; top: calc(8px
 }
 
 /* the label sits a hair differently on this box */
-body.shelf .gn-box h1 b { top: 82.2%; left: 18.1%; }
+body.shelf .gn-box h1 b { top: 84%; left: 15.9%; }
 .boom h1 { text-wrap: balance; }
