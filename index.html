@@ -139,7 +139,7 @@
     <header class="top">
       <button class="hello" id="hello" type="button" hidden></button>
       <!-- Version: scripts/bump-version.mjs bumps this every time the site changes, so everyone can tell they have the latest. -->
-      <span class="version" aria-label="Version 3.02">v3.02</span>
+      <span class="version" aria-label="Version 3.03">v3.03</span>
       <button class="gear" id="open-settings" type="button" aria-label="Settings">⚙</button>
     </header>
     <div class="only" role="group" aria-label="Light up">
@@ -147,6 +147,8 @@
       <button type="button" role="switch" data-only="team" aria-checked="false">Teams<i aria-hidden="true"></i></button>
       <div class="how" role="group" aria-label="How to see more games"><button type="button" data-long="0" aria-pressed="true">Swipe</button><button type="button" data-long="1" aria-pressed="false">Scroll</button></div>
     </div>
+    <!-- Today's high scores in the daily word games: shared/daily.js fills this in -->
+    <section id="daily" aria-label="Today's high scores" hidden></section>
     <!-- The games: one picture of a shelf (images/home-shelf.webp) with a real button over every box. Players are typed on top.
          data-db is the game's name in the database, data-max its biggest table: JOIN A LOBBY uses both to look for open lobbies.
          data-kind says a game can be played co-op, in teams or both, for the switches above the shelf.
@@ -231,13 +233,14 @@
     </div>
   </div>
 
-  <script src="shared/config.js?v=3.02"></script>
-  <script src="shared/audio.js?v=3.02"></script>
-  <script src="shared/faces.js?v=3.02"></script>
-  <script src="shared/update.js?v=3.02"></script>
-  <script src="shared/trophies.js?v=3.02"></script>
-  <script src="shared/arrange.js?v=3.02"></script>
-  <script src="shared/party.js?v=3.02"></script>
+  <script src="shared/config.js?v=3.03"></script>
+  <script src="shared/audio.js?v=3.03"></script>
+  <script src="shared/faces.js?v=3.03"></script>
+  <script src="shared/update.js?v=3.03"></script>
+  <script src="shared/trophies.js?v=3.03"></script>
+  <script src="shared/arrange.js?v=3.03"></script>
+  <script src="shared/daily.js?v=3.03"></script>
+  <script src="shared/party.js?v=3.03"></script>
   <script>
     // The Co-op and Teams switches: remembered on this phone. The darkened games still open.
     document.querySelectorAll('[data-only]').forEach((b) => {
