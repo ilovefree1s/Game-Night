@@ -34,13 +34,14 @@
     .pn b { position: absolute; transform: translate(-50%, -50%); font: 800 calc(min(100vw, 470px) * 0.0313)/1 'Outfit', sans-serif; color: #2a1409; white-space: nowrap; }
     .pn:active, .pn:focus-visible { z-index: 1; transform: scale(1.05); filter: brightness(1.12); outline: none; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.7); }
 
-    /* the switch above the shelf: lights up co-op and team games (data-team) by darkening the rest */
-    .only { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; height: 46px; border: 0; border-bottom: 2px solid #160a04; background: linear-gradient(#3a1e0e, #2a1409); color: #ecd3ab; font: 700 16px 'Outfit', sans-serif; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    /* the switches above the shelf: each lights up its own kind of game (data-kind) by darkening the rest. Both on: either kind stays lit */
+    .only { display: grid; grid-template-columns: 1fr 1fr; height: 46px; border-bottom: 2px solid #160a04; background: linear-gradient(#3a1e0e, #2a1409); }
+    .only button { display: flex; align-items: center; justify-content: center; gap: 12px; border: 0; background: none; color: #ecd3ab; font: 700 17px 'Outfit', sans-serif; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; } .only button + button { border-left: 1.5px solid #160a04; }
     .only i { position: relative; flex: none; width: 50px; height: 28px; border-radius: 999px; border: 2px solid #8a5426; background: #170a04; transition: background 0.15s, border-color 0.15s; }
     .only i::after { content: ''; position: absolute; left: 2px; top: 2px; width: 20px; height: 20px; border-radius: 50%; background: #b98f5c; transition: transform 0.15s, background 0.15s; }
-    .only[aria-checked=true] { color: #ffd76a; } .only[aria-checked=true] i { background: #f5ac1d; border-color: #ffe48c; } .only[aria-checked=true] i::after { transform: translateX(22px); background: #fff; }
-    .only:focus-visible { outline: 3px solid #ffd21f; outline-offset: -3px; }
-    .team-only .pn[data-db]:not([data-team]) { filter: brightness(0.38) saturate(0.7); }
+    .only [aria-checked=true] { color: #ffd76a; } .only [aria-checked=true] i { background: #f5ac1d; border-color: #ffe48c; } .only [aria-checked=true] i::after { transform: translateX(22px); background: #fff; }
+    .only button:focus-visible { outline: 3px solid #ffd21f; outline-offset: -3px; }
+    .only-coop:not(.only-team) .pn[data-db]:not([data-kind~=coop]), .only-team:not(.only-coop) .pn[data-db]:not([data-kind~=team]), .only-coop.only-team .pn[data-db]:not([data-kind]) { filter: brightness(0.38) saturate(0.7); }
 
     /* someone has a lobby waiting: gold light runs around the JOIN A LOBBY box, and the glow behind it pulses */
     @property --spin { syntax: '<angle>'; inherits: true; initial-value: 0deg; }
@@ -134,13 +135,16 @@
     <header class="top">
       <button class="hello" id="hello" type="button" hidden></button>
       <!-- Version: scripts/bump-version.mjs bumps this every time the site changes, so everyone can tell they have the latest. -->
-      <span class="version" aria-label="Version 2.73">v2.73</span>
+      <span class="version" aria-label="Version 2.74">v2.74</span>
       <button class="gear" id="open-settings" type="button" aria-label="Settings">⚙</button>
     </header>
-    <button class="only" id="team-only" type="button" role="switch" aria-checked="false">Co-op &amp; team games<i aria-hidden="true"></i></button>
+    <div class="only" role="group" aria-label="Light up">
+      <button type="button" role="switch" data-only="coop" aria-checked="false">Co-op<i aria-hidden="true"></i></button>
+      <button type="button" role="switch" data-only="team" aria-checked="false">Teams<i aria-hidden="true"></i></button>
+    </div>
     <!-- The games: one picture of a shelf (images/home-shelf.webp) with a real button over every box. Players are typed on top.
          data-db is the game's name in the database, data-max its biggest table: JOIN A LOBBY uses both to look for open lobbies.
-         data-team marks a game that's co-op or has teams, for the switch above the shelf.
+         data-kind says a game can be played co-op, in teams or both, for the switches above the shelf.
          The comic book look this replaced is kept in looks/home-comic.html. -->
     <nav class="shelf" aria-label="Games">
       <h1>Game Night</h1>
@@ -149,29 +153,29 @@
       <a class="pn" href="games/fake-it/" data-game="Fake It" data-db="fakeit" data-max="12" aria-label="Fake It, 3 to 12 players" style="left:1.17%;top:17.58%;width:48.57%;height:9.27%;background-size:205.91% 1078.71%;background-position:2.27% 19.38%"><b style="left:21.66%;top:83.87%">3–12</b></a>
       <a class="pn" href="games/short-fuse/" data-game="Short Fuse" data-db="bomb" data-max="12" aria-label="Short Fuse, 2 to 12 players" style="left:50.37%;top:17.58%;width:48.57%;height:9.27%;background-size:205.91% 1078.71%;background-position:97.93% 19.38%"><b style="left:22.1%;top:83.87%">2–12</b></a>
       <a class="pn" href="games/wrong-question/" data-game="Wrong Question" data-db="wrongq" data-max="12" aria-label="Wrong Question, 3 to 12 players" style="left:1.17%;top:27.87%;width:48.57%;height:9.27%;background-size:205.91% 1078.71%;background-position:2.27% 30.72%"><b style="left:21.66%;top:87.1%">3–12</b></a>
-      <a class="pn" href="games/clue-crew/" data-game="Clue Crew" data-db="crew" data-team data-max="10" aria-label="Clue Crew, 3 to 10 players" style="left:50.37%;top:27.87%;width:48.57%;height:9.27%;background-size:205.91% 1078.71%;background-position:97.93% 30.72%"><b style="left:22.1%;top:87.1%">3–10</b></a>
-      <a class="pn" href="games/link-up/" data-game="Word Link" data-db="link" data-team data-max="16" aria-label="Word Link, 1 to 16 players" style="left:1.17%;top:38.16%;width:48.57%;height:9.33%;background-size:205.91% 1071.79%;background-position:2.27% 42.08%"><b style="left:21.66%;top:85.9%">1–16</b></a>
+      <a class="pn" href="games/clue-crew/" data-game="Clue Crew" data-db="crew" data-kind="coop" data-max="10" aria-label="Clue Crew, 3 to 10 players" style="left:50.37%;top:27.87%;width:48.57%;height:9.27%;background-size:205.91% 1078.71%;background-position:97.93% 30.72%"><b style="left:22.1%;top:87.1%">3–10</b></a>
+      <a class="pn" href="games/link-up/" data-game="Word Link" data-db="link" data-kind="coop team" data-max="16" aria-label="Word Link, 1 to 16 players" style="left:1.17%;top:38.16%;width:48.57%;height:9.33%;background-size:205.91% 1071.79%;background-position:2.27% 42.08%"><b style="left:21.66%;top:85.9%">1–16</b></a>
       <a class="pn" href="games/snap-answer/" data-game="Snap Answer" data-db="snap" data-max="12" aria-label="Snap Answer, 2 to 12 players" style="left:50.37%;top:38.16%;width:48.57%;height:9.33%;background-size:205.91% 1071.79%;background-position:97.93% 42.08%"><b style="left:22.1%;top:85.9%">2–12</b></a>
-      <a class="pn" href="games/in-sync/" data-game="One Mind" data-db="insync" data-team data-max="8" aria-label="One Mind, 2 to 8 players" style="left:1.17%;top:48.44%;width:48.57%;height:9.33%;background-size:205.91% 1071.79%;background-position:2.27% 53.43%"><b style="left:21.66%;top:84.62%">2–8</b></a>
+      <a class="pn" href="games/in-sync/" data-game="One Mind" data-db="insync" data-kind="coop" data-max="8" aria-label="One Mind, 2 to 8 players" style="left:1.17%;top:48.44%;width:48.57%;height:9.33%;background-size:205.91% 1071.79%;background-position:2.27% 53.43%"><b style="left:21.66%;top:84.62%">2–8</b></a>
       <a class="pn" href="games/dial-it-in/" data-game="Dial It In" data-db="dial" data-max="12" aria-label="Dial It In, 3 to 12 players" style="left:50.37%;top:48.44%;width:48.57%;height:9.33%;background-size:205.91% 1071.79%;background-position:97.93% 53.43%"><b style="left:22.1%;top:84.62%">3–12</b></a>
       <a class="pn" href="games/who-said-it/" data-game="Who Said It" data-db="said" data-max="12" aria-label="Who Said It, 3 to 12 players" style="left:1.17%;top:58.73%;width:48.57%;height:9.33%;background-size:205.91% 1071.79%;background-position:2.27% 64.78%"><b style="left:21.66%;top:85.26%">3–12</b></a>
       <a class="pn" href="games/tall-tale/" data-game="Tall Tale" data-db="tale" data-max="12" aria-label="Tall Tale, 3 to 12 players" style="left:50.37%;top:58.73%;width:48.57%;height:9.33%;background-size:205.91% 1071.79%;background-position:97.93% 64.78%"><b style="left:22.1%;top:85.26%">3–12</b></a>
       <a class="pn" href="games/walled-in/" data-game="Walled In" data-db="walls" data-max="4" aria-label="Walled In, 2 to 4 players" style="left:1.17%;top:69.14%;width:48.57%;height:9.27%;background-size:205.91% 1078.71%;background-position:2.27% 76.2%"><b style="left:21.66%;top:83.87%">2–4</b></a>
       <a class="pn" href="games/dragons-path/" data-game="Dragon’s Path" data-db="dpath" data-max="8" aria-label="Dragon’s Path, 2 to 8 players" style="left:50.37%;top:69.14%;width:48.57%;height:9.27%;background-size:205.91% 1078.71%;background-position:97.93% 76.2%"><b style="left:22.1%;top:83.87%">2–8</b></a>
-      <a class="pn" href="games/station-zero/" data-game="Station Zero" data-db="szero" data-team data-max="4" aria-label="Station Zero, 1 to 4 players" style="left:1.17%;top:79.43%;width:48.57%;height:9.33%;background-size:205.91% 1071.79%;background-position:2.27% 87.6%"><b style="left:21.66%;top:81.41%">1–4</b></a>
+      <a class="pn" href="games/station-zero/" data-game="Station Zero" data-db="szero" data-kind="coop team" data-max="4" aria-label="Station Zero, 1 to 4 players" style="left:1.17%;top:79.43%;width:48.57%;height:9.33%;background-size:205.91% 1071.79%;background-position:2.27% 87.6%"><b style="left:21.66%;top:81.41%">1–4</b></a>
       <a class="pn" href="games/auction/" data-game="82-0 Auction" data-db="auc" data-max="4" aria-label="82-0 Auction, 2 to 4 players" style="left:50.37%;top:79.43%;width:48.57%;height:9.33%;background-size:205.91% 1071.79%;background-position:97.93% 87.6%"><b style="left:22.1%;top:81.41%">2–4</b></a>
       <a class="pn" href="games/football/" data-game="17-0 Auction" data-db="fb" data-max="4" aria-label="17-0 Auction, 2 to 4 players" style="left:1.17%;top:89.71%;width:48.57%;height:9.33%;background-size:205.91% 1071.79%;background-position:2.27% 98.94%"><b style="left:21.66%;top:82.05%">2–4</b></a>
       <i class="halo" style="left:50.37%;top:89.71%;right:1.06%;bottom:0.96%"></i>
       <button class="pn" id="join-lobby" type="button" aria-label="Join a lobby" style="left:50.37%;top:89.71%;width:48.57%;height:9.33%;background-size:205.91% 1071.79%;background-position:97.93% 98.94%"></button>
       <!-- Added after the picture was painted: its own box, and shared/arrange.js finds it a cubby. New boxes go below this one. -->
-      <a class="pn" href="games/draw-n-guess/" data-game="Draw N Guess" data-db="draw" data-team data-max="12" aria-label="Draw N Guess, 2 to 12 players" style="left:101%;top:89.71%;width:48.57%;height:9.33%;background-image:url(shared/boxes/draw-n-guess.webp);background-size:100% 100%"><b style="left:20.6%;top:82.4%">2–12</b></a>
+      <a class="pn" href="games/draw-n-guess/" data-game="Draw N Guess" data-db="draw" data-kind="team" data-max="12" aria-label="Draw N Guess, 2 to 12 players" style="left:101%;top:89.71%;width:48.57%;height:9.33%;background-image:url(shared/boxes/draw-n-guess.webp);background-size:100% 100%"><b style="left:20.6%;top:82.4%">2–12</b></a>
       <a class="pn" href="games/photo-finish/" data-game="Photo Finish" data-db="race" data-max="12" aria-label="Photo Finish, 2 to 12 players" style="left:101%;top:89.71%;width:48.57%;height:9.33%;background-image:url(shared/boxes/photo-finish.webp);background-size:100% 100%"><b style="left:18.6%;top:82.6%">2–12</b></a>
-      <a class="pn" href="games/loose-screw/" data-game="Loose Screw" data-db="screw" data-team data-max="10" aria-label="Loose Screw, 2 to 10 players" style="left:101%;top:89.71%;width:48.57%;height:9.33%;background-image:url(shared/boxes/loose-screw.webp);background-size:100% 100%"><b style="left:19.2%;top:82.4%">2–10</b></a>
+      <a class="pn" href="games/loose-screw/" data-game="Loose Screw" data-db="screw" data-kind="coop" data-max="10" aria-label="Loose Screw, 2 to 10 players" style="left:101%;top:89.71%;width:48.57%;height:9.33%;background-image:url(shared/boxes/loose-screw.webp);background-size:100% 100%"><b style="left:19.2%;top:82.4%">2–10</b></a>
       <a class="pn" href="games/scrambled/" data-game="Scrambled" data-db="scram" data-max="12" aria-label="Scrambled, 1 to 12 players" style="left:101%;top:89.71%;width:48.57%;height:9.33%;background-image:url(shared/boxes/scrambled.webp);background-size:100% 100%"><b style="left:19.2%;top:82.4%">1–12</b></a>
       <a class="pn" href="games/ballgle/" data-game="Ballgle" data-db="ball" data-max="12" aria-label="Ballgle, 1 to 12 players" style="left:101%;top:89.71%;width:48.57%;height:9.33%;background-image:url(shared/boxes/ballgle.webp);background-size:100% 100%"><b style="left:18.9%;top:82.4%">1–12</b></a>
       <a class="pn" href="games/sticky-fingers/" data-game="Sticky Fingers" data-db="stick" data-max="8" aria-label="Sticky Fingers, 2 to 8 players" style="left:101%;top:89.71%;width:48.57%;height:9.33%;background-image:url(shared/boxes/sticky-fingers.webp);background-size:100% 100%"><b style="left:18.9%;top:82.4%">2–8</b></a>
-      <a class="pn" href="games/fill-it-in/" data-game="Fill It In" data-db="fill" data-team data-max="10" aria-label="Fill It In, 2 to 10 players" style="left:101%;top:89.71%;width:48.57%;height:9.33%;background-image:url(shared/boxes/fill-it-in.webp);background-size:100% 100%"><b style="left:18.1%;top:82.2%">2–10</b></a>
-      <a class="pn" href="games/split-keys/" data-game="Split Keys" data-db="skey" data-team data-max="8" aria-label="Split Keys, 2 to 8 players" style="left:101%;top:89.71%;width:48.57%;height:9.33%;background-image:url(shared/boxes/split-keys.webp);background-size:100% 100%"><b style="left:18.1%;top:82.2%">2–8</b></a>
+      <a class="pn" href="games/fill-it-in/" data-game="Fill It In" data-db="fill" data-kind="coop" data-max="10" aria-label="Fill It In, 2 to 10 players" style="left:101%;top:89.71%;width:48.57%;height:9.33%;background-image:url(shared/boxes/fill-it-in.webp);background-size:100% 100%"><b style="left:18.1%;top:82.2%">2–10</b></a>
+      <a class="pn" href="games/split-keys/" data-game="Split Keys" data-db="skey" data-kind="coop" data-max="8" aria-label="Split Keys, 2 to 8 players" style="left:101%;top:89.71%;width:48.57%;height:9.33%;background-image:url(shared/boxes/split-keys.webp);background-size:100% 100%"><b style="left:18.1%;top:82.2%">2–8</b></a>
     </nav>
   </main>
   <div class="modal" id="settings" hidden>
@@ -219,20 +223,20 @@
     </div>
   </div>
 
-  <script src="shared/config.js?v=2.73"></script>
-  <script src="shared/audio.js?v=2.73" data-song="curious-motif.mp3"></script>
-  <script src="shared/faces.js?v=2.73"></script>
-  <script src="shared/update.js?v=2.73"></script>
-  <script src="shared/trophies.js?v=2.73"></script>
-  <script src="shared/arrange.js?v=2.73"></script>
+  <script src="shared/config.js?v=2.74"></script>
+  <script src="shared/audio.js?v=2.74" data-song="curious-motif.mp3"></script>
+  <script src="shared/faces.js?v=2.74"></script>
+  <script src="shared/update.js?v=2.74"></script>
+  <script src="shared/trophies.js?v=2.74"></script>
+  <script src="shared/arrange.js?v=2.74"></script>
   <script>
-    // Co-op & team games switch: remembered on this phone. The darkened games still open.
-    (() => {
-      const b = document.getElementById('team-only'); const KEY = 'gn_team_only';
-      const show = (on) => { document.body.classList.toggle('team-only', on); b.setAttribute('aria-checked', String(on)); };
+    // The Co-op and Teams switches: remembered on this phone. The darkened games still open.
+    document.querySelectorAll('[data-only]').forEach((b) => {
+      const kind = b.dataset.only; const KEY = 'gn_only_' + kind;
+      const show = (on) => { document.body.classList.toggle('only-' + kind, on); b.setAttribute('aria-checked', String(on)); };
       try { show(localStorage.getItem(KEY) === '1'); } catch { /* private mode: starts off */ }
-      b.addEventListener('click', () => { const on = !document.body.classList.contains('team-only'); show(on); try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* fine */ } });
-    })();
+      b.addEventListener('click', () => { const on = b.getAttribute('aria-checked') !== 'true'; show(on); try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* fine */ } });
+    });
     // Settings. Your name and volumes are saved on this device and used by every game, so you only set them once.
     (() => {
       const KEY = 'gn_name' + (new URLSearchParams(location.search).get('p') || '');
