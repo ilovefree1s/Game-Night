@@ -397,7 +397,7 @@ end $$;
 
 -- The words, each with its clue
 insert into skey.words (w, clue)
-select split_part(l, ':', 1), btrim(substr(l, position(':' in l) + 1), E' \r') from unnest(string_to_array('FLOWERS:Something you''d see at a funeral
+select regexp_replace(split_part(l, ':', 1), '[^A-Z]', '', 'g'), btrim(substr(l, position(':' in l) + 1), E' \r') from unnest(string_to_array('FLOWERS:Something you''d see at a funeral
 CASKET:Your last bed
 DIVORCE:Half your stuff is gone
 WEDDING:Expensive party where somebody''s uncle gets drunk
