@@ -173,6 +173,8 @@
 
   function react(prev, next) {
     const a = prev && prev.room; const b = next.room; if (!a || a.id !== b.id) return;
+    if (b.phase === 'duel' && b.step === 'show' && a.step !== 'show') { const w = [b.duel.am, b.duel.bm].map((l) => l[l.length - 1]); const mine = b.duel.a === next.me ? w[0] : b.duel.b === next.me ? w[1] : w[0] || w[1]; if (mine) sfx.yes(3); else sfx.no(); }
+    if (b.phase === 'duel' && b.step === 'ask' && a.step !== 'ask') sfx.go();
     if (b.step === 'show' && b.said && (a.step !== 'show' || !a.said)) { if (b.said.ok) sfx.yes(b.said.auto ? 5 : 2 + b.chain); else { sfx.no(); if (b.said.lost) { sfx.up(); buzz([80, 50, 120]); } } }
     if (b.said && b.said.banked && !(a.said && a.said.banked)) sfx.cash();
     if (b.step === 'bank' && b.turn_pid === next.me && (a.step !== 'bank' || a.turn_pid !== next.me)) { sfx.go(); buzz([60, 40, 60]); }
@@ -200,8 +202,8 @@
           <li>Every right answer in a row makes the pot bigger: $100, $200, $400, $800, $1,500, $2,500. One miss and <b>it's all gone</b>.</li>
           <li>At the start of your turn you get a second to hit <b>BANK IT</b>. Banked money is safe, but the pot starts over. Anything not banked when time runs out is lost.</li>
           <li>After each round everybody <b>votes somebody out</b>. The votes show one at a time. On a tie, whoever did best that round decides.</li>
-          <li>Thrown out? You're a <b>ghost</b>. Answer the same questions on your phone. With 5 or more players, the ghost with the most right gets back in before the last round.</li>
-          <li>The last two go head to head, 5 questions each, and the winner takes <b>the whole bank</b>.</li>
+          <li>Thrown out? You're a <b>ghost</b>. <b>Play</b> your own questions at your own speed, or just <b>watch</b>. With 5 or more players, the ghost with the most right gets back in before the last round.</li>
+          <li>The last two go head to head on the <b>same 5 questions</b>. You both answer in secret, then it shows. Most right takes <b>the whole bank</b>. Tied? Keep going until somebody's ahead.</li>
         </ol>
       </details>
       <button class="link" data-act="mute">${muted ? 'Sound is off' : 'Sound is on'}</button>
@@ -244,8 +246,9 @@
 
   // ------------------------------------------------------------------ pieces of the screen
   const cash = (n) => '$' + Number(n || 0).toLocaleString('en-US'); const WORTH = [100, 200, 400, 800, 1500, 2500];
+  const solo = () => S.room.g_mode === 'play' && !!S.room.g_q;      // a ghost on their own questions, not watching
   const ghost = () => me().ghost; const alive = () => S.players.filter((p) => p.in_game && !p.ghost && !p.gone); const ghosts = () => S.players.filter((p) => p.in_game && p.ghost && !p.gone); const nick = (id) => esc(player(id).nickname);
-  const title = () => { const r = S.room; return r.phase === 'lobby' ? 'Lobby' : r.phase === 'over' ? 'Game over' : r.phase === 'duel' ? 'The final' : ghost() && r.phase === 'play' ? '👻 Ghost round' : r.phase === 'back' ? 'Back from the dead' : r.started_with < 3 ? 'Dead Weight' : `Round ${r.round_no} of ${r.rounds}`; };
+  const title = () => { const r = S.room; return r.phase === 'lobby' ? 'Lobby' : r.phase === 'over' ? 'Game over' : r.phase === 'duel' ? 'The final' : ghost() && r.phase === 'play' && solo() ? '👻 Ghost round' : r.phase === 'back' ? 'Back from the dead' : r.started_with < 3 ? 'Dead Weight' : `Round ${r.round_no} of ${r.rounds}`; };
   const topbar = () => `<header class="topbar">
     <button class="chip" data-act="leave" aria-label="Leave game">✕</button>
     <div class="title">${title()}</div>
@@ -273,8 +276,8 @@
   const crowd = () => { const l = S.players.filter((p) => p.in_game && !p.gone).sort((a, b) => a.ghost - b.ghost || a.slot - b.slot); return `<div class="cw ${l.length > 5 ? 'many' : ''}">${l.map((p) => `<span class="${p.id === S.room.turn_pid && !p.ghost ? 'cur' : ''} ${p.ghost ? 'gh' : ''} ${p.skipped ? 'zz' : ''}">${face(p)}<em>${p.ghost ? `👻 ${p.g_hits}` : p.id === S.me ? 'You' : esc(p.nickname)}</em></span>`).join('')}</div>`; };
   // Four answers. mine: they can be tapped. Colors once it's over.
   function answers(mine) {
-    const r = S.room; const done = r.right != null; const my = r.my_pick || sent;
-    return `<div class="q4 ${done ? 'done' : ''} ${mine && !my ? '' : 'dead'}">${(r.opts || []).map((o, i) => { const k = i + 1; const pick = ghost() && r.phase === 'play' ? my : r.pick; return `<button data-pick="${k}" class="${done && k === r.right ? 'yes' : done && k === pick ? 'no' : ''} ${my === k ? 'pk' : ''}" ${mine && !my && !done ? '' : 'disabled'}>${esc(o)}</button>`; }).join('')}</div>`;
+    const r = S.room; const done = r.right != null; const my = sent;
+    return `<div class="q4 ${done ? 'done' : ''} ${mine && !my ? '' : 'dead'}">${(r.opts || []).map((o, i) => { const k = i + 1; const pick = r.pick; return `<button data-pick="${k}" class="${done && k === r.right ? 'yes' : done && k === pick ? 'no' : ''} ${my === k ? 'pk' : ''}" ${mine && !my && !done ? '' : 'disabled'}>${esc(o)}</button>`; }).join('')}</div>`;
   }
   const qbox = (label) => `<div class="clue"><small>${label}</small><p>${esc(S.room.q)}</p></div>`;
   function verdict() {
@@ -284,21 +287,26 @@
   }
   function getHtml() {
     const r = S.room; const duel = r.phase === 'duel'; const n = alive().length;
-    if (duel) return `<div class="big-card"><p class="eyebrow">Head to head for</p><h1>${cash(r.bank)}</h1><div class="vs">${[r.duel.a, r.duel.b].map((id) => `<div>${face(player(id), 'big')}<b>${id === S.me ? 'You' : nick(id)}</b></div>`).join('<i>vs</i>')}</div><p>5 questions each. Winner takes it all.</p></div>`;
-    return `<div class="big-card"><p class="eyebrow">${r.started_with < 3 ? 'Get ready' : `Round ${r.round_no}`}</p><h1>${r.started_with === 1 ? 'Bank all you can' : r.started_with === 2 ? 'Build the bank' : `${n} left in the balloon`}</h1><div class="cl">${alive().map((p) => face(p)).join('')}</div><p>${r.started_with > 2 && !ghost() ? 'After this, somebody goes over the side.' : ghost() ? "You're a ghost. Answer along and you might get back in." : 'One miss burns the pot.'}</p><b class="big-num" id="cd"></b><p>${r.turn_pid === S.me ? '<b class="hot">You go first!</b>' : `<b>${nick(r.turn_pid)}</b> goes first`}</p></div>`;
+    if (duel) return `<div class="big-card"><p class="eyebrow">Head to head for</p><h1>${cash(r.bank)}</h1><div class="vs">${[r.duel.a, r.duel.b].map((id) => `<div>${face(player(id), 'big')}<b>${id === S.me ? 'You' : nick(id)}</b></div>`).join('<i>vs</i>')}</div><p>You both get the same 5 questions, and answer in secret.</p></div>`;
+    return `<div class="big-card"><p class="eyebrow">${r.started_with < 3 ? 'Get ready' : `Round ${r.round_no}`}</p><h1>${r.started_with === 1 ? 'Bank all you can' : r.started_with === 2 ? 'Build the bank' : `${n} left in the balloon`}</h1><div class="cl">${alive().map((p) => face(p)).join('')}</div><p>${r.started_with > 2 && !ghost() ? 'After this, somebody goes over the side.' : ghost() ? "You're a ghost now. Play your own questions, or just watch." : 'One miss burns the pot.'}</p><b class="big-num" id="cd"></b><p>${r.turn_pid === S.me ? '<b class="hot">You go first!</b>' : `<b>${nick(r.turn_pid)}</b> goes first`}</p></div>`;
   }
+  // Thrown out: play your own questions, or watch the real game. Flip it any time.
+  const gwaiting = () => (S.room.g_wait || 0) > serverNow();
+  const gswitch = () => `<div class="seg gsw" role="group" aria-label="You're a ghost">${[['play', '👻 Play'], ['watch', '👀 Watch']].map(([m, t]) => `<button class="${S.room.g_mode === m ? 'on' : ''}" data-gmode="${m}" aria-pressed="${S.room.g_mode === m}">${t}</button>`).join('')}</div>`;
   function playHtml() {
     const r = S.room; const mine = r.turn_pid === S.me && !ghost(); const pot = WORTH[r.chain - 1] || 0;
-    if (ghost()) {
+    if (ghost() && solo()) {
       const list = [...ghosts()].sort((a, b) => b.g_hits - a.g_hits || a.out_round - b.out_round); const can = r.started_with >= 5; const lead = list[0] && list[0].id === S.me && list[0].g_hits > 0; const back = can && !S.players.some((p) => p.in_game && p.out_round && !p.ghost && !p.gone);
-      return `${clock()}${r.step === 'bank' ? `<div class="clue"><small>Next up</small><p>${nick(r.turn_pid)}</p></div>` : qbox(`${nick(r.turn_pid)}'s question`)}${r.step === 'bank' ? '' : answers(true)}${r.step === 'show' && r.right != null && r.my_pick ? `<p class="vd ${r.my_pick === r.right ? 'good' : 'bad'}">${r.my_pick === r.right ? 'You got it!' : 'Not that one'}</p>` : ''}
-        <h3>Best ghosts</h3><ul class="roster">${list.slice(0, 4).map((p, i) => `<li class="row ${i === 0 && p.g_hits ? 'win' : ''}">${face(p)}<span class="who">${esc(p.nickname)}${you(p)}</span><span class="count">${p.g_hits}</span></li>`).join('')}</ul><p class="dim center">${back ? (lead ? "You'd be back in!" : 'The one with the most right gets back in before the last round.') : can ? 'Somebody already came back. This is just for bragging rights.' : 'Just for bragging rights. Ghosts can come back in games of 5 or more.'}</p>`;
+      const l = r.g_last && gwaiting() ? r.g_last : null; const q = l || { q: r.g_q, opts: r.g_opts }; const mine_ = gsent && gsent.q === q.q ? gsent.pick : 0;
+      return `${clock()}${gswitch()}<div class="clue"><small>Your own question</small><p>${esc(q.q)}</p></div><div class="q4 ${l ? 'done' : ''} ${mine_ ? 'dead' : ''}">${q.opts.map((o, i) => { const k = i + 1; return `<button data-gpick="${k}" class="${l && k === l.right ? 'yes' : l && k === l.pick ? 'no' : ''} ${!l && mine_ === k ? 'pk' : ''}" ${l || mine_ ? 'disabled' : ''}>${esc(o)}</button>`; }).join('')}</div>
+        <p class="gsay ${l ? (l.pick === l.right ? 'y' : 'n') : ''}">${l ? (l.pick === l.right ? 'Right!' : 'Nope. Next one in a few seconds…') : back ? (lead ? "You'd be back in!" : 'Most right gets back in before the last round') : can ? 'Somebody already came back, so this is for bragging rights' : 'Bragging rights only. Ghosts come back in games of 5 or more'}</p>
+        <ul class="roster gl">${list.slice(0, 3).map((p, i) => `<li class="row ${i === 0 && p.g_hits ? 'win' : ''}">${face(p)}<span class="who">${esc(p.nickname)}${you(p)}</span><span class="count">${p.g_hits}</span></li>`).join('')}</ul>`;
     }
     const right = r.step === 'bank'
       ? (mine ? `<h1 class="up">You're up!</h1>${r.said && r.said.banked ? `<div class="bankd">${cash(r.said.banked)}<em>Banked!</em></div>` : pot ? `<button class="bank" data-act="bank"><small>There's</small>${cash(pot)}<em>BANK IT</em></button><div class="cdn"><i id="cdn"></i></div><p class="dim center">Tap it now, or let it ride.</p>` : '<p class="nx">Nothing in the pot yet. Get one right!</p>'}`
         : `<h1 class="up">${nick(r.turn_pid)}'s up</h1>${face(player(r.turn_pid), 'huge')}<p class="nx">${r.said && r.said.banked ? `Banked ${cash(r.said.banked)}!` : pot ? `Bank ${cash(pot)} or risk it?` : 'Starting a new pot'}</p>`)
       : `${qbox(mine ? (r.step === 'ask' ? `For ${cash(WORTH[Math.min(5, r.chain)])}` : 'Your question') : `${nick(r.turn_pid)}'s question`)}${answers(mine)}${r.step === 'ask' ? '<div class="cdn thin"><i id="cdn"></i></div>' : ''}${verdict()}`;
-    return `${clock()}<div class="mid">${rope(r.step === 'show' && r.said && r.said.lost)}<div class="rt">${right}</div></div>${crowd()}`;
+    return `${clock()}${ghost() && r.g_mode ? gswitch() : ''}<div class="mid">${rope(r.step === 'show' && r.said && r.said.lost)}<div class="rt">${right}</div></div>${crowd()}`;
   }
   const line = (p) => `${p.asked ? `${p.hits} for ${p.asked}` : 'Never got a question'}${p.banked ? ` · banked ${cash(p.banked)}` : ''}${p.lost ? ` · <i>lost ${cash(p.lost)}</i>` : ''}`;
   let want = null;
@@ -322,10 +330,15 @@
   }
   const backHtml = () => { const p = player(S.room.turn_pid); return `<div class="big-card gh"><p class="eyebrow">👻 Back from the dead</p>${face(p, 'big')}<h1>${p.id === S.me ? "You're" : `${esc(p.nickname)} is`} back in!</h1><p>${p.g_hits} right as a ghost. One more round, and one more person goes.</p></div>`; };
   const marks = (l) => `<div class="mk">${[...Array(Math.max(5, l.length)).keys()].slice(-Math.max(5, Math.min(7, l.length))).map((i) => `<i class="${l[i] === true ? 'y' : l[i] === false ? 'n' : ''}">${l[i] === true ? '✓' : l[i] === false ? '✕' : ''}</i>`).join('')}</div>`;
+  // The final: the same question for both, picked in secret, shown together
   function duelHtml() {
-    const r = S.room; const d = r.duel; const mine = r.turn_pid === S.me; const sudden = d.am.length >= 5 && d.bm.length >= 5;
-    return `<div class="dl"><p class="eyebrow">For ${cash(r.bank)}${sudden ? ' · sudden death' : ''}</p>${[['a', 'am'], ['b', 'bm']].map(([k, m]) => `<div class="dr ${r.turn_pid === d[k] ? 'cur' : ''}">${face(player(d[k]))}<b>${d[k] === S.me ? 'You' : nick(d[k])}</b>${marks(d[m])}</div>`).join('')}</div>
-      ${r.step === 'bank' ? `<h1 class="up center">${mine ? "You're up!" : `${nick(r.turn_pid)}'s up`}</h1>` : `${qbox(mine ? 'Your question' : `${nick(r.turn_pid)}'s question`)}${answers(mine)}${r.step === 'ask' ? '<div class="cdn thin"><i id="cdn"></i></div>' : ''}${verdict()}`}`;
+    const r = S.room; const d = r.duel; const inIt = [d.a, d.b].includes(S.me); const sudden = d.am.length >= 5 && d.bm.length >= 5 && r.step !== 'show' || d.am.length > 5; const show = r.step === 'show'; const my = r.d_pick || sent; const n = d.am.length + (show ? 0 : 1);
+    const at = (k) => [['a', d.ap], ['b', d.bp]].filter(([, p]) => show && p === k).map(([w]) => face(player(d[w]))).join('');
+    const other = d.a === S.me ? d.b : d.a; const both = show && [d.am, d.bm].map((l) => l[l.length - 1]);
+    return `<div class="dl"><p class="eyebrow">For ${cash(r.bank)}${sudden ? ' · sudden death' : ''}</p>${[['a', 'am'], ['b', 'bm']].map(([k, m]) => `<div class="dr ${r.step === 'ask' && d[k + '_in'] ? 'cur' : ''}">${face(player(d[k]))}<b>${d[k] === S.me ? 'You' : nick(d[k])}</b>${r.step === 'ask' && d[k + '_in'] ? '<span class="tag ok">Locked in</span>' : ''}${marks(d[m])}</div>`).join('')}</div>
+      ${r.step === 'bank' ? `<h1 class="up center">${sudden ? 'Sudden death!' : `Question ${n}`}</h1><p class="dim center">Same question for both of you.</p>`
+        : `${qbox(sudden ? 'Next one wins it' : `Question ${n} · both answer`)}<div class="q4 ${show ? 'done' : ''} ${inIt && !my && !show ? '' : 'dead'}">${r.opts.map((o, x) => { const k = x + 1; return `<button data-pick="${k}" class="${show && k === r.right ? 'yes' : show && [d.ap, d.bp].includes(k) ? 'no' : ''} ${!show && inIt && my === k ? 'pk' : ''}" ${inIt && !my && !show ? '' : 'disabled'}><span>${esc(o)}</span>${show ? `<i class="who2">${at(k)}</i>` : ''}</button>`; }).join('')}</div>
+        ${show ? `<p class="vd ${both[0] || both[1] ? 'good' : 'bad'}">${both[0] && both[1] ? 'Both right!' : both[0] || both[1] ? `${(both[0] ? d.a : d.b) === S.me ? 'You got it' : `${nick(both[0] ? d.a : d.b)} got it`}!` : 'Neither of you!'}</p>` : `<div class="cdn thin"><i id="cdn"></i></div><p class="dim center">${inIt ? (my ? `Locked in. Waiting for ${nick(other)}…` : 'Pick in secret. It shows when you\'re both in.') : 'They\'re picking in secret…'}</p>`}`}`;
   }
   function overHtml() {
     const r = S.room; const w = player(r.winner_id); const list = S.players.filter((p) => p.in_game || p.t_asked).sort((a, b) => (b.id === r.winner_id) - (a.id === r.winner_id) || b.t_banked - a.t_banked || b.t_hits - a.t_hits); const solo = r.started_with === 1; const d = r.duel; const sc = (l) => l.filter(Boolean).length;
@@ -370,10 +383,11 @@
   }
 
   // Clock work: the round, your second to bank, and nudging the server when a step is due
-  let lastSec = 0; let asking = ''; let sent = 0;
+  let lastSec = 0; let asking = ''; let sent = 0; let gsent = null; let gwas = false;
   function paintClock() {
     const r = S && S.room; if (!r) return; const now = serverNow();
     const k = $('#clk'); if (k && r.ends_at) { const s = Math.max(0, Math.ceil((r.ends_at - now) / 1000)); const t = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (k.textContent !== t) { k.textContent = t; k.classList.toggle('low', s <= 15); } if (s !== lastSec) { lastSec = s; if (s <= 10 && s > 0) sfx.tick(); } }
+    if (r.g_mode && gwaiting() !== gwas) { gwas = !gwas; if (r.phase === 'play') render(); }
     if (!r.phase_ends_at) return; const left = r.phase_ends_at - now;
     const c = $('#cd'); if (c) { const n = String(Math.max(1, Math.ceil(left / 1000))); if (c.textContent !== n) { c.textContent = n; sfx.beep(); } }
     const b = $('#cdn'); if (b) b.style.transform = `scaleX(${Math.max(0, Math.min(1, left / (r.step === 'ask' ? 15000 : 2400)))})`;
@@ -388,11 +402,16 @@
     if (b.dataset.act === 'bank') { b.disabled = true; sfx.tap(); buzz(25); act('dead_bank'); return; }
     if (sent) return; sent = Number(b.dataset.pick); sfx.key(); buzz(15); const q = S.room.q; regions['r-main'] = null; render(); act('dead_answer', { p_q: q, p_pick: sent });
   });
+  document.addEventListener('pointerdown', async (ev) => {
+    const b = ev.target.closest('[data-gpick]'); if (!b || b.disabled || gwaiting()) return; ev.preventDefault(); const q = S.room.g_q; if (gsent && gsent.q === q) return;
+    gsent = { q, pick: Number(b.dataset.gpick) }; sfx.key(); buzz(12); render(); const n = me().g_hits; const got = await act('dead_ghost_answer', { p_q: q, p_pick: gsent.pick }); if (got) { if (me().g_hits > n) sfx.yes(2); else sfx.no(); } else { gsent = null; render(); }
+  });
   app.addEventListener('click', async (ev) => {
     const b = ev.target.closest('button'); if (!b || b.disabled) return;
     const d = b.dataset;
     if (d.opt) { sfx.tap(); act('dead_set_options', { p_secs: Number(d.val) }); return; }
     if (d.want) { sfx.tap(); want = want === d.want ? null : d.want; render(); return; }
+    if (d.gmode) { sfx.tap(); act('dead_ghost_mode', { p_mode: d.gmode }); return; }
     if (d.toss) { sfx.tap(); act('dead_vote', { p_player: d.toss }, b); return; }
     switch (d.act) {
       case 'vote': if (want) { sfx.yes(1); buzz(25); act('dead_vote', { p_player: want }, b); } break;

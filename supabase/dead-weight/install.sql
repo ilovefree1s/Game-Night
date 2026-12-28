@@ -1,7 +1,7 @@
 -- Dead Weight: trivia with one shared pot. Right answers build the chain, one miss burns it, and banking makes it safe. After each round everybody
 -- votes somebody out. The thrown out play on as ghosts, and with 5 or more players the best ghost gets back in before the last round.
--- The last two go head to head, 5 questions each, for the whole bank. 3 to 10 players (2 play one round and then the final; 1 is practice).
--- The right answer never leaves the server until the question is over (or, for a ghost, until they've picked).
+-- The last two go head to head on the same 5 questions, answering in secret, for the whole bank. 3 to 10 players (2 play one round and then the final; 1 is practice).
+-- The right answer never leaves the server until the question is over.
 -- Run the whole file in the Supabase SQL editor.
 
 drop schema if exists dead cascade;
@@ -35,7 +35,7 @@ create table dead.rooms (
   tied          uuid[],
   best_pid      uuid,
   out_pid       uuid,
-  duel          jsonb,                         -- {a, b, am: [true, false..], bm: [..]}
+  duel          jsonb,                         -- {a, b, am: [true, false..], bm: [..], ap, bp: what each picked on this question}
   winner_id     uuid,
   version       bigint not null default 0,
   created_at    timestamptz not null default now(),
@@ -61,7 +61,13 @@ create table dead.players (
   t_banked  int not null default 0,
   t_lost    int not null default 0,
   g_hits    int not null default 0,            -- right answers as a ghost
-  g_pick    int,
+  g_mode    text not null default 'play',      -- a ghost can play their own questions at their own speed, or watch the real game
+  g_q       int,                               -- the question this ghost is on, its shuffled answers and which is right
+  g_opts    text[],
+  g_right   int,
+  g_used    int[] not null default '{}',
+  g_last    jsonb,                             -- the one they just answered: {q, opts, pick, right}
+  g_wait    timestamptz,                       -- the next one opens then: quick after a right answer, 3 seconds after a wrong one
   vote_for  uuid,
   has_left  boolean not null default false,
   skipped   boolean not null default false,
@@ -164,8 +170,19 @@ begin
   end if;
   if f.id is null then raise exception 'No questions are loaded. Run the last SQL blocks.'; end if;
   select array_agg(x order by random()) into o from unnest(f.a) x;
-  update dead.players set g_pick = null where room_id = rid;
-  update dead.rooms set step = 'ask', question_id = f.id, opts = o, right_ix = array_position(o, f.a[1]), pick = null, used = rm.used || f.id, phase_ends_at = now() + interval '15 seconds' where id = rid;
+  update dead.rooms set step = 'ask', question_id = f.id, opts = o, right_ix = array_position(o, f.a[1]), pick = null, duel = duel - 'ap' - 'bp', used = rm.used || f.id, phase_ends_at = now() + interval '15 seconds' where id = rid;
+end $$;
+
+-- A ghost's own next question: nothing the balloon has had, and nothing they've had
+create or replace function dead.ghost_ask(pid uuid) returns void language plpgsql as $$
+declare me dead.players; rm dead.rooms; f dead.questions; o text[];
+begin
+  select * into me from dead.players where id = pid; select * into rm from dead.rooms where id = me.room_id;
+  select * into f from dead.questions where id <> all (me.g_used) and id <> all (rm.used) order by random() limit 1;
+  if not found then me.g_used := '{}'; select * into f from dead.questions order by random() limit 1; end if;
+  if f.id is null then return; end if;
+  select array_agg(x order by random()) into o from unnest(f.a) x;
+  update dead.players set g_q = f.id, g_opts = o, g_right = array_position(o, f.a[1]), g_used = me.g_used || f.id where id = pid;
 end $$;
 
 create or replace function dead.turn(rid uuid, pid uuid) returns void language plpgsql as $$
@@ -176,7 +193,7 @@ end $$;
 
 create or replace function dead.begin_round(rid uuid) returns void language plpgsql as $$
 begin
-  update dead.players set asked = 0, hits = 0, banked = 0, lost = 0, vote_for = null, g_pick = null where room_id = rid;
+  update dead.players set asked = 0, hits = 0, banked = 0, lost = 0, vote_for = null, g_last = null, g_wait = null where room_id = rid;
   update dead.rooms set phase = 'play', step = 'get', round_no = round_no + 1, chain = 0, said = null, question_id = null, opts = null, right_ix = null, pick = null, votes = null, tied = null, out_pid = null, best_pid = null,
     turn_pid = coalesce((select id from dead.crew(rid) where id = first_pid and not skipped), dead.after(rid, null)),
     phase_ends_at = now() + interval '4 seconds', ends_at = now() + make_interval(secs => 4 + greatest(45, secs - 15 * round_no)) where id = rid;
@@ -192,8 +209,8 @@ create or replace function dead.begin_duel(rid uuid) returns void language plpgs
 declare a uuid; b uuid;
 begin
   a := dead.best(rid); select id into b from dead.crew(rid) where id <> a limit 1;
-  update dead.players set asked = 0, hits = 0, banked = 0, lost = 0, g_pick = null where room_id = rid;
-  update dead.rooms set phase = 'duel', step = 'get', chain = 0, said = null, question_id = null, opts = null, pick = null, turn_pid = a, ends_at = null, phase_ends_at = now() + interval '6 seconds',
+  update dead.players set asked = 0, hits = 0, banked = 0, lost = 0 where room_id = rid;
+  update dead.rooms set phase = 'duel', step = 'get', chain = 0, said = null, question_id = null, opts = null, pick = null, turn_pid = null, ends_at = null, phase_ends_at = now() + interval '6 seconds',
     duel = jsonb_build_object('a', a, 'b', b, 'am', '[]'::jsonb, 'bm', '[]'::jsonb) where id = rid;
 end $$;
 
@@ -213,13 +230,10 @@ end $$;
 
 -- p: 1 to 4, or 0 for out of time
 create or replace function dead.judge(rid uuid, p int) returns void language plpgsql as $$
-declare rm dead.rooms; ok boolean; gone int := 0; auto int := 0; side text;
+declare rm dead.rooms; ok boolean; gone int := 0; auto int := 0;
 begin
   select * into rm from dead.rooms where id = rid; ok := p = rm.right_ix;
-  if rm.phase = 'duel' then
-    side := case when rm.duel ->> 'a' = rm.turn_pid::text then 'am' else 'bm' end;
-    update dead.rooms set duel = jsonb_set(duel, array[side], duel -> side || to_jsonb(ok)) where id = rid;
-  elsif ok then
+  if ok then
     if rm.chain + 1 >= 6 then auto := dead.worth(6); end if;            -- top of the rope: it banks itself
     update dead.rooms set chain = case when auto > 0 then 0 else chain + 1 end, bank = bank + auto where id = rid;
   else
@@ -227,6 +241,17 @@ begin
   end if;
   update dead.players set asked = asked + 1, t_asked = t_asked + 1, hits = hits + ok::int, t_hits = t_hits + ok::int, banked = banked + auto, t_banked = t_banked + auto, lost = lost + gone, t_lost = t_lost + gone where id = rm.turn_pid;
   update dead.rooms set step = 'show', pick = p, said = jsonb_build_object('ok', ok, 'lost', gone, 'auto', auto), phase_ends_at = now() + case when ok then interval '1.8 seconds' else interval '2.8 seconds' end where id = rid;
+end $$;
+
+-- The final: both got the same question and answered in secret. Mark them together.
+create or replace function dead.judge_duel(rid uuid) returns void language plpgsql as $$
+declare rm dead.rooms; oa boolean; ob boolean;
+begin
+  select * into rm from dead.rooms where id = rid;
+  oa := coalesce((rm.duel ->> 'ap')::int = rm.right_ix, false); ob := coalesce((rm.duel ->> 'bp')::int = rm.right_ix, false);
+  update dead.players set asked = asked + 1, t_asked = t_asked + 1, hits = hits + (case when id::text = rm.duel ->> 'a' then oa else ob end)::int, t_hits = t_hits + (case when id::text = rm.duel ->> 'a' then oa else ob end)::int
+   where room_id = rid and id::text in (rm.duel ->> 'a', rm.duel ->> 'b');
+  update dead.rooms set step = 'show', duel = duel || jsonb_build_object('am', duel -> 'am' || to_jsonb(oa), 'bm', duel -> 'bm' || to_jsonb(ob)), said = null, phase_ends_at = now() + interval '3.6 seconds' where id = rid;
 end $$;
 
 -- Who won the final? Null while it's still on. After 5 each it goes on in pairs until one side is ahead.
@@ -284,6 +309,7 @@ end $$;
 create or replace function dead.tick(rid uuid) returns void language plpgsql as $$
 declare rm dead.rooms; changed boolean := false; n int; w uuid; here boolean;
 begin
+  perform dead.ghost_ask(id) from dead.players where room_id = rid and in_game and ghost and not has_left and g_q is null;
   select * into rm from dead.rooms where id = rid for update;
   if not found then return; end if;
   if not exists (select 1 from dead.players where id = rm.host_id and not has_left and last_seen > now() - interval '20 seconds') then
@@ -297,7 +323,6 @@ begin
     elsif rm.phase = 'play' then
       if rm.step <> 'get' and rm.step <> 'show' and now() >= rm.ends_at then perform dead.end_round(rid); changed := true;
       elsif rm.step = 'show' and now() >= rm.phase_ends_at then
-        update dead.players set g_hits = g_hits + 1 where room_id = rid and ghost and g_pick = rm.right_ix;
         if now() >= rm.ends_at then perform dead.end_round(rid); else perform dead.turn(rid, dead.after(rid, rm.turn_pid)); end if; changed := true;
       elsif not here and rm.step in ('bank', 'ask') and exists (select 1 from dead.crew(rid) where not skipped) then perform dead.turn(rid, dead.after(rid, rm.turn_pid)); changed := true;
       elsif rm.step = 'get' and now() >= rm.phase_ends_at then perform dead.turn(rid, rm.turn_pid); changed := true;
@@ -314,10 +339,11 @@ begin
     elsif rm.phase = 'duel' then
       if rm.step = 'show' and now() >= rm.phase_ends_at then
         w := dead.duel_winner(rm.duel);
-        if w is not null then perform dead.finish(rid, w); else perform dead.turn(rid, (case when rm.turn_pid::text = rm.duel ->> 'a' then rm.duel ->> 'b' else rm.duel ->> 'a' end)::uuid); end if; changed := true;
+        if w is not null then perform dead.finish(rid, w); else perform dead.turn(rid, null); end if; changed := true;
       elsif rm.step = 'get' and now() >= rm.phase_ends_at then perform dead.turn(rid, rm.turn_pid); changed := true;
       elsif rm.step = 'bank' and now() >= rm.phase_ends_at then perform dead.ask(rid); changed := true;
-      elsif rm.step = 'ask' and (now() >= rm.phase_ends_at + interval '1 second' or not here) then perform dead.judge(rid, 0); changed := true;
+      elsif rm.step = 'ask' and (now() >= rm.phase_ends_at + interval '1 second' or ((rm.duel ? 'ap' or rm.duel ? 'bp')
+          and not exists (select 1 from dead.crew(rid) where not skipped and ((id::text = rm.duel ->> 'a' and not rm.duel ? 'ap') or (id::text = rm.duel ->> 'b' and not rm.duel ? 'bp'))))) then perform dead.judge_duel(rid); changed := true;
       end if;
     end if;
   end if;
@@ -329,16 +355,18 @@ declare rm dead.rooms; me dead.players; open_ boolean;
 begin
   select * into rm from dead.rooms where id = rid;
   select * into me from dead.players where id = pid;
-  open_ := rm.step = 'show' and (not coalesce(me.ghost, false) or rm.phase = 'duel' or me.g_pick is not null);      -- a ghost still thinking doesn't see the answer
+  open_ := rm.step = 'show';
   return jsonb_build_object(
     'now', dead.ms(clock_timestamp()), 'me', pid,
     'room', jsonb_build_object('id', rm.id, 'code', rm.code, 'phase', rm.phase, 'version', rm.version, 'host_id', rm.host_id, 'step', rm.step, 'secs', rm.secs, 'round_no', rm.round_no,
       'rounds', case when rm.started_with < 3 then 1 when rm.started_with < 5 then rm.started_with - 2 else rm.started_with - 1 end, 'started_with', rm.started_with,
       'bank', rm.bank, 'chain', rm.chain, 'turn_pid', rm.turn_pid, 'q', case when rm.step in ('ask', 'show') then (select q from dead.questions where id = rm.question_id) end, 'opts', case when rm.step in ('ask', 'show') then to_jsonb(rm.opts) end,
       'right', case when open_ then rm.right_ix end, 'pick', case when open_ then rm.pick end, 'said', case when open_ or rm.step is distinct from 'show' then rm.said end,
-      'my_pick', case when me.ghost and rm.step in ('ask', 'show') then me.g_pick end, 'my_vote', case when rm.phase = 'vote' then me.vote_for end,
+      'g_mode', case when me.ghost then me.g_mode end, 'g_q', case when me.ghost and rm.phase = 'play' then (select q from dead.questions where id = me.g_q) end, 'g_opts', case when me.ghost and rm.phase = 'play' then to_jsonb(me.g_opts) end,
+      'g_last', case when me.ghost and rm.phase = 'play' then me.g_last end, 'g_wait', dead.ms(me.g_wait), 'my_vote', case when rm.phase = 'vote' then me.vote_for end,
       'ends_at', dead.ms(rm.ends_at), 'phase_ends_at', dead.ms(rm.phase_ends_at), 'votes', case when rm.phase in ('votes', 'tie') then rm.votes end, 'tied', case when rm.phase in ('votes', 'tie') then to_jsonb(rm.tied) end,
-      'best_pid', rm.best_pid, 'out_pid', case when rm.phase = 'votes' then rm.out_pid end, 'duel', case when rm.phase in ('duel', 'over') then rm.duel end, 'winner_id', case when rm.phase = 'over' then rm.winner_id end),
+      'best_pid', rm.best_pid, 'out_pid', case when rm.phase = 'votes' then rm.out_pid end, 'duel', case when rm.phase = 'duel' and rm.step = 'ask' then (rm.duel - 'ap' - 'bp') || jsonb_build_object('a_in', rm.duel ? 'ap', 'b_in', rm.duel ? 'bp') when rm.phase in ('duel', 'over') then rm.duel end,
+      'd_pick', case when rm.phase = 'duel' and rm.step = 'ask' then (case when rm.duel ->> 'a' = pid::text then rm.duel ->> 'ap' when rm.duel ->> 'b' = pid::text then rm.duel ->> 'bp' end)::int end, 'winner_id', case when rm.phase = 'over' then rm.winner_id end),
     'players', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'nickname', x.nickname, 'slot', x.slot, 'in_game', x.in_game, 'ghost', x.ghost, 'asked', x.asked, 'hits', x.hits, 'banked', x.banked, 'lost', x.lost,
         't_asked', x.t_asked, 't_hits', x.t_hits, 't_banked', x.t_banked, 't_lost', x.t_lost, 'g_hits', x.g_hits, 'voted', x.vote_for is not null, 'out_round', x.out_round,
         'gone', x.has_left, 'skipped', x.skipped, 'connected', dead.connected(x.last_seen)) order by x.joined_at, x.id), '[]'::jsonb)
@@ -416,7 +444,7 @@ begin
   select * into rm from dead.rooms where id = a.rid for update;
   if rm.host_id is distinct from a.pid then raise exception 'Only the host can start the game.'; end if;
   if rm.phase <> 'lobby' then return dead.state(a.rid, a.pid); end if;
-  update dead.players set in_game = (not has_left and not skipped and dead.around(last_seen)), ghost = false, score = 0, out_round = 0, t_asked = 0, t_hits = 0, t_banked = 0, t_lost = 0, g_hits = 0 where room_id = a.rid;
+  update dead.players set in_game = (not has_left and not skipped and dead.around(last_seen)), ghost = false, score = 0, out_round = 0, t_asked = 0, t_hits = 0, t_banked = 0, t_lost = 0, g_hits = 0, g_q = null, g_used = '{}', g_last = null, g_wait = null where room_id = a.rid;
   update dead.rooms set round_no = 0, bank = 0, returned = false, winner_id = null, duel = null, started_with = (select count(*) from dead.crew(a.rid)), first_pid = (select id from dead.crew(a.rid) order by random() limit 1) where id = a.rid;
   perform dead.begin_round(a.rid);
   perform dead.bump(a.rid);
@@ -442,15 +470,44 @@ end $$;
 -- p_q is the question the phone was looking at, so a late tap can't land on the next one
 create or replace function public.dead_answer(p_code text, p_token uuid, p_q text, p_pick int) returns jsonb
 language plpgsql security definer set search_path = dead, public, pg_temp as $$
-declare a record; rm dead.rooms; me dead.players;
+declare a record; rm dead.rooms; me dead.players; k text;
 begin
   a := dead.auth(p_code, p_token);
   select * into rm from dead.rooms where id = a.rid for update;
   select * into me from dead.players where id = a.pid;
   if rm.step in ('ask', 'show') and p_pick between 1 and 4 and p_q = (select q from dead.questions where id = rm.question_id) then
-    if rm.step = 'ask' and rm.turn_pid = a.pid and not me.ghost then perform dead.judge(a.rid, p_pick); perform dead.bump(a.rid);
-    elsif me.ghost and rm.phase = 'play' and me.g_pick is null then update dead.players set g_pick = p_pick where id = a.pid; perform dead.bump(a.rid); end if;
+    if rm.phase = 'duel' and rm.step = 'ask' and a.pid::text in (rm.duel ->> 'a', rm.duel ->> 'b') then
+      k := case when rm.duel ->> 'a' = a.pid::text then 'ap' else 'bp' end;
+      if not rm.duel ? k then update dead.rooms set duel = jsonb_set(duel, array[k], to_jsonb(p_pick)) where id = a.rid; perform dead.bump(a.rid); perform dead.tick(a.rid); end if;
+    elsif rm.phase = 'play' and rm.step = 'ask' and rm.turn_pid = a.pid and not me.ghost then perform dead.judge(a.rid, p_pick); perform dead.bump(a.rid);
+    end if;
   end if;
+  return dead.state(a.rid, a.pid);
+end $$;
+
+-- A ghost playing on their own. It doesn't ping everybody: the tally shows up when their phones check in.
+create or replace function public.dead_ghost_answer(p_code text, p_token uuid, p_q text, p_pick int) returns jsonb
+language plpgsql security definer set search_path = dead, public, pg_temp as $$
+declare a record; rm dead.rooms; me dead.players; ok boolean;
+begin
+  a := dead.auth(p_code, p_token);
+  select * into rm from dead.rooms where id = a.rid;
+  select * into me from dead.players where id = a.pid for update;
+  if me.ghost and rm.phase = 'play' and now() < rm.ends_at and p_pick between 1 and 4 and (me.g_wait is null or clock_timestamp() >= me.g_wait - interval '0.3 seconds') and p_q = (select q from dead.questions where id = me.g_q) then
+    ok := p_pick = me.g_right;
+    update dead.players set g_hits = g_hits + ok::int, g_wait = clock_timestamp() + case when ok then interval '0.8 seconds' else interval '3 seconds' end,
+      g_last = jsonb_build_object('q', p_q, 'opts', to_jsonb(me.g_opts), 'pick', p_pick, 'right', me.g_right) where id = a.pid;
+    perform dead.ghost_ask(a.pid);
+  end if;
+  return dead.state(a.rid, a.pid);
+end $$;
+
+create or replace function public.dead_ghost_mode(p_code text, p_token uuid, p_mode text) returns jsonb
+language plpgsql security definer set search_path = dead, public, pg_temp as $$
+declare a record;
+begin
+  a := dead.auth(p_code, p_token);
+  if p_mode in ('play', 'watch') then update dead.players set g_mode = p_mode where id = a.pid; end if;
   return dead.state(a.rid, a.pid);
 end $$;
 

@@ -48,13 +48,44 @@ create or replace function gnsay.since(p_rid uuid, p_after bigint) returns jsonb
             order by id desc limit 60) x), '[]'::jsonb))
 $$;
 
+-- ---------------------------------------------------------------- ready for another?
+-- After a game anyone can say they're ready to go again. Each yes belongs to the end screen it was tapped on, so it's gone once the room moves on.
+create table if not exists gnsay.ready (
+  room_id uuid not null,
+  who     uuid not null,
+  phase   text not null,
+  at      timestamptz not null default now(),
+  primary key (room_id, who)
+);
+
+create or replace function gnsay.ready_list(p_game text, p_rid uuid) returns jsonb language plpgsql as $$
+declare ph text;
+begin
+  execute format('select phase from %I.rooms where id = $1', p_game) into ph using p_rid;
+  delete from gnsay.ready where room_id = p_rid and (phase is distinct from ph or at < now() - interval '2 hours');
+  return (select coalesce(jsonb_agg(who order by at), '[]'::jsonb) from gnsay.ready where room_id = p_rid);
+end $$;
+
+create or replace function public.gnsay_ready(p_game text, p_code text, p_token uuid, p_on boolean) returns jsonb
+language plpgsql security definer set search_path = gnsay, public, pg_temp as $$
+declare m record; ph text;
+begin
+  m := gnsay.me(p_game, p_code, p_token);
+  execute format('select phase from %I.rooms where id = $1', p_game) into ph using m.rid;
+  if ph = 'lobby' then return jsonb_build_object('ready', '[]'::jsonb); end if;
+  if p_on then insert into gnsay.ready (room_id, who, phase) values (m.rid, m.pid, ph) on conflict (room_id, who) do update set phase = excluded.phase, at = now();
+  else delete from gnsay.ready where room_id = m.rid and who = m.pid; end if;
+  insert into public.gnsay_pings (room_id, version) values (m.rid, 1) on conflict (room_id) do update set version = public.gnsay_pings.version + 1;
+  return jsonb_build_object('ready', gnsay.ready_list(p_game, m.rid));
+end $$;
+
 -- p_after: the newest line this phone already has (-1 = just arrived: chat so far, no old emotes)
 create or replace function public.gnsay_get(p_game text, p_code text, p_token uuid, p_after bigint default -1) returns jsonb
 language plpgsql security definer set search_path = gnsay, public, pg_temp as $$
 declare m record;
 begin
   m := gnsay.me(p_game, p_code, p_token);
-  return gnsay.since(m.rid, coalesce(p_after, -1));
+  return gnsay.since(m.rid, coalesce(p_after, -1)) || jsonb_build_object('ready', gnsay.ready_list(p_game, m.rid));
 end $$;
 
 create or replace function public.gnsay_send(p_game text, p_code text, p_token uuid, p_kind text, p_body text, p_after bigint default -1) returns jsonb
@@ -79,13 +110,13 @@ begin
   if random() < 0.03 then
     delete from gnsay.lines where at < now() - interval '1 day';
   end if;
-  return gnsay.since(m.rid, coalesce(p_after, -1));
+  return gnsay.since(m.rid, coalesce(p_after, -1)) || jsonb_build_object('ready', gnsay.ready_list(p_game, m.rid));
 end $$;
 
 do $$
 declare f text;
 begin
-  foreach f in array array['public.gnsay_get(text,text,uuid,bigint)', 'public.gnsay_send(text,text,uuid,text,text,bigint)'] loop
+  foreach f in array array['public.gnsay_ready(text,text,uuid,boolean)', 'public.gnsay_get(text,text,uuid,bigint)', 'public.gnsay_send(text,text,uuid,text,text,bigint)'] loop
     execute format('revoke all on function %s from public', f);
     if exists (select 1 from pg_roles where rolname = 'anon') then execute format('grant execute on function %s to anon', f); end if;
     if exists (select 1 from pg_roles where rolname = 'authenticated') then execute format('grant execute on function %s to authenticated', f); end if;
