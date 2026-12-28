@@ -418,6 +418,27 @@ begin
 end $$;
 
 -- The guesser's one guess (or a pass). Right: the guesser and every clue-giver whose clue survived score 1.
+-- A small slip still counts: one wrong, missing, extra or swapped letter from 6 letters up, two from 10 up. Never if it's another real word in the game.
+create or replace function crew.typo(g text, w text) returns boolean language plpgsql stable as $$
+declare a text := regexp_replace(lower(g), '[^a-z0-9]', '', 'g'); b text := regexp_replace(lower(w), '[^a-z0-9]', '', 'g'); la int := length(a); lb int := length(b); mx int; d int[]; i int; j int; c int; v int;
+begin
+  mx := case when lb >= 10 then 2 when lb >= 6 then 1 else 0 end;
+  if mx = 0 or abs(la - lb) > mx or left(a, 1) <> left(b, 1) or b ~ '[0-9]' then return false; end if;
+  if exists (select 1 from crew.words x where regexp_replace(lower(x.word), '[^a-z0-9]', '', 'g') = a) then return false; end if;
+  d := array_fill(0, array[la + 1, lb + 1]);
+  for i in 0..la loop d[i + 1][1] := i; end loop;
+  for j in 0..lb loop d[1][j + 1] := j; end loop;
+  for i in 1..la loop
+    for j in 1..lb loop
+      c := case when substr(a, i, 1) = substr(b, j, 1) then 0 else 1 end;
+      v := least(d[i][j + 1] + 1, d[i + 1][j] + 1, d[i][j] + c);
+      if i > 1 and j > 1 and substr(a, i, 1) = substr(b, j - 1, 1) and substr(a, i - 1, 1) = substr(b, j, 1) then v := least(v, d[i - 1][j - 1] + 1); end if;
+      d[i + 1][j + 1] := v;
+    end loop;
+  end loop;
+  return d[la + 1][lb + 1] <= mx;
+end $$;
+
 create or replace function public.crew_guess(p_code text, p_token uuid, p_guess text, p_pass boolean) returns jsonb
 language plpgsql security definer set search_path = crew, public, pg_temp as $$
 declare a record; rm crew.rooms; w text; g text := btrim(coalesce(p_guess, '')); ok boolean;
@@ -431,7 +452,7 @@ begin
     update crew.rooms set phase = 'result', result = jsonb_build_object('guess', null, 'ok', false, 'passed', true) where id = a.rid;
   else
     if g = '' then raise exception 'Type your guess first.'; end if;
-    ok := crew.stem(g) = crew.stem(w) or crew.stem(replace(g, ' ', '')) = crew.stem(replace(w, ' ', ''));
+    ok := crew.stem(g) = crew.stem(w) or crew.stem(replace(g, ' ', '')) = crew.stem(replace(w, ' ', '')) or crew.typo(g, w);
     update crew.rooms set phase = 'result', result = jsonb_build_object('guess', left(g, 40), 'ok', ok, 'passed', false) where id = a.rid;
     if ok then perform crew.score(a.rid); end if;
   end if;

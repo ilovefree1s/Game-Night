@@ -115,7 +115,7 @@ create or replace function public.gnaway_skip(p_game text, p_code text, p_token 
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare rid uuid; me uuid; host uuid; ph text; who text; n int;
 begin
-  if p_game <> all (array['ou','insync','walls','wolf','fakeit','bomb','wrongq','dpath','inkc','szero','auc','fb','crew','link','snap','dial','said','tale','draw','race','screw','scram','ball','stick','fill']) then
+  if p_game <> all (array['ou','insync','walls','wolf','fakeit','bomb','wrongq','dpath','inkc','szero','auc','fb','crew','link','snap','dial','said','tale','draw','race','screw','scram','ball','stick','fill','skey']) then
     raise exception 'Unknown game.';
   end if;
   execute format('select a.rid, a.pid from %I.auth($1, $2) a', p_game) into rid, me using p_code, p_token;
