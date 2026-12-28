@@ -1,0 +1,324 @@
+-- Blockheads: cubes fly across the screen from every side and are gone. Everybody counts, and the first right answer gets the most.
+-- Sometimes they all come through at once, lined up in rows. The questions: how many, how many of one color (only asked once they're gone),
+-- or only the cubes when there are balls mixed in. Every phone draws the same thing from the same plan, on the same clock.
+-- Run the whole file in the Supabase SQL editor.
+
+drop schema if exists cube cascade;
+create schema cube;
+
+create table cube.rooms (
+  id            uuid primary key default gen_random_uuid(),
+  code          text unique not null,
+  host_id       uuid,
+  phase         text not null default 'lobby', -- lobby | play | over
+  step          text,                          -- watch (3-2-1 and then they fly), answer, show
+  rounds        int not null default 10,
+  round_no      int not null default 0,
+  plan          jsonb,                         -- {seed, wall, items: [color, or color + 10 for a ball], spread, d, ask: all | cubes | 0 to 4 (a color), n, lo}
+  go_at         timestamptz,                   -- when the first one flies
+  phase_ends_at timestamptz,
+  version       bigint not null default 0,
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now()
+);
+
+create table cube.players (
+  id        uuid primary key default gen_random_uuid(),
+  room_id   uuid not null references cube.rooms(id) on delete cascade,
+  token     uuid not null,
+  nickname  text not null,
+  slot      int not null,
+  in_game   boolean not null default false,
+  score     int not null default 0,
+  hits      int not null default 0,            -- right answers this game
+  firsts    int not null default 0,
+  best_ms   int,                               -- fastest right answer this game
+  pick      int,                               -- this round
+  ms        int,
+  pts       int not null default 0,
+  has_left  boolean not null default false,
+  skipped   boolean not null default false,
+  last_seen timestamptz not null default now(),
+  joined_at timestamptz not null default now(),
+  unique (room_id, token)
+);
+create index on cube.players (room_id);
+
+drop table if exists public.cube_pings;
+create table public.cube_pings (room_id uuid primary key, version bigint not null);
+alter table public.cube_pings enable row level security;
+create policy "anyone can read pings" on public.cube_pings for select using (true);
+
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    alter publication supabase_realtime add table public.cube_pings;
+  end if;
+end $$;
+
+-- ---------------------------------------------------------------- helpers
+create or replace function cube.ms(ts timestamptz) returns bigint language sql immutable as $$ select (extract(epoch from ts) * 1000)::bigint $$;
+create or replace function cube.connected(ts timestamptz) returns boolean language sql stable as $$ select ts > now() - interval '12 seconds' $$;
+create or replace function cube.around(ts timestamptz) returns boolean language sql stable as $$ select ts > now() - interval '10 minutes' $$;
+
+create or replace function cube.bump(rid uuid) returns void language plpgsql as $$
+declare v bigint;
+begin
+  update cube.rooms set version = version + 1, updated_at = now() where id = rid returning version into v;
+  insert into public.cube_pings (room_id, version) values (rid, v) on conflict (room_id) do update set version = excluded.version;
+end $$;
+
+create or replace function cube.gen_code() returns text language plpgsql as $$
+declare c text;
+begin
+  loop
+    select string_agg(substr('ABCDEFGHJKLMNPQRSTUVWXYZ', 1 + floor(random() * 24)::int, 1), '') into c from generate_series(1, 5);
+    exit when not exists (select 1 from cube.rooms where code = c);
+  end loop;
+  return c;
+end $$;
+
+create or replace function cube.clean_nick(rid uuid, raw text) returns text language plpgsql as $$
+declare base text := left(btrim(regexp_replace(coalesce(raw, ''), '\s+', ' ', 'g')), 16); nick text; i int := 1;
+begin
+  if base = '' then base := 'Player'; end if;
+  nick := base;
+  while exists (select 1 from cube.players where room_id = rid and not has_left and lower(nickname) = lower(nick)) loop
+    i := i + 1; nick := left(base, 14) || ' ' || i;
+  end loop;
+  return nick;
+end $$;
+
+create or replace function cube.pick_host(rid uuid) returns void language plpgsql as $$
+declare nh uuid;
+begin
+  select id into nh from cube.players where room_id = rid and not has_left and cube.connected(last_seen) order by joined_at, id limit 1;
+  if nh is not null then update cube.rooms set host_id = nh where id = rid; end if;
+end $$;
+
+create or replace function cube.auth(p_code text, p_token uuid, out rid uuid, out pid uuid) language plpgsql as $$
+begin
+  select id into rid from cube.rooms where code = upper(btrim(coalesce(p_code, '')));
+  if rid is null then raise exception 'That lobby no longer exists.' using errcode = 'P0002'; end if;
+  select id into pid from cube.players where room_id = rid and token = p_token and not has_left;
+  if pid is null then raise exception 'You are not in this lobby.' using errcode = 'P0002'; end if;
+  -- check in at most every 3 seconds, and always lock the room before the player (the other way round, phones cubelock with the scoring)
+  if exists (select 1 from cube.players where id = pid and last_seen > now() - interval '3 seconds') then return; end if;
+  perform 1 from cube.rooms where id = rid for update skip locked;
+  if found then update cube.players set last_seen = now(), skipped = false where players.id = pid; end if;
+end $$;
+
+
+-- ---------------------------------------------------------------- a round
+create or replace function cube.deal(rid uuid) returns void language plpgsql as $$
+declare rm cube.rooms; f numeric; r numeric := random(); w boolean; q text := 'all'; n int; hues int[]; it int[]; a int; sp numeric := 0; d numeric; c int; dur numeric;
+begin
+  select * into rm from cube.rooms where id = rid;
+  f := case when rm.rounds > 1 then rm.round_no::numeric / (rm.rounds - 1) else 0 end;      -- 0 in the first round, 1 in the last
+  w := case when coalesce((rm.plan ->> 'wall')::boolean, false) then random() < 0.15 else random() < 0.42 and rm.round_no > 0 end;
+  if rm.round_no > 1 then q := case when r < 0.42 then 'all' when r < 0.74 then 'hue' else 'cubes' end; end if;
+  if q <> 'all' and rm.plan ->> 'q' = q then q := 'all'; end if;
+  n := round(5 + f * 9 + random() * 3) + case when w then 2 + round(f * 3)::int else 0 end;
+  select array_agg(x order by random()) into hues from generate_series(0, 4) x;
+  if q = 'hue' then                                     -- three colors to keep track of, and not too many
+    n := least(n, 8 + round(f * 4)::int);
+    loop
+      select array_agg(hues[1 + floor(random() * 3)::int]) into it from generate_series(1, n);
+      select count(*) into a from unnest(it) x where x = hues[1];
+      exit when a between 2 and n - 2;
+    end loop;
+    c := hues[1];
+  elsif q = 'cubes' then
+    a := greatest(3, round(n * (0.5 + random() * 0.25))::int);
+    select array_agg(y order by random()) into it from (select floor(random() * 5)::int + case when g > a then 10 else 0 end y from generate_series(1, n) g) z;
+  else
+    a := n; select array_agg(floor(random() * 5)::int) into it from generate_series(1, n);
+  end if;
+  if w then d := 2.7 - f * 1.0;                          -- all at once, straight through
+  else d := 1.45 - f * 0.6; sp := n * (0.40 - f * 0.21); end if;
+  dur := sp + d + 0.25;
+  update cube.players set pick = null, ms = null, pts = 0, in_game = true where room_id = rid and not has_left;
+  update cube.rooms set step = 'watch', round_no = rm.round_no + 1, go_at = now() + case when rm.round_no = 0 then interval '3.4 seconds' else interval '2.4 seconds' end,
+    phase_ends_at = now() + case when rm.round_no = 0 then interval '3.4 seconds' else interval '2.4 seconds' end + make_interval(secs => dur),
+    plan = jsonb_build_object('seed', floor(random() * 2000000000)::bigint + 1, 'wall', w, 'items', to_jsonb(it), 'spread', round(sp, 3), 'd', round(d, 3), 'q', q,
+      'ask', case when q = 'hue' then c::text else q end, 'n', a, 'lo', greatest(1, a - floor(random() * 8)::int)) where id = rid;
+end $$;
+
+-- First right answer 3, second 2, every other right one 1
+create or replace function cube.reveal(rid uuid) returns void language plpgsql as $$
+declare rm cube.rooms;
+begin
+  select * into rm from cube.rooms where id = rid;
+  with ok as (select id, ms, rank() over (order by ms) p from cube.players where room_id = rid and not has_left and pick = (rm.plan ->> 'n')::int)
+  update cube.players p set pts = greatest(1, 4 - ok.p)::int, score = score + greatest(1, 4 - ok.p)::int, hits = hits + 1, firsts = firsts + (ok.p = 1)::int, best_ms = least(p.best_ms, ok.ms) from ok where p.id = ok.id;
+  update cube.rooms set step = 'show', phase_ends_at = now() + make_interval(secs => 4.6 + 0.17 * (rm.plan ->> 'n')::int) where id = rid;
+end $$;
+
+create or replace function cube.tick(rid uuid) returns void language plpgsql as $$
+declare rm cube.rooms; changed boolean := false;
+begin
+  select * into rm from cube.rooms where id = rid for update;
+  if not found then return; end if;
+  if not exists (select 1 from cube.players where id = rm.host_id and not has_left and last_seen > now() - interval '20 seconds') then
+    perform cube.pick_host(rid);
+    if (select host_id from cube.rooms where id = rid) is distinct from rm.host_id then changed := true; end if;
+  end if;
+  if rm.phase = 'play' then
+    if rm.step = 'watch' and now() >= rm.phase_ends_at then
+      update cube.rooms set step = 'answer', phase_ends_at = rm.phase_ends_at + interval '12 seconds' where id = rid returning * into rm; changed := true;
+    end if;
+    if rm.step = 'answer' and (now() >= rm.phase_ends_at + interval '0.7 seconds' or (exists (select 1 from cube.players where room_id = rid and pick is not null)
+        and not exists (select 1 from cube.players where room_id = rid and in_game and not has_left and not skipped and pick is null))) then perform cube.reveal(rid); changed := true;
+    elsif rm.step = 'show' and now() >= rm.phase_ends_at then
+      if rm.round_no >= rm.rounds then update cube.rooms set phase = 'over', step = null, phase_ends_at = null where id = rid; else perform cube.deal(rid); end if; changed := true;
+    end if;
+  end if;
+  if changed then perform cube.bump(rid); end if;
+end $$;
+
+create or replace function cube.state(rid uuid, pid uuid) returns jsonb language plpgsql stable as $$
+declare rm cube.rooms; open_ boolean;
+begin
+  select * into rm from cube.rooms where id = rid; open_ := rm.step = 'show';
+  return jsonb_build_object('now', cube.ms(clock_timestamp()), 'me', pid,
+    'room', jsonb_build_object('id', rm.id, 'code', rm.code, 'phase', rm.phase, 'version', rm.version, 'host_id', rm.host_id, 'step', rm.step, 'rounds', rm.rounds, 'round_no', rm.round_no,
+      'plan', case when rm.phase = 'play' then case when open_ then rm.plan else rm.plan - 'n' end end, 'go_at', cube.ms(rm.go_at), 'phase_ends_at', cube.ms(rm.phase_ends_at), 'my_pick', (select pick from cube.players where id = pid)),
+    'players', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'nickname', p.nickname, 'slot', p.slot, 'in_game', p.in_game, 'score', p.score, 'hits', p.hits, 'firsts', p.firsts, 'best_ms', p.best_ms, 'in', p.pick is not null,
+        'pick', case when open_ then p.pick end, 'ms', case when open_ then p.ms end, 'pts', case when open_ then p.pts end,
+        'gone', p.has_left, 'skipped', p.skipped, 'connected', cube.connected(p.last_seen)) order by p.joined_at, p.id), '[]'::jsonb)
+      from cube.players p where p.room_id = rid and (not p.has_left or (p.in_game and p.score > 0 and rm.phase <> 'lobby'))));
+end $$;
+
+-- ---------------------------------------------------------------- what the phones call
+create or replace function public.cube_current_lobby() returns jsonb
+language sql stable security definer set search_path = cube, public, pg_temp as $$
+  select jsonb_build_object('code', r.code, 'phase', r.phase, 'host', (select nickname from cube.players where id = r.host_id),
+    'players', (select coalesce(jsonb_agg(nickname order by joined_at), '[]'::jsonb) from cube.players where room_id = r.id and not has_left))
+  from cube.rooms r
+  where exists (select 1 from cube.players p where p.room_id = r.id and not p.has_left and p.last_seen > now() - interval '45 seconds')
+  order by r.created_at desc limit 1
+$$;
+
+create or replace function public.cube_create_room(p_nickname text, p_token uuid) returns jsonb
+language plpgsql security definer set search_path = cube, public, pg_temp as $$
+declare rid uuid; pid uuid;
+begin
+  if p_token is null then raise exception 'Missing player token.'; end if;
+  delete from public.cube_pings where room_id in (select id from cube.rooms where updated_at < now() - interval '12 hours');
+  delete from cube.rooms where updated_at < now() - interval '12 hours';
+  insert into cube.rooms (code) values (cube.gen_code()) returning id into rid;
+  insert into cube.players (room_id, token, nickname, slot) values (rid, p_token, cube.clean_nick(rid, p_nickname), 0) returning id into pid;
+  update cube.rooms set host_id = pid where id = rid;
+  perform cube.bump(rid);
+  return cube.state(rid, pid);
+end $$;
+
+-- Walking in halfway is fine: you're in from the next round.
+create or replace function public.cube_join_room(p_code text, p_nickname text, p_token uuid) returns jsonb
+language plpgsql security definer set search_path = cube, public, pg_temp as $$
+declare rm cube.rooms; pid uuid; s int;
+begin
+  if p_token is null then raise exception 'Missing player token.'; end if;
+  select * into rm from cube.rooms where code = upper(btrim(coalesce(p_code, ''))) for update;
+  if not found then raise exception 'That lobby has closed.'; end if;
+  select id into pid from cube.players where room_id = rm.id and token = p_token;
+  if pid is not null then update cube.players set has_left = false, skipped = false, last_seen = now() where id = pid;
+  else
+    if (select count(*) from cube.players where room_id = rm.id and not has_left) >= 12 then raise exception 'That lobby is full (12 players).'; end if;
+    select min(g) into s from generate_series(0, 30) g where g not in (select slot from cube.players where room_id = rm.id);
+    insert into cube.players (room_id, token, nickname, slot) values (rm.id, p_token, cube.clean_nick(rm.id, p_nickname), coalesce(s, 0)) returning id into pid;
+  end if;
+  perform cube.bump(rm.id);
+  return cube.state(rm.id, pid);
+end $$;
+
+create or replace function public.cube_get_state(p_code text, p_token uuid) returns jsonb
+language plpgsql security definer set search_path = cube, public, pg_temp as $$
+declare a record;
+begin
+  a := cube.auth(p_code, p_token);
+  perform cube.tick(a.rid);
+  return cube.state(a.rid, a.pid);
+end $$;
+
+create or replace function public.cube_set_options(p_code text, p_token uuid, p_rounds int) returns jsonb
+language plpgsql security definer set search_path = cube, public, pg_temp as $$
+declare a record; rm cube.rooms;
+begin
+  a := cube.auth(p_code, p_token);
+  select * into rm from cube.rooms where id = a.rid for update;
+  if rm.host_id is distinct from a.pid then raise exception 'Only the host can change settings.'; end if;
+  if rm.phase <> 'lobby' then raise exception 'Settings can only be changed in the lobby.'; end if;
+  if p_rounds in (5, 10, 15) then update cube.rooms set rounds = p_rounds where id = a.rid; perform cube.bump(a.rid); end if;
+  return cube.state(a.rid, a.pid);
+end $$;
+
+create or replace function public.cube_start_game(p_code text, p_token uuid) returns jsonb
+language plpgsql security definer set search_path = cube, public, pg_temp as $$
+declare a record; rm cube.rooms;
+begin
+  a := cube.auth(p_code, p_token);
+  select * into rm from cube.rooms where id = a.rid for update;
+  if rm.host_id is distinct from a.pid then raise exception 'Only the host can start the game.'; end if;
+  if rm.phase <> 'lobby' then return cube.state(a.rid, a.pid); end if;
+  update cube.players set score = 0, hits = 0, firsts = 0, best_ms = null, in_game = false where room_id = a.rid;
+  update cube.rooms set phase = 'play', round_no = 0, plan = null where id = a.rid;
+  perform cube.deal(a.rid);
+  perform cube.bump(a.rid);
+  return cube.state(a.rid, a.pid);
+end $$;
+
+-- p_ms is how long it took on that phone, from when the question showed up, so slow wifi doesn't cost anybody. It can't be wildly less than what the server saw.
+create or replace function public.cube_answer(p_code text, p_token uuid, p_round int, p_pick int, p_ms int) returns jsonb
+language plpgsql security definer set search_path = cube, public, pg_temp as $$
+declare a record; rm cube.rooms; saw numeric;
+begin
+  a := cube.auth(p_code, p_token);
+  select * into rm from cube.rooms where id = a.rid for update;
+  if rm.phase = 'play' and rm.round_no = p_round and p_pick between 0 and 99 and (rm.step = 'answer' or (rm.step = 'watch' and clock_timestamp() >= rm.phase_ends_at - interval '1 second')) then
+    saw := extract(epoch from clock_timestamp() - case when rm.step = 'watch' then rm.phase_ends_at else rm.phase_ends_at - interval '12 seconds' end) * 1000;
+    update cube.players set pick = p_pick, ms = greatest(100, saw - 4000, least(coalesce(p_ms, 12000), 13000))::int where id = a.pid and in_game and pick is null;
+    if found then perform cube.bump(a.rid); end if;
+    perform cube.tick(a.rid);
+  end if;
+  return cube.state(a.rid, a.pid);
+end $$;
+
+create or replace function public.cube_play_again(p_code text, p_token uuid) returns jsonb
+language plpgsql security definer set search_path = cube, public, pg_temp as $$
+declare a record; rm cube.rooms;
+begin
+  a := cube.auth(p_code, p_token);
+  select * into rm from cube.rooms where id = a.rid for update;
+  if rm.host_id is distinct from a.pid then raise exception 'Only the host can start a new game.'; end if;
+  if rm.phase = 'over' then
+    update cube.players set in_game = false, pick = null where room_id = a.rid;
+    update cube.rooms set phase = 'lobby', step = null, plan = null, round_no = 0 where id = a.rid;
+    perform cube.bump(a.rid);
+  end if;
+  return cube.state(a.rid, a.pid);
+end $$;
+
+create or replace function public.cube_leave_room(p_code text, p_token uuid) returns void
+language plpgsql security definer set search_path = cube, public, pg_temp as $$
+declare a record; rm cube.rooms;
+begin
+  a := cube.auth(p_code, p_token);
+  select * into rm from cube.rooms where id = a.rid for update;
+  update cube.players set has_left = true, last_seen = now() - interval '1 hour' where id = a.pid;
+  if rm.host_id = a.pid then perform cube.pick_host(a.rid); end if;
+  perform cube.bump(a.rid);
+  perform cube.tick(a.rid);
+end $$;
+
+do $$
+declare f record;
+begin
+  for f in select p.oid::regprocedure as fn from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'cube\_%' loop
+    execute format('revoke all on function %s from public', f.fn);
+    if exists (select 1 from pg_roles where rolname = 'anon') then execute format('grant execute on function %s to anon', f.fn); end if;
+    if exists (select 1 from pg_roles where rolname = 'authenticated') then execute format('grant execute on function %s to authenticated', f.fn); end if;
+  end loop;
+end $$;
+
+notify pgrst, 'reload schema';

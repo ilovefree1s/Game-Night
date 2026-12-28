@@ -32,9 +32,9 @@ Co-op WORD games for playing apart, all on at the same time (what Justin actuall
 - **Crossed Words**: One crossword everybody fills in live, against the clock.
 - **Ballgle team mode**: Same tray, one shared list, and a number of words to reach before time runs out.
 
-Built already: **Dial It In**, **Who Said It** and **Tall Tale** (December 26, 2026), **Draw N Guess**, **Photo Finish**, **Loose Screw**, **Scrambled**, **Ballgle**, **Sticky Fingers**, **Fill It In**, **Split Keys**, **Dead Weight** and **Euchre** (December 27, 2026).
+Built already: **Dial It In**, **Who Said It** and **Tall Tale** (December 26, 2026), **Draw N Guess**, **Photo Finish**, **Loose Screw**, **Scrambled**, **Ballgle**, **Sticky Fingers**, **Fill It In**, **Split Keys**, **Dead Weight**, **Euchre** and **Blockheads** (December 27, 2026).
 
 Turned down, don't pitch again: Oh Hell, President, Cheat, Hearts, Spades, Crazy Eights, Hold'em (December 27, 2026).
 
-- **Blockheads** (pitched December 27, 2026, waiting on a yes): cubes fly in fast and pile up, then vanish. Everybody counts, and the first right answer gets the most. (A bigger brain game collection, Smarty Pants, was turned down.)
+- A brain game collection (Smarty Pants) was turned down.
 - Phone-friendly card ideas, no answer yet: **Forehead** (everybody sees your card but you), **One More** (flip for points, a repeat loses the pile), **Slap**, **Beat the House**, **Four of a Kind** (cards), **Card Thief**.

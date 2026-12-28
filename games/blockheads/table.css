@@ -1,0 +1,2 @@
+/* Blockheads, on the wooden table: the few things the shared look doesn't already have. */
+body.table .boom h1 { color: #ffd76a; } body.table .boom :is(p, .eyebrow) { color: #ffe9c4; } body.table .boom p b { color: #ffd76a; }
