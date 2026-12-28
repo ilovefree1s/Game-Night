@@ -195,7 +195,7 @@
         <ol>
           <li>Cubes come <b>flying in from every side</b> and they're gone in a flash. Count them.</li>
           <li>Sometimes they all come at once, <b>lined up in rows</b>. Or a <b>whole stack</b> flashes up with some cubes hiding behind the others. Nothing floats, so if one's up high, there's something under it.</li>
-          <li><b>Lights:</b> some squares light up for a second. Tap every one that was lit.</li>
+          <li><b>Lights:</b> some blocks light up for a second. Tap every one that was lit.</li>
           <li><b>Sides:</b> two bunches flash up, and it asks which side had more of one color. Don't fall for the bigger pile.</li>
           <li>Then it asks <b>how many</b>. One tap and you're locked in, so be quick, but be right.</li>
           <li>First right answer gets <b>3 points</b>. Second gets <b>2</b>. Everybody else who's right gets <b>1</b>.</li>
@@ -276,7 +276,7 @@
   const question = () => { const a = S.room.plan.ask; return QUESTION[a] ? QUESTION[a]() : QUESTION.hue(a); };
   function lowHtml() {
     const r = S.room; const p = r.plan; const at = part(); const inIt = me().in_game;
-    if (at === 'watch') { const ready = serverNow() < r.go_at - 100; return `<div class="qq ${ready && p.ask === 'cubes' ? 'cb' : ''}">${p.ask === 'cubes' ? 'Only count the cubes!' : p.lit ? (ready ? 'Watch the squares…' : 'Remember them!') : p.left ? (ready ? 'Two bunches coming…' : 'Look at both sides!') : ready ? (p.stack ? 'Here comes a stack…' : 'Get ready…') : p.stack ? 'Count the stack!' : 'Count them!'}</div>`; }
+    if (at === 'watch') { const ready = serverNow() < r.go_at - 100; return `<div class="qq ${ready && p.ask === 'cubes' ? 'cb' : ''}">${p.ask === 'cubes' ? 'Only count the cubes!' : p.lit ? (ready ? 'Watch the blocks…' : 'Remember them!') : p.left ? (ready ? 'Two bunches coming…' : 'Look at both sides!') : ready ? (p.stack ? 'Here comes a stack…' : 'Get ready…') : p.stack ? 'Count the stack!' : 'Count them!'}</div>`; }
     const faces = `<div class="fc">${S.players.filter((x) => x.in_game && !x.gone).map((x) => `<span class="${x.in ? 'in' : ''} ${x.skipped ? 'zz' : ''}">${face(x)}</span>`).join('')}</div>`;
     if (at === 'answer') { const my = picked(); if (p.lit) return `<div class="qq">${my !== null ? 'Locked in!' : question()}</div><p class="left">${my !== null ? '&nbsp;' : inIt ? `<b>${p.lit.length - tiles.length}</b> to go. Tap one again to take it back.` : '&nbsp;'}</p>${S.players.length > 1 ? faces : ''}`; if (p.left) return `<div class="qq">${question()}</div><div class="kk sd ${my !== null ? 'lk' : ''}">${[[1, '← Left'], [2, 'Right →']].map(([v, t]) => `<button data-n="${v}" class="${my === v ? 'on' : ''}" ${my !== null || !inIt ? 'disabled' : ''}>${t}</button>`).join('')}</div>${S.players.length > 1 ? faces : ''}`; return `<div class="qq">${question()}</div><div class="kk ${my !== null ? 'lk' : ''}">${Array.from({ length: 8 }, (_, i) => p.lo + i).map((v) => `<button data-n="${v}" class="${my === v ? 'on' : ''}" ${my !== null || !inIt ? 'disabled' : ''}>${v}</button>`).join('')}</div>${S.players.length > 1 ? faces : ''}`; }
     const list = S.players.filter((x) => x.in_game).sort((x, y) => (y.pts || 0) - (x.pts || 0) || (x.ms ?? 1e9) - (y.ms ?? 1e9)); const what = p.ask.length === 1 ? ` ${HUES[hx(p.ask)]}` : p.ask === 'cubes' ? ' cubes' : '';
@@ -323,13 +323,19 @@
       f([[0, 0], [1, 1], [0, 2], [-1, 1]].map(([a, b]) => [a, b - 2]), 1.18); f([[-1, -1], [0, 0], [0, 2], [-1, 1]], 0.92); f([[1, -1], [0, 0], [0, 2], [1, 1]], 0.66);
     } }
   }
-  // Squares that light up
+  // Blocks that light up
   let tiles = [];
   const tileBox = (W, H, n) => { const side = Math.min(W, H) * 0.93; const gap = side * 0.028; const t = (side - gap * (n - 1)) / n; return { t, gap, x: (W - side) / 2, y: (H - side) / 2 }; };
-  function drawTiles(g, W, H, p, state) {                 // state(i): off, lit, mine, miss, wrong
-    const b = tileBox(W, H, p.grid); const glow = ['#ffd76a', '#8df07a', '#7fe3ff', '#ff9bd2', '#ffb35c'][look(5, 19)]; const party = look(4, 23) === 0;      // now and then every light is its own color
-    const paint = { off: ['rgba(0, 0, 0, 0.36)', 'rgba(255, 255, 255, 0.24)'], lit: [glow, '#fff'], mine: ['#fff6dc', glow], miss: ['rgba(255, 215, 106, 0.4)', '#ffe9a8'], wrong: ['#d8392e', '#ffb3a6'] };
-    for (let i = 0; i < p.grid * p.grid; i++) { const k = state(i); const x = b.x + (i % p.grid) * (b.t + b.gap); const y = b.y + Math.floor(i / p.grid) * (b.t + b.gap); g.save(); if (k === 'lit') { g.shadowColor = '#ffb728'; g.shadowBlur = 16; } g.beginPath(); if (g.roundRect) g.roundRect(x, y, b.t, b.t, b.t * 0.17); else g.rect(x, y, b.t, b.t); g.fillStyle = k === 'lit' && party ? ['#ffd76a', '#8df07a', '#7fe3ff', '#ff9bd2', '#ffb35c', '#c9a4ff'][(i * 5 + p.seed) % 6] : paint[k][0]; g.fill(); g.restore(); g.strokeStyle = paint[k][1]; g.lineWidth = 3; g.stroke(); }
+  function drawTiles(g, W, H, p, state) {                 // The same cubes as every other round, dark until they light up. state(i): off, lit, mine, miss, wrong
+    const b = tileBox(W, H, p.grid); const c = b.t + b.gap; const s = c / 3.3; const GLOW = [[255, 208, 60], [112, 226, 92], [84, 196, 255], [255, 130, 196], [255, 150, 60], [190, 140, 255]]; const one = GLOW[look(5, 19)]; const party = look(4, 23) === 0;      // now and then every light is its own color
+    const halo = (x, y, col, a) => { const gr = g.createRadialGradient(x, y, s * 0.6, x, y, s * 2.7); gr.addColorStop(0, `rgba(${col}, ${a})`); gr.addColorStop(1, `rgba(${col}, 0)`); g.fillStyle = gr; g.fillRect(x - s * 2.7, y - s * 2.7, s * 5.4, s * 5.4); };
+    for (const under of [true, false]) for (let i = 0; i < p.grid * p.grid; i++) {      // all the glows first, so they stay behind the blocks
+      const k = state(i); const x = b.x + (i % p.grid) * c + b.t / 2; const y = b.y + Math.floor(i / p.grid) * c + b.t / 2; const col = party ? GLOW[(i * 5 + p.seed) % 6] : one; if (under) { if (k === 'lit' || k === 'mine') halo(x, y, col, 0.9); continue; }
+      if (k === 'lit' || k === 'mine') { drawCube(g, x, y, s * 1.1, 0.62, 0.62, col.map((v) => v * 1.12)); }
+      else if (k === 'miss') { drawCube(g, x, y, s, 0.62, 0.62, col.map((v) => v * 0.42 + 26)); }
+      else if (k === 'wrong') { drawCube(g, x, y, s, 0.62, 0.62, PAINT[0]); g.lineCap = 'round'; for (const [w, q] of [[0.52, '#1d0d05'], [0.28, '#fff']]) { g.lineWidth = s * w; g.strokeStyle = q; g.beginPath(); g.moveTo(x - s * 0.6, y - s * 0.6); g.lineTo(x + s * 0.6, y + s * 0.6); g.moveTo(x + s * 0.6, y - s * 0.6); g.lineTo(x - s * 0.6, y + s * 0.6); g.stroke(); } }
+      else drawCube(g, x, y, s, 0.62, 0.62, [66, 62, 72]);
+    }
   }
   // Two bunches, scattered on each half
   function drawSides(g, W, H, p, z) {                    // z: how far the count has got, or null while it's just a look
