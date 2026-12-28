@@ -139,7 +139,7 @@
     <header class="top">
       <button class="hello" id="hello" type="button" hidden></button>
       <!-- Version: scripts/bump-version.mjs bumps this every time the site changes, so everyone can tell they have the latest. -->
-      <span class="version" aria-label="Version 2.96">v2.96</span>
+      <span class="version" aria-label="Version 2.97">v2.97</span>
       <button class="gear" id="open-settings" type="button" aria-label="Settings">⚙</button>
     </header>
     <div class="only" role="group" aria-label="Light up">
@@ -231,13 +231,13 @@
     </div>
   </div>
 
-  <script src="shared/config.js?v=2.96"></script>
-  <script src="shared/audio.js?v=2.96"></script>
-  <script src="shared/faces.js?v=2.96"></script>
-  <script src="shared/update.js?v=2.96"></script>
-  <script src="shared/trophies.js?v=2.96"></script>
-  <script src="shared/arrange.js?v=2.96"></script>
-  <script src="shared/party.js?v=2.96"></script>
+  <script src="shared/config.js?v=2.97"></script>
+  <script src="shared/audio.js?v=2.97"></script>
+  <script src="shared/faces.js?v=2.97"></script>
+  <script src="shared/update.js?v=2.97"></script>
+  <script src="shared/trophies.js?v=2.97"></script>
+  <script src="shared/arrange.js?v=2.97"></script>
+  <script src="shared/party.js?v=2.97"></script>
   <script>
     // The Co-op and Teams switches: remembered on this phone. The darkened games still open.
     document.querySelectorAll('[data-only]').forEach((b) => {
@@ -476,7 +476,7 @@
           const waiting = l.phase === 'lobby';
           const shut = !mine && (players.length >= +a.dataset.max ? 'Full' : (['auc', 'fb'].includes(a.dataset.db) && l.phase === 'auction') || (a.dataset.db === 'szero' && l.phase === 'play') ? 'Already started' : '');
           const people = players.filter((n) => !/^Bot\b/.test(n)).length;
-          return { a, host: l.host || 'Someone', n: players.length, waiting, shut, live: !shut && (waiting || people > 1) };      // live: worth lighting up for. Not somebody practicing alone.
+          return { a, host: l.host || 'Someone', n: players.length, waiting, shut, live: !shut && (waiting || people >= 3) };      // live: worth lighting up for. A game already going counts once 3 real people are in it.
         }));
         if (failed === games.length) throw new Error('No answer');
         return found.filter(Boolean).sort((x, y) => (!!x.shut - !!y.shut) || (y.waiting - x.waiting));
