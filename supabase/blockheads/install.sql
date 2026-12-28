@@ -1,5 +1,5 @@
 -- Blockheads: cubes fly across the screen from every side and are gone. Everybody counts, and the first right answer gets the most.
--- Sometimes they all come through at once, lined up in rows. The questions: how many, how many of one color (only asked once they're gone),
+-- Sometimes they all come through at once, lined up in rows, or a whole stack flashes up on a grid with some of it hidden behind the rest. The questions: how many, how many of one color (only asked once they're gone),
 -- or only the cubes when there are balls mixed in. Every phone draws the same thing from the same plan, on the same clock.
 -- Run the whole file in the Supabase SQL editor.
 
@@ -13,8 +13,9 @@ create table cube.rooms (
   phase         text not null default 'lobby', -- lobby | play | over
   step          text,                          -- watch (3-2-1 and then they fly), answer, show
   rounds        int not null default 10,
+  kind          text not null default 'mix',   -- mix | fly | stack: what the host wants to come out
   round_no      int not null default 0,
-  plan          jsonb,                         -- {seed, wall, items: [color, or color + 10 for a ball], spread, d, ask: all | cubes | 0 to 4 (a color), n, lo}
+  plan          jsonb,                         -- {seed, wall, items: [color, or color + 10 for a ball], spread, d, ask: all | cubes | 0 to 4 (a color), n, lo, stack: heights on a grid}
   go_at         timestamptz,                   -- when the first one flies
   phase_ends_at timestamptz,
   version       bigint not null default 0,
@@ -110,8 +111,65 @@ end $$;
 
 
 -- ---------------------------------------------------------------- a round
+-- A stack of n cubes on a g by g grid, as heights in one long row. Nothing floats, and every column's top shows at least a little,
+-- so the hidden ones can always be worked out: something is holding the others up.
+create or replace function cube.shows(h int[], g int, i int, j int) returns boolean language plpgsql immutable as $$
+declare side int; t int; a int; b int; c int; m int; ok boolean;
+begin
+  for side in 0..1 loop                                 -- the left and the right half of the top, looking along the line of sight
+    ok := true;
+    for t in 0..g loop
+      for m in 0..2 loop
+        a := i + t + case when m = 2 or (m = 1 and side = 0) then 1 else 0 end; b := j + t + case when m = 2 or (m = 1 and side = 1) then 1 else 0 end; c := h[i * g + j + 1] + t;
+        if a < g and b < g and h[a * g + b + 1] > c then ok := false; end if;
+      end loop;
+    end loop;
+    if ok then return true; end if;
+  end loop;
+  return false;
+end $$;
+create or replace function cube.build(n int, g int) returns int[] language plpgsql as $$
+declare h int[]; try int; style int; cells int[]; most int; tall int; k int; c int; fine boolean; a int; b int; i int; j int; hid int;
+begin
+  for try in 1..150 loop
+    style := case when n >= 7 and random() < 0.78 then 0 when random() < 0.5 then 1 else 2 end;      -- 0 a chunky heap with some buried, 1 a few towers, 2 wide and low
+    h := array_fill(0, array[g * g]); hid := 0;
+    if style = 0 then
+      tall := case when n > 11 then 5 else 4 end; a := 2 + floor(random() * 2)::int; b := 2 + floor(random() * 2)::int;
+      continue when a * b > n - 2 or a * b * 3 < n;
+      i := floor(random() * (g - a + 1))::int; j := floor(random() * (g - b + 1))::int;
+      select array_agg((i + x) * g + j + y + 1) into cells from generate_series(0, a - 1) x, generate_series(0, b - 1) y;
+      if random() < 0.5 and n > 9 then                  -- and one or two loose ones next to it
+        for k in 1..2 loop select x into c from generate_series(1, g * g) x where not x = any (cells) order by random() limit 1; cells := cells || c; end loop;
+      end if;
+    else
+      tall := case style when 1 then 5 else 2 end; most := case style when 1 then greatest(2, least(6, 1 + n / 3)) else least(g * g, greatest(4, n)) end;
+      if style = 1 then select array_agg(x) into cells from (select x from generate_series(1, g * g) x order by random() limit most) z;
+      else                                              -- grown out from one square
+        cells := array[1 + floor(random() * g * g)::int];
+        for k in 2..most loop
+          select x into c from generate_series(1, g * g) x where not x = any (cells) and exists (select 1 from unnest(cells) y where (abs(y - x) = g) or (abs(y - x) = 1 and (y - 1) / g = (x - 1) / g)) order by random() limit 1;
+          exit when c is null; cells := cells || c;
+        end loop;
+      end if;
+    end if;
+    continue when cardinality(cells) * tall < n;
+    for k in 1..n loop                                  -- one on every square first, then up, a heap higher toward the back
+      select x into c from unnest(cells) x where h[x] < tall order by (h[x] = 0 and style <> 1) desc, case when style = 0 then ((x - 1) / g + (x - 1) % g) * 0.7 + h[x] * 0.6 + random() * 2.2 else random() end limit 1; h[c] := h[c] + 1;
+    end loop;
+    fine := true;
+    for k in 0..g * g - 1 loop
+      a := k / g; b := k % g; continue when h[k + 1] = 0;
+      if not cube.shows(h, g, a, b) then fine := false; exit; end if;
+      if a < g - 1 and b < g - 1 then hid := hid + greatest(0, least(h[k + 1] - 1, h[k + g + 1], h[k + 2])); end if;      -- covered on top and on both sides you'd see
+    end loop;
+    if fine and (style <> 0 or hid >= least(4, (n - 4) / 3)) then return h; end if;
+  end loop;
+  h := array_fill(0, array[g * g]); for k in 1..n loop h[(k - 1) % (g * g) + 1] := h[(k - 1) % (g * g) + 1] + 1; end loop; return h;      -- never yet needed
+end $$;
+
 create or replace function cube.deal(rid uuid) returns void language plpgsql as $$
-declare rm cube.rooms; f numeric; r numeric := random(); w boolean; q text := 'all'; n int; hues int[]; it int[]; a int; sp numeric := 0; d numeric; c int; dur numeric;
+declare rm cube.rooms; f numeric; r numeric := random(); w boolean; q text := 'all'; n int; hues int[]; it int[]; a int; sp numeric := 0; d numeric; c int; dur numeric; st int[]; sz int;
 begin
   select * into rm from cube.rooms where id = rid;
   f := case when rm.rounds > 1 then rm.round_no::numeric / (rm.rounds - 1) else 0 end;      -- 0 in the first round, 1 in the last
@@ -134,14 +192,18 @@ begin
   else
     a := n; select array_agg(floor(random() * 5)::int) into it from generate_series(1, n);
   end if;
-  if w then d := 2.7 - f * 1.0;                          -- all at once, straight through
+  if rm.kind = 'stack' or (rm.kind = 'mix' and rm.round_no > 0 and random() < case when rm.plan ->> 'q' = 'stack' then 0.15 else 0.45 end) then
+    q := 'stack'; w := false; it := '{}'; a := round(4 + f * 11 + random() * 3); sz := case when f > 0.55 then 5 else 4 end; st := cube.build(a, sz);
+  end if;
+  if q = 'stack' then d := 1.3 + a * 0.05 - f * 0.6;     -- a flash, and it's gone
+  elsif w then d := 2.7 - f * 1.0;                          -- all at once, straight through
   else d := 1.45 - f * 0.6; sp := n * (0.40 - f * 0.21); end if;
   dur := sp + d + 0.25;
   update cube.players set pick = null, ms = null, pts = 0, in_game = true where room_id = rid and not has_left;
   update cube.rooms set step = 'watch', round_no = rm.round_no + 1, go_at = now() + case when rm.round_no = 0 then interval '3.4 seconds' else interval '2.4 seconds' end,
     phase_ends_at = now() + case when rm.round_no = 0 then interval '3.4 seconds' else interval '2.4 seconds' end + make_interval(secs => dur),
     plan = jsonb_build_object('seed', floor(random() * 2000000000)::bigint + 1, 'wall', w, 'items', to_jsonb(it), 'spread', round(sp, 3), 'd', round(d, 3), 'q', q,
-      'ask', case when q = 'hue' then c::text else q end, 'n', a, 'lo', greatest(1, a - floor(random() * 8)::int)) where id = rid;
+      'stack', to_jsonb(st), 'grid', sz, 'ask', case when q = 'hue' then c::text when q = 'stack' then 'all' else q end, 'n', a, 'lo', greatest(1, a - floor(random() * 8)::int)) where id = rid;
 end $$;
 
 -- First right answer 3, second 2, every other right one 1
@@ -181,7 +243,7 @@ declare rm cube.rooms; open_ boolean;
 begin
   select * into rm from cube.rooms where id = rid; open_ := rm.step = 'show';
   return jsonb_build_object('now', cube.ms(clock_timestamp()), 'me', pid,
-    'room', jsonb_build_object('id', rm.id, 'code', rm.code, 'phase', rm.phase, 'version', rm.version, 'host_id', rm.host_id, 'step', rm.step, 'rounds', rm.rounds, 'round_no', rm.round_no,
+    'room', jsonb_build_object('id', rm.id, 'code', rm.code, 'phase', rm.phase, 'version', rm.version, 'host_id', rm.host_id, 'step', rm.step, 'rounds', rm.rounds, 'kind', rm.kind, 'round_no', rm.round_no,
       'plan', case when rm.phase = 'play' then case when open_ then rm.plan else rm.plan - 'n' end end, 'go_at', cube.ms(rm.go_at), 'phase_ends_at', cube.ms(rm.phase_ends_at), 'my_pick', (select pick from cube.players where id = pid)),
     'players', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'nickname', p.nickname, 'slot', p.slot, 'in_game', p.in_game, 'score', p.score, 'hits', p.hits, 'firsts', p.firsts, 'best_ms', p.best_ms, 'in', p.pick is not null,
         'pick', case when open_ then p.pick end, 'ms', case when open_ then p.ms end, 'pts', case when open_ then p.pts end,
@@ -241,7 +303,7 @@ begin
   return cube.state(a.rid, a.pid);
 end $$;
 
-create or replace function public.cube_set_options(p_code text, p_token uuid, p_rounds int) returns jsonb
+create or replace function public.cube_set_options(p_code text, p_token uuid, p_rounds int default null, p_kind text default null) returns jsonb
 language plpgsql security definer set search_path = cube, public, pg_temp as $$
 declare a record; rm cube.rooms;
 begin
@@ -249,7 +311,8 @@ begin
   select * into rm from cube.rooms where id = a.rid for update;
   if rm.host_id is distinct from a.pid then raise exception 'Only the host can change settings.'; end if;
   if rm.phase <> 'lobby' then raise exception 'Settings can only be changed in the lobby.'; end if;
-  if p_rounds in (5, 10, 15) then update cube.rooms set rounds = p_rounds where id = a.rid; perform cube.bump(a.rid); end if;
+  update cube.rooms set rounds = case when p_rounds in (5, 10, 15) then p_rounds else rounds end, kind = case when p_kind in ('mix', 'fly', 'stack') then p_kind else kind end where id = a.rid;
+  perform cube.bump(a.rid);
   return cube.state(a.rid, a.pid);
 end $$;
 
