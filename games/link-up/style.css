@@ -328,3 +328,12 @@ body.kb .wfield input, body.kb .wfield .pre { font-size: 24px; }
 body.kb .wfield input { padding: 11px 0; }
 
 .giveup { align-self: center; font-size: 15px; padding: 6px 12px; }
+
+/* co-op bridge */
+.cbr { display: grid; gap: 6px; justify-items: center; margin-bottom: 14px; }
+.cbr small { font-weight: 800; opacity: 0.85; }
+.cbr.skip .chain, .cbr.open .chain { opacity: 0.65; }
+.hud .cc { font-size: 1.25em; }
+.seg.four { flex-wrap: nowrap; gap: 5px; }
+.seg.four button { padding-inline: 9px; font-size: 14px; white-space: nowrap; }
+@media (max-width: 370px) { .seg.four > span { display: none; } .seg.four button { flex: 1; } }
