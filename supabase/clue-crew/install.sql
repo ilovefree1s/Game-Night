@@ -27,6 +27,7 @@ create table crew.rooms (
   turn        int not null default 0,            -- 0-based turn number
   turns       int not null default 0,            -- total turns this game
   guesser_id  uuid,
+  queue       uuid[] not null default '{}',      -- who guesses on each turn, in order
   word_id     int,
   used_words  int[] not null default '{}',
   result      jsonb,                             -- {guess, ok, passed, counted_by}
@@ -46,6 +47,7 @@ create table crew.players (
   score     int not null default 0,
   ready     boolean not null default false,      -- checked the clues and is ready for the guesser to see them
   has_left  boolean not null default false,
+  skipped   boolean not null default false,      -- the host skipped them while they were away (supabase/zz-no-skip)
   last_seen timestamptz not null default now(),
   joined_at timestamptz not null default now(),
   unique (room_id, token)
@@ -156,25 +158,44 @@ $$;
 -- ---------------------------------------------------------------- game flow
 
 -- Deal the next turn: the next guesser in order and a fresh word.
-create function crew.begin_turn(rid uuid) returns void language plpgsql as $$
-declare rm crew.rooms; n int; wid int;
+-- Anyone who walked in during the game is in from here on. They start with the lowest score at the table and
+-- get as many turns to guess as the player with the most turns left, one at the end of each time around.
+create or replace function crew.begin_turn(rid uuid) returns void language plpgsql as $$
+declare rm crew.rooms; n int; wid int; late record; low int; k int; done uuid[]; rest uuid[];
 begin
   select * into rm from crew.rooms where id = rid;
-  select count(*) into n from crew.players where room_id = rid and in_game;
+  if rm.turn = 0 or cardinality(rm.queue) = 0 then
+    select count(*) into n from crew.players where room_id = rid and in_game;
+    select array_agg(p.id order by t) into rm.queue from generate_series(0, rm.turns - 1) t join crew.players p on p.room_id = rid and p.in_game and p.ord = t % n;
+  end if;
+  if rm.turn > 0 then
+    done := rm.queue[1:rm.turn]; rest := rm.queue[rm.turn + 1:];
+    for late in select id from crew.players where room_id = rid and not in_game and not has_left and not skipped and last_seen > now() - interval '10 minutes' order by joined_at, id loop
+      select coalesce(min(score), 0) into low from crew.players where room_id = rid and in_game and not has_left;
+      select coalesce(max(c), 1) into k from (select count(*) c from unnest(rest) x join crew.players p on p.id = x and not p.has_left group by x) q;
+      update crew.players set in_game = true, score = low, ready = false,
+        ord = (select coalesce(max(ord), -1) + 1 from crew.players where room_id = rid and in_game) where id = late.id;
+      select array_agg(x order by pass, o) into rest from (
+        select x, o, row_number() over (partition by x order by o) pass from unnest(rest) with ordinality u(x, o)
+        union all select late.id, 100000, g from generate_series(1, k) g) q;
+    end loop;
+    rm.queue := done || rest; rm.turns := cardinality(rm.queue);
+  end if;
   select id into wid from crew.words where (rm.pop or not pop) and id <> all (rm.used_words) order by random() limit 1;
   if wid is null then
     rm.used_words := '{}';
     select id into wid from crew.words where (rm.pop or not pop) order by random() limit 1;
   end if;
   if wid is null then raise exception 'No words are loaded. Run the words SQL.'; end if;
-  -- Skip the turns of anyone who has left the game.
-  while rm.turn + 1 < rm.turns and exists (select 1 from crew.players where room_id = rid and in_game and ord = rm.turn % n and has_left) loop
+  -- Skip the turns of anyone who has left the game. If nobody's left to guess, that's the game.
+  while rm.turn < rm.turns and exists (select 1 from crew.players where id = rm.queue[rm.turn + 1] and has_left) loop
     rm.turn := rm.turn + 1;
   end loop;
+  if rm.turn >= rm.turns then update crew.rooms set phase = 'done', turn = rm.turns, turns = rm.turns where id = rid; return; end if;
   delete from crew.clues where room_id = rid;
   update crew.players set ready = false where room_id = rid;
-  update crew.rooms set phase = 'clue', turn = rm.turn, word_id = wid, used_words = rm.used_words || wid, result = null,
-    guesser_id = (select id from crew.players where room_id = rid and in_game and ord = rm.turn % n)
+  update crew.rooms set phase = 'clue', turn = rm.turn, turns = rm.turns, queue = rm.queue, word_id = wid, used_words = rm.used_words || wid, result = null,
+    guesser_id = rm.queue[rm.turn + 1]
    where id = rid;
 end $$;
 

@@ -187,6 +187,7 @@
           <li>The guesser sees what's left and gets <b>one guess</b> (or can pass).</li>
           <li>Right: the guesser <b>and</b> everyone whose clue made it through score a point. Most points after everyone has guessed wins.</li>
           <li>3 players: the two clue-givers write <b>two clues</b> each.</li>
+          <li>Join late and you're in from the next word, starting with the lowest score at the table.</li>
         </ol>
       </details>
       <button class="link" data-act="mute">${muted ? 'Sound is off' : 'Sound is on'}</button>
@@ -275,10 +276,12 @@
       <div class="seg"><span>Each player guesses</span>${[1, 2, 3].map((k) => `<button class="${r.rounds_each === k ? 'on' : ''}" data-rounds="${k}" ${host ? '' : 'disabled'}>${k}×</button>`).join('')}</div>`;
   }
 
+  // walked in halfway: in from the next word, unless this is the last one
+  const soon = () => (me().in_game ? '' : `<p class="note">${S.room.turn + 1 >= S.room.turns ? "This is the last word. You're in the next game." : "<b>You're in from the next word.</b>"}</p>`);
   function clueHtml() {
     const r = S.room; const per = r.per_giver; const givers = inGame().filter((p) => p.id !== r.guesser_id);
     const waiting = roster(givers, { mark: (p) => (p.clues_in >= per ? '<span class="tag ok">✓ in</span>' : '<span class="tag wait">writing…</span>') });
-    if (!me().in_game) return `<h1>${esc(player(r.guesser_id).nickname)} is guessing</h1><p class="dim">You joined mid-game, so you're watching this one.</p>${waiting}`;
+    if (!me().in_game) return `<h1>${esc(player(r.guesser_id).nickname)} is guessing</h1>${soon()}${waiting}`;
     if (amGuesser()) return `${guesserCard('Your crew is writing clues. No peeking at their phones.')}${scoreStrip()}<h3>Clues coming in</h3>${waiting}`;
     const sent = S.mine.length >= per && !editing;
     return `${wordCard()}
@@ -294,7 +297,7 @@
     const r = S.room; const givers = inGame().filter((p) => p.id !== r.guesser_id);
     const ready = roster(givers, { mark: (p) => (p.ready ? '<span class="tag ok">✓ ready</span>' : '<span class="tag wait">checking…</span>') });
     if (amGuesser()) return `${guesserCard('Your crew is checking the clues for matches.')}${scoreStrip()}<h3>Checking</h3>${ready}`;
-    if (!amGiver()) return `<h1>Checking the clues</h1>${ready}`;
+    if (!amGiver()) return `<h1>Checking the clues</h1>${soon()}${ready}`;
     const tossed = S.clues.filter((c) => c.auto).length;
     const here = givers.filter((p) => !p.skipped && !p.gone); const need = Math.floor(here.length / 2) + 1; const got = here.filter((p) => p.ready).length;
     return `${wordCard()}
@@ -321,7 +324,8 @@
     const live = S.clues.filter((c) => !c.auto && !c.cancelled).length;
     return `${me().in_game ? wordCard() : ''}
       <h1>${esc(g.nickname)} is guessing</h1>
-      <p class="dim">${live} clue${live === 1 ? '' : 's'} made it through.</p>
+      ${me().in_game ? `<p class="dim">${live} clue${live === 1 ? '' : 's'} made it through.</p>` : ''}
+      ${soon()}
       ${clueList()}
       ${g.gone && me().in_game ? `<button class="btn" data-act="next">${esc(g.nickname)} left · skip their guess</button>` : ''}`;
   }
@@ -335,6 +339,7 @@
         ${res.guess != null ? `<p>${esc(g.nickname)} guessed <b>${esc(res.guess)}</b></p>` : `<p>${esc(g.nickname)} passed</p>`}
       </div>
       ${!res.ok && !res.passed && amGiver() ? '<button class="btn" data-act="count">Close enough, count it</button>' : ''}
+      ${soon()}
       <h3>The clues</h3>${clueList()}
       <h3>Scores</h3>
       ${roster([...inGame()].sort((a, b) => b.score - a.score), { mark: (p) => `${scored(p) ? '<span class="tag ok">+1</span>' : ''}<span class="count">${p.score}</span>` })}

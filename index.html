@@ -139,7 +139,7 @@
     <header class="top">
       <button class="hello" id="hello" type="button" hidden></button>
       <!-- Version: scripts/bump-version.mjs bumps this every time the site changes, so everyone can tell they have the latest. -->
-      <span class="version" aria-label="Version 2.98">v2.98</span>
+      <span class="version" aria-label="Version 2.99">v2.99</span>
       <button class="gear" id="open-settings" type="button" aria-label="Settings">⚙</button>
     </header>
     <div class="only" role="group" aria-label="Light up">
@@ -231,13 +231,13 @@
     </div>
   </div>
 
-  <script src="shared/config.js?v=2.98"></script>
-  <script src="shared/audio.js?v=2.98"></script>
-  <script src="shared/faces.js?v=2.98"></script>
-  <script src="shared/update.js?v=2.98"></script>
-  <script src="shared/trophies.js?v=2.98"></script>
-  <script src="shared/arrange.js?v=2.98"></script>
-  <script src="shared/party.js?v=2.98"></script>
+  <script src="shared/config.js?v=2.99"></script>
+  <script src="shared/audio.js?v=2.99"></script>
+  <script src="shared/faces.js?v=2.99"></script>
+  <script src="shared/update.js?v=2.99"></script>
+  <script src="shared/trophies.js?v=2.99"></script>
+  <script src="shared/arrange.js?v=2.99"></script>
+  <script src="shared/party.js?v=2.99"></script>
   <script>
     // The Co-op and Teams switches: remembered on this phone. The darkened games still open.
     document.querySelectorAll('[data-only]').forEach((b) => {
@@ -467,7 +467,7 @@
         const body = await res.json(); if (local && body.error) throw new Error(body.error);
         return local ? body.data : body;
       };
-      const DEALS_YOU_IN = ['ou', 'insync', 'fakeit', 'wrongq', 'snap', 'dial', 'said', 'tale', 'draw', 'race', 'screw', 'scram', 'ball', 'stick', 'fill', 'skey', 'dead', 'cube'];      // walk in halfway and you're playing by the next round. In the rest you'd sit and watch until a new game.
+      const DEALS_YOU_IN = ['ou', 'insync', 'crew', 'fakeit', 'wrongq', 'snap', 'dial', 'said', 'tale', 'draw', 'race', 'screw', 'scram', 'ball', 'stick', 'fill', 'skey', 'dead', 'cube'];      // walk in halfway and you're playing by the next round. In the rest you'd sit and watch until a new game.
       const findLobbies = async () => {
         let failed = 0; const me = get().toLowerCase();
         const found = await Promise.all(games.map(async (a) => {
