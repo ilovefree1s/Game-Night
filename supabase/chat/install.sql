@@ -10,7 +10,7 @@ create table if not exists gnsay.lines (
   room_id uuid not null,
   who     uuid not null,                      -- the player's id in that game
   name    text not null,
-  kind    text not null,                      -- c = chat, e = emote
+  kind    text not null,                      -- c = chat, e = emote, x = left the table
   body    text not null,
   at      timestamptz not null default clock_timestamp()
 );
@@ -44,7 +44,7 @@ create or replace function gnsay.since(p_rid uuid, p_after bigint) returns jsonb
     'last', coalesce((select max(id) from gnsay.lines where room_id = p_rid), 0),
     'lines', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'who', who, 'name', name, 'kind', kind, 'body', body) order by id)
       from (select * from gnsay.lines where room_id = p_rid and id > p_after
-              and (kind = 'c' or (p_after >= 0 and at > now() - interval '8 seconds'))
+              and (kind in ('c', 'x') or (p_after >= 0 and at > now() - interval '8 seconds'))
             order by id desc limit 60) x), '[]'::jsonb))
 $$;
 
@@ -66,6 +66,24 @@ begin
   return (select coalesce(jsonb_agg(who order by at), '[]'::jsonb) from gnsay.ready where room_id = p_rid);
 end $$;
 
+-- Who's ready, and who has left (some games keep a leaver on the scoreboard, so the phones can't tell by themselves).
+create or replace function gnsay.extra(p_game text, p_rid uuid) returns jsonb language plpgsql as $$
+declare g jsonb;
+begin
+  execute format('select coalesce(jsonb_agg(id), ''[]''::jsonb) from %I.players where room_id = $1 and has_left', p_game) into g using p_rid;
+  return jsonb_build_object('ready', gnsay.ready_list(p_game, p_rid), 'left', g);
+end $$;
+
+-- "Justin has left the table", in every game. It must never get in the way of leaving, so any trouble here is ignored.
+create or replace function gnsay.left_table() returns trigger language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+begin
+  if coalesce((to_jsonb(new) ->> 'is_bot')::boolean, false) then return null; end if;
+  insert into gnsay.lines (room_id, who, name, kind, body) values (new.room_id, new.id, new.nickname, 'x', 'left');
+  insert into public.gnsay_pings (room_id, version) values (new.room_id, 1) on conflict (room_id) do update set version = public.gnsay_pings.version + 1;
+  return null;
+exception when others then return null;
+end $$;
+
 create or replace function public.gnsay_ready(p_game text, p_code text, p_token uuid, p_on boolean) returns jsonb
 language plpgsql security definer set search_path = gnsay, public, pg_temp as $$
 declare m record; ph text;
@@ -76,7 +94,7 @@ begin
   if p_on then insert into gnsay.ready (room_id, who, phase) values (m.rid, m.pid, ph) on conflict (room_id, who) do update set phase = excluded.phase, at = now();
   else delete from gnsay.ready where room_id = m.rid and who = m.pid; end if;
   insert into public.gnsay_pings (room_id, version) values (m.rid, 1) on conflict (room_id) do update set version = public.gnsay_pings.version + 1;
-  return jsonb_build_object('ready', gnsay.ready_list(p_game, m.rid));
+  return gnsay.extra(p_game, m.rid);
 end $$;
 
 -- p_after: the newest line this phone already has (-1 = just arrived: chat so far, no old emotes)
@@ -85,7 +103,7 @@ language plpgsql security definer set search_path = gnsay, public, pg_temp as $$
 declare m record;
 begin
   m := gnsay.me(p_game, p_code, p_token);
-  return gnsay.since(m.rid, coalesce(p_after, -1)) || jsonb_build_object('ready', gnsay.ready_list(p_game, m.rid));
+  return gnsay.since(m.rid, coalesce(p_after, -1)) || gnsay.extra(p_game, m.rid);
 end $$;
 
 create or replace function public.gnsay_send(p_game text, p_code text, p_token uuid, p_kind text, p_body text, p_after bigint default -1) returns jsonb
@@ -96,7 +114,7 @@ declare
 begin
   m := gnsay.me(p_game, p_code, p_token);
   if p_kind = 'e' then
-    if b <> all (array['happy','laugh','sad','angry','shock','clap']) then raise exception 'Unknown emote.'; end if;
+    if b <> all (array['happy','laugh','sad','angry','shock','clap','yawn','sick']) then raise exception 'Unknown emote.'; end if;
   elsif p_kind = 'c' then
     if b = '' then raise exception 'Type something first.'; end if;
   else raise exception 'Unknown message.'; end if;
@@ -110,7 +128,7 @@ begin
   if random() < 0.03 then
     delete from gnsay.lines where at < now() - interval '1 day';
   end if;
-  return gnsay.since(m.rid, coalesce(p_after, -1)) || jsonb_build_object('ready', gnsay.ready_list(p_game, m.rid));
+  return gnsay.since(m.rid, coalesce(p_after, -1)) || gnsay.extra(p_game, m.rid);
 end $$;
 
 do $$

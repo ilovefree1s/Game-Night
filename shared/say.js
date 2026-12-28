@@ -1,6 +1,7 @@
 /* Game Night: chat between games, emotes during them.
    Every game calls GNSay(schema, state, token) whenever it hears from the server; everything else happens here.
    - In a lobby or on an end screen: a chat box under the page, and a speech-bubble button at the top that jumps to it.
+   - In a lobby or after a game: "Justin has left the table" when somebody goes.
    - After a game: a Ready button for everyone. Once everybody's ready, the host's phone starts the next one by itself.
    - During a game: a smiley at the top. Pick a face and it floats up on everyone's phone with your picture and name,
      wherever on the screen it covers the least.
@@ -8,7 +9,7 @@
    Server side: supabase/chat/install.sql */
 (() => {
   'use strict';
-  const FACES = { happy: '😀', laugh: '😂', sad: '😢', angry: '😡', shock: '😱', clap: '👏' };
+  const FACES = { happy: '😀', laugh: '😂', sad: '😢', angry: '😡', shock: '😱', clap: '👏', yawn: '🥱', sick: '🤮' };
   const BETWEEN = ['lobby', 'over', 'done', 'won', 'lost', 'final', 'finished'];
   const ALSO = { fakeit: ['result'], wrongq: ['result'], inkc: ['reveal'] };            // games whose round-is-over screen is their only end screen
   const SILENT = { insync: ['ready', 'countdown', 'play'] };
@@ -32,6 +33,7 @@
     #gn-tray { position: fixed; z-index: 70; top: calc(8px + env(safe-area-inset-top)); right: 10px; display: flex; background: #2a1409; border: 2px solid #ffc53d; border-radius: 27px; padding: 0 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.7); }
     #gn-tray[hidden] { display: none; }
     #gn-tray button, #gn-say .gs-em button { border: 0; background: none; padding: 0; width: 45px; height: 48px; min-width: 0; min-height: 0; box-shadow: none; text-shadow: none; font-size: 32px; line-height: 1; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+    #gn-tray button { width: min(45px, calc((100vw - 38px) / 8)); }
     #gn-tray button:active, #gn-say .gs-em button:active { transform: scale(1.2); }
     .gn-pop { position: fixed; z-index: 60; width: 116px; height: 104px; pointer-events: none; animation: gn-pop 3.2s ease-out both; }
     .gn-pop .gn-av { position: absolute; left: 14px; top: 6px; width: 72px; height: 72px; border: 3px solid #ffc53d; font-size: 32px; box-shadow: 0 5px 16px rgba(0, 0, 0, 0.65); }
@@ -46,6 +48,9 @@
     #gn-say .gs-hd { display: flex; align-items: center; justify-content: space-between; } #gn-say .gs-em { display: flex; margin-right: -4px; } #gn-say .gs-em button { width: 38px; height: 42px; font-size: 26px; } #gn-say .gs-em.wait { opacity: 0.45; }
     #gn-say .gs-ls { max-height: 250px; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; padding: 6px 0 10px; }
     #gn-say .gs-no { color: #d9bd92; font-size: 15px; text-align: center; padding: 6px 0; margin: 0; }
+    #gn-say .gs-by { margin: 2px 0; color: #d9bd92; font-size: 14px; text-align: center; }
+    #gn-bye { position: fixed; z-index: 61; top: 64px; left: 0; right: 0; display: grid; justify-items: center; gap: 8px; padding: 0 16px; pointer-events: none; } #gn-bye p { display: flex; align-items: center; gap: 10px; max-width: 100%; margin: 0; padding: 7px 18px 7px 8px; border-radius: 26px; background: #2a1409; border: 2px solid #ffc53d; color: #fff3dc; font: 600 16px/1.25 'Outfit', system-ui, sans-serif; text-shadow: none; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6); animation: gn-bye 5s ease-out both; } #gn-bye .gn-av { flex: none; width: 36px; height: 36px; }
+    @keyframes gn-bye { 0% { transform: translateY(-20px); opacity: 0; } 6%, 92% { transform: none; opacity: 1; } 100% { opacity: 0; } }
     #gn-say .gs-ln { display: flex; align-items: flex-end; gap: 7px; margin: 0; max-width: 100%; } #gn-say .gs-ln.gs-mine { flex-direction: row-reverse; }
     #gn-say .gs-bb { min-width: 0; max-width: 82%; overflow-wrap: anywhere; background: linear-gradient(#fff8e6, #f2dfb6); color: #3a2110; border-radius: 14px 14px 14px 4px; padding: 6px 12px; } #gn-say .gs-mine .gs-bb { background: linear-gradient(#ffe48c, #f5b52d); border-radius: 14px 14px 4px 14px; }
     #gn-say .gs-bb i { display: block; font: 700 12px/1.3 'Outfit', system-ui, sans-serif; color: #8a5a1c; }
@@ -60,10 +65,10 @@
     @media (prefers-reduced-motion: reduce) { .gn-pop { animation-name: gn-still !important; animation-duration: 3.2s !important; } @keyframes gn-still { 0%, 90% { opacity: 1; } 100% { opacity: 0; } } }`;
   document.head.appendChild(css);
 
-  const faceRow = Object.entries(FACES).map(([k, f]) => `<button type="button" data-e="${k}" aria-label="${k}">${f}</button>`).join('');
+  const faceRow = (only) => Object.entries(FACES).filter(([k]) => !only || !['yawn', 'sick'].includes(k)).map(([k, f]) => `<button type="button" data-e="${k}" aria-label="${k}">${f}</button>`).join('');
   const make = (tag, id, html) => { const el = document.createElement(tag); el.id = id; el.innerHTML = html; return el; };
-  const tray = make('div', 'gn-tray', faceRow); tray.hidden = true;
-  const box = make('section', 'gn-say', `<div class="gs-hd"><h4>Chat</h4><div class="gs-em">${faceRow}</div></div><div class="gs-ls" aria-live="polite"></div>
+  const tray = make('div', 'gn-tray', faceRow()); tray.hidden = true;
+  const box = make('section', 'gn-say', `<div class="gs-hd"><h4>Chat</h4><div class="gs-em">${faceRow(true)}</div></div><div class="gs-ls" aria-live="polite"></div>
     <form autocomplete="off"><input maxlength="160" placeholder="Say something…" aria-label="Chat message" enterkeyhint="send" autocomplete="off"><button type="submit">Send</button></form><p class="gs-er"></p>`);
   box.hidden = true;
   (document.querySelector('#app') || document.body.lastElementChild).after(box); document.body.append(tray);
@@ -94,9 +99,11 @@
     const first = last < 0; let chat = false;
     for (const l of r.lines) {
       if (l.id <= last) continue;
-      if (l.kind === 'c') { lines.push(l); chat = true; if (!first && l.who !== G.me) unread++; }
+      if (l.kind === 'x') { lines.push(l); chat = true; if (!first && l.who !== G.me && between()) farewell(l.name); }
+      else if (l.kind === 'c') { lines.push(l); chat = true; if (!first && l.who !== G.me) unread++; }
       else if (!first && l.who !== G.me) show(l.name, l.body);
     }
+    if (r.left) left = r.left;
     if (r.ready) { ready = r.ready; strip.dataset.ok = '1'; }
     last = Math.max(last, r.last); if (lines.length > 80) lines = lines.slice(-80);
     if (chat) draw(); if (seen()) unread = 0; paint();
@@ -116,7 +123,7 @@
   const checkSoon = () => setTimeout(check, 300);
   window.GNSay = (game, state, token) => {
     const r = state.room; const fresh = !G || G.room !== r.id;
-    if (fresh) { last = -1; lines = []; unread = 0; ready = []; draw(); } else if (G.phase !== phaseOf(game, r)) { ready = []; checkSoon(); }
+    if (fresh) { last = -1; lines = []; unread = 0; ready = []; left = []; draw(); } else if (G.phase !== phaseOf(game, r)) { ready = []; checkSoon(); }
     G = { game, room: r.id, code: r.code, token, me: state.me, phase: phaseOf(game, r), host: r.host_id, people: (state.players || []).filter((p) => !p.gone && !p.has_left && !p.is_bot && !p.left && p.connected !== false), names: Object.fromEntries((state.players || []).map((p) => [p.id, p.nickname])) };
     if (fresh) { listen(); check(); }
     paint();
@@ -126,19 +133,20 @@
   const inPhase = (map) => !!G && (map[G.game] || []).includes(G.phase);
   const between = () => !!G && !off && document.body.dataset.phase !== 'menu' && (BETWEEN.includes(G.phase) || inPhase(ALSO));
   // ------------------------------------------------------------------ ready for another?
-  let ready = []; let goAt = 0; let goUntil = 0; let mine = null;
-  const ended = () => between() && G.phase !== 'lobby' && !!strip.dataset.ok && G.people.length > 1;
+  let ready = []; let left = []; let goAt = 0; let goUntil = 0; let mine = null;
+  const here = () => G.people.filter((p) => !left.includes(p.id));
+  const ended = () => between() && G.phase !== 'lobby' && !!strip.dataset.ok && here().length > 1;
   const isReady = (id) => (id === G.me && mine !== null ? mine : ready.includes(id));
   function paintReady() {
     const on = ended(); if (!on) { if (!strip.hidden) { strip.hidden = true; mine = null; } return; }
-    const list = G.people; const n = list.filter((p) => isReady(p.id)).length; const all = n === list.length; const me = isReady(G.me); const host = G.names[G.host];
+    const list = here(); const n = list.filter((p) => isReady(p.id)).length; const all = n === list.length; const me = isReady(G.me); const host = G.names[G.host];
     const html = `<p>${all ? 'Everybody’s ready. Here we go!' : n ? `<b>${n} of ${list.length}</b> ready for another` : 'Up for another one?'}</p><div class="gr-p">${list.map((p) => `<span class="gr ${isReady(p.id) ? 'on' : ''}">${photo(p.nickname)}${esc(p.id === G.me ? 'You' : p.nickname)}${isReady(p.id) ? ' ✓' : ''}</span>`).join('')}</div>${all ? '' : `<button type="button" class="${me ? 'on' : ''}">${me ? '✓ You’re ready (tap to undo)' : 'I’m ready!'}</button>`}`;
     if (strip.dataset.h !== html) { strip.dataset.h = html; strip.innerHTML = html; } strip.hidden = false;
     if (all && G.me === G.host && !goAt) { goAt = Date.now() + 1500; goUntil = goAt + 14000; } else if (!all) goAt = 0;
   }
   strip.addEventListener('click', async (ev) => {
     ev.stopPropagation(); if (!ev.target.closest('button') || !G) return; const want = !isReady(G.me); mine = want; paintReady();
-    try { const { p_after, ...who } = base(); const r = await rpc('gnsay_ready', { ...who, p_on: want }); ready = r.ready; } catch { /* the next check puts it right */ } mine = null; paintReady();
+    try { const { p_after, ...who } = base(); const r = await rpc('gnsay_ready', { ...who, p_on: want }); ready = r.ready; if (r.left) left = r.left; } catch { /* the next check puts it right */ } mine = null; paintReady();
   });
   // Everyone's in: the host's phone taps its own Play again, and then Start.
   setInterval(() => {
@@ -170,7 +178,7 @@
   const photo = (name) => { const p = window.GNFaces && window.GNFaces.find(name); return p && p.src ? `<span class="gn-av" style="background-image:url('${esc(p.src)}')"></span>` : `<span class="gn-av">${esc(String(name || '?').trim()[0] || '?').toUpperCase()}</span>`; };
   function draw() {
     const ls = $('.gs-ls'); const low = ls.scrollHeight - ls.scrollTop - ls.clientHeight < 60;
-    ls.innerHTML = lines.length ? lines.map((l) => { const mine = G && l.who === G.me; return `<p class="gs-ln ${mine ? 'gs-mine' : ''}">${photo(l.name)}<span class="gs-bb">${mine ? '' : `<i>${esc(l.name)}</i>`}${esc(l.body)}</span></p>`; }).join('') : '<p class="gs-no">Nobody has said anything yet.</p>';
+    ls.innerHTML = lines.length ? lines.map((l) => { if (l.kind === 'x') return `<p class="gs-by">${esc(l.name)} has left the table</p>`; const mine = G && l.who === G.me; return `<p class="gs-ln ${mine ? 'gs-mine' : ''}">${photo(l.name)}<span class="gs-bb">${mine ? '' : `<i>${esc(l.name)}</i>`}${esc(l.body)}</span></p>`; }).join('') : '<p class="gs-no">Nobody has said anything yet.</p>';
     if (low) ls.scrollTop = ls.scrollHeight;
   }
 
@@ -191,6 +199,10 @@
       if (cost < least) { least = cost; best = [x, y]; }
     }
     return best;
+  }
+  function farewell(name) {
+    let o = document.getElementById('gn-bye'); if (!o) { o = document.createElement('div'); o.id = 'gn-bye'; o.setAttribute('role', 'status'); document.body.append(o); }
+    const p = document.createElement('p'); p.innerHTML = `${photo(name)}<span>${esc(name)} has left the table</span>`; o.append(p); setTimeout(() => p.remove(), 5000);
   }
   function show(name, key) {
     const face = FACES[key]; if (!face || !G || inPhase(SILENT)) return;
