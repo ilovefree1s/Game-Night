@@ -47,7 +47,7 @@
     .only button:focus-visible { outline: 3px solid #ffd21f; outline-offset: -3px; }
     .only-coop:not(.only-team) .pn[data-db]:not([data-kind~=coop]), .only-team:not(.only-coop) .pn[data-db]:not([data-kind~=team]), .only-coop.only-team .pn[data-db]:not([data-kind]) { filter: brightness(0.38) saturate(0.7); }
 
-    /* someone has a lobby waiting: gold light runs around the JOIN A LOBBY box, and the glow behind it pulses */
+    /* someone has a lobby waiting, or a game going that you can still get into: gold light runs around the JOIN A LOBBY box, and the glow behind it pulses */
     @property --spin { syntax: '<angle>'; inherits: true; initial-value: 0deg; }
     #join-lobby.open::after { --beam: conic-gradient(from var(--spin), transparent 0deg, rgba(255, 170, 20, 0.5) 60deg, #ffc02e 110deg, #fff3b8 150deg, #fff 160deg, transparent 166deg, transparent 180deg, rgba(255, 170, 20, 0.5) 240deg, #ffc02e 290deg, #fff3b8 330deg, #fff 340deg, transparent 346deg); }
     #join-lobby.open { z-index: 2; }
@@ -139,7 +139,7 @@
     <header class="top">
       <button class="hello" id="hello" type="button" hidden></button>
       <!-- Version: scripts/bump-version.mjs bumps this every time the site changes, so everyone can tell they have the latest. -->
-      <span class="version" aria-label="Version 2.95">v2.95</span>
+      <span class="version" aria-label="Version 2.96">v2.96</span>
       <button class="gear" id="open-settings" type="button" aria-label="Settings">⚙</button>
     </header>
     <div class="only" role="group" aria-label="Light up">
@@ -231,13 +231,13 @@
     </div>
   </div>
 
-  <script src="shared/config.js?v=2.95"></script>
-  <script src="shared/audio.js?v=2.95"></script>
-  <script src="shared/faces.js?v=2.95"></script>
-  <script src="shared/update.js?v=2.95"></script>
-  <script src="shared/trophies.js?v=2.95"></script>
-  <script src="shared/arrange.js?v=2.95"></script>
-  <script src="shared/party.js?v=2.95"></script>
+  <script src="shared/config.js?v=2.96"></script>
+  <script src="shared/audio.js?v=2.96"></script>
+  <script src="shared/faces.js?v=2.96"></script>
+  <script src="shared/update.js?v=2.96"></script>
+  <script src="shared/trophies.js?v=2.96"></script>
+  <script src="shared/arrange.js?v=2.96"></script>
+  <script src="shared/party.js?v=2.96"></script>
   <script>
     // The Co-op and Teams switches: remembered on this phone. The darkened games still open.
     document.querySelectorAll('[data-only]').forEach((b) => {
@@ -475,7 +475,8 @@
           const players = l.players || []; const mine = players.some((n) => n.toLowerCase() === me);          // already in it: you can always go back
           const waiting = l.phase === 'lobby';
           const shut = !mine && (players.length >= +a.dataset.max ? 'Full' : (['auc', 'fb'].includes(a.dataset.db) && l.phase === 'auction') || (a.dataset.db === 'szero' && l.phase === 'play') ? 'Already started' : '');
-          return { a, host: l.host || 'Someone', n: players.length, waiting, shut };
+          const people = players.filter((n) => !/^Bot\b/.test(n)).length;
+          return { a, host: l.host || 'Someone', n: players.length, waiting, shut, live: !shut && (waiting || people > 1) };      // live: worth lighting up for. Not somebody practicing alone.
         }));
         if (failed === games.length) throw new Error('No answer');
         return found.filter(Boolean).sort((x, y) => (!!x.shut - !!y.shut) || (y.waiting - x.waiting));
@@ -497,8 +498,8 @@
       };
       // The gold light: checked quietly while this page is on screen, less often once nobody has touched it for 5 minutes.
       const glow = (list) => {
-        const on = list.some((l) => l.waiting && !l.shut);
-        $('join-lobby').classList.toggle('open', on); $('join-lobby').setAttribute('aria-label', on ? 'Join a lobby. One is open now.' : 'Join a lobby');
+        const on = list.some((l) => l.live);
+        $('join-lobby').classList.toggle('open', on); $('join-lobby').setAttribute('aria-label', on ? 'Join a lobby. There is one you can get into now.' : 'Join a lobby');
       };
       let touched = Date.now(); let nextLook = 0; let peeking = false;
       const peek = async () => {
