@@ -43,7 +43,7 @@
     #gn-say[hidden] { display: none; } #gn-say * { box-sizing: border-box; }
     #gn-say h4 { margin: 0; font: 400 20px/1.2 'Bree Serif', 'Outfit', serif; color: #ffd76a; }
     #gn-say .gs-hd { display: flex; align-items: center; justify-content: space-between; } #gn-say .gs-em { display: flex; margin-right: -4px; } #gn-say .gs-em button { width: 38px; height: 42px; font-size: 26px; } #gn-say .gs-em.wait { opacity: 0.45; }
-    #gn-say .gs-ls { max-height: 250px; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 7px; padding: 6px 0 10px; }
+    #gn-say .gs-ls { max-height: 250px; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; padding: 6px 0 10px; }
     #gn-say .gs-no { color: #d9bd92; font-size: 15px; text-align: center; padding: 6px 0; margin: 0; }
     #gn-say .gs-ln { display: flex; align-items: flex-end; gap: 7px; margin: 0; max-width: 100%; } #gn-say .gs-ln.gs-mine { flex-direction: row-reverse; }
     #gn-say .gs-bb { min-width: 0; max-width: 82%; overflow-wrap: anywhere; background: linear-gradient(#fff8e6, #f2dfb6); color: #3a2110; border-radius: 14px 14px 14px 4px; padding: 6px 12px; } #gn-say .gs-mine .gs-bb { background: linear-gradient(#ffe48c, #f5b52d); border-radius: 14px 14px 4px 14px; }
