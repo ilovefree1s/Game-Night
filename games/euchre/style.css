@@ -90,3 +90,4 @@ body[data-part="play"] .tb { flex: 1 1 auto; min-height: 300px; max-height: 440p
 @media (min-height: 700px) { body[data-part="play"] .talk { min-height: 166px; } }
 @media (max-height: 660px) { #app { padding-top: 8px; padding-bottom: 6px; } .topbar { margin-bottom: 4px; } body[data-part="play"] #r-main { gap: 7px; } body[data-part="play"] .tb { min-height: 216px; } .mid .k.big { transform: scale(0.85); } .hd { height: 119px; padding-top: 8px; } .hd .k { height: 100px; } .talk { min-height: 92px; gap: 6px; } .talk .btn { padding: 9px 8px; font-size: 18px; } .four button { height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .pl.new, .mid .k, .sbar .nw { animation: none; } }
+body.shelf .gn-box h1 b { top: 84.3%; left: 17.4%; }
