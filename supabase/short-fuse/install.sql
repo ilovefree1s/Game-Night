@@ -17,7 +17,7 @@ create table bomb.rooms (
   holder_id     uuid,
   prev_holder_id uuid,
   passes        int not null default 0,
-  explode_at    timestamptz,                     -- secret
+  explode_at    timestamptz,                     -- secret (only told to people who are out)
   phase_ends_at timestamptz,
   bombs         int not null default 1,          -- host option: 1 or 2 bombs at once (back to 1 once 4 or fewer are left)
   wrong_boom    boolean not null default false,  -- host option: get a challenge wrong and it blows up on the spot
@@ -25,7 +25,7 @@ create table bomb.rooms (
   holder2_id    uuid,                            -- the second bomb, null when there is only one
   prev2_id      uuid,
   passes2       int not null default 0,
-  explode2_at   timestamptz,                     -- secret
+  explode2_at   timestamptz,                     -- secret (only told to people who are out)
   got_at        timestamptz,                     -- when the current holder was given the bomb
   seen_at       timestamptz,                     -- when their phone was told about it (null = it hasn't been yet)
   got2_at       timestamptz,
@@ -282,6 +282,9 @@ begin
       'holder_id', rm.holder_id, 'prev_holder_id', rm.prev_holder_id, 'passes', rm.passes,
       'loser_id', rm.loser_id, 'winner_ids', to_jsonb(rm.winner_ids), 'tiebreak', rm.tiebreak,
       'bombs', rm.bombs, 'wrong_boom', rm.wrong_boom, 'why', rm.why, 'holder2_id', rm.holder2_id, 'prev2_id', rm.prev2_id, 'passes2', rm.passes2,
+      -- the clock, told only to people who are out or just watching
+      'blows_at', case when rm.phase = 'play' and not exists (select 1 from bomb.players w where w.id = pid and w.in_game and w.alive) then bomb.ms(rm.explode_at) end,
+      'blows2_at', case when rm.phase = 'play' and rm.explode2_at is not null and not exists (select 1 from bomb.players w where w.id = pid and w.in_game and w.alive) then bomb.ms(rm.explode2_at) end,
       'phase_ends_at', case when rm.phase_ends_at is null then null else bomb.ms(rm.phase_ends_at) end),
     'players', (
       select coalesce(jsonb_agg(jsonb_build_object(

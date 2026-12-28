@@ -1,6 +1,6 @@
 /* Short Fuse: game client.
-   When the bomb goes off is decided by the database (supabase/short-fuse/install.sql) and never sent
-   to any phone, so nobody can find the fuse length by poking at the page. The quick challenges are
+   When the bomb goes off is decided by the database (supabase/short-fuse/install.sql) and only
+   told to people who are out or watching, so nobody still playing can find the fuse length by poking at the page. The quick challenges are
    only a speed bump on the holder's phone: the server alone decides who is holding the bomb. */
 (() => {
   'use strict';
@@ -382,7 +382,7 @@
           <li>A lit bomb lands on <b>one phone</b>. That phone turns red and starts ticking.</li>
           <li>To get rid of it, beat a <b>quick challenge</b>: tap it, cut the right wire, swipe the arrows, stop the needle… and it flies to a <b>random player</b>. Read carefully: some of them are <b>tricks</b>.</li>
           <li>It never goes straight back to whoever gave it to you, unless only two are left.</li>
-          <li>Nobody knows how long the fuse is. Whoever is holding it when it <b>blows</b> is out.</li>
+          <li>Nobody knows how long the fuse is. Whoever is holding it when it <b>blows</b> is out. Once you're out, you can see the clock.</li>
           <li>If the host picks <b>Blows up</b> for wrong answers, one mistake sets it off in your hands, and everyone gets to see what you did.</li>
           <li>With <b>2 bombs</b>, two people play at once. Nobody can hold both, and the first one to blow ends the round. It drops to 1 bomb when 4 or fewer are left.</li>
           <li>Last one standing wins. (Or play a set number of rounds: fewest blow-ups wins. If it's a tie, the tied players keep going: blow up and you're out.)</li>
@@ -494,6 +494,7 @@
     return `<div class="holder"><div class="bombs">${hs.map(() => BOMB('small beat')).join('')}</div>
         <p class="eyebrow">${playing ? (gave ? 'Phew. For now.' : 'Stay ready') : m.in_game ? "You're out" : 'Watching'}</p>
         <h1>${hs.length > 1 ? `${esc(hs[0].nickname)} & ${esc(hs[1].nickname)} have bombs` : `${esc(hs[0].nickname)} has the bomb`}</h1>
+        ${r.blows_at ? `<div class="left">${[[hs[0], r.blows_at], [hs[1], r.blows2_at]].filter(([p, t]) => p && t).map(([p, t]) => `<div>${hs.length > 1 ? `<small>${esc(p.nickname)}</small>` : ''}<b data-blows="${t}">–</b></div>`).join('')}</div><p class="dim">until it blows. Don't tell them!</p>` : ''}
         <p class="dim passes">${passes} pass${passes === 1 ? '' : 'es'} so far</p></div>
       <h3>${knockout() ? 'Still standing' : 'Players'} <span>${knockout() ? alive().length : inGame().length}</span></h3>
       ${roster(inGame(), { cls: (p) => (bombOf(S, p.id) ? 'has-bomb' : scoreCls(p)), mark: (p) => (bombOf(S, p.id) ? '<span class="tag bad">Bomb</span>' : '') + scoreMark(p) })}`;
@@ -707,6 +708,7 @@
     } else lastCount = 0;
     if (r.phase === 'boom' && r.phase_ends_at && r.phase_ends_at - serverNow() <= 0) refresh();
     if (r.phase === 'play') {
+      for (const el of document.querySelectorAll('[data-blows]')) { const t = Math.max(0, el.dataset.blows - serverNow()) / 1000; const v = t.toFixed(1); if (el.textContent !== v) { el.textContent = v; el.classList.toggle('low', t < 5); } }
       const f = Math.min(1, (Date.now() - litAt) / (FUSE_MAX[r.fuse] * 1000));
       const gap = 850 - 620 * f;
       document.body.style.setProperty('--beat', Math.round(gap) + 'ms');

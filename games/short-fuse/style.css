@@ -151,3 +151,6 @@ body.offline::after { content: 'Reconnecting…'; position: fixed; top: calc(8px
 
 .nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .nums .cell { aspect-ratio: auto; height: 138px; line-height: 1; }
+
+/* The bomb's clock, for people who are out */
+.left { display: flex; justify-content: center; gap: 26px; } .left small { display: block; font-size: 14px; } .left b { display: block; min-width: 92px; font-size: 52px; line-height: 1; font-variant-numeric: tabular-nums; color: #ffc53d; } .left b.low { color: #ff6a55; }
