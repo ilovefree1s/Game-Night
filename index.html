@@ -35,11 +35,14 @@
     .pn:active, .pn:focus-visible { z-index: 1; transform: scale(1.05); filter: brightness(1.12); outline: none; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.7); }
 
     /* the switches above the shelf: each lights up its own kind of game (data-kind) by darkening the rest. Both on: either kind stays lit */
-    .only { display: grid; grid-template-columns: 1fr 1fr 1fr; height: 46px; border-bottom: 2px solid #160a04; background: linear-gradient(#3a1e0e, #2a1409); }
+    .only { display: grid; grid-template-columns: 1fr 1fr minmax(auto, 1.25fr); height: 46px; border-bottom: 2px solid #160a04; background: linear-gradient(#3a1e0e, #2a1409); }
     .only button { display: flex; align-items: center; justify-content: center; gap: 9px; padding: 0; border: 0; background: none; color: #ecd3ab; font: 700 16px 'Outfit', sans-serif; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; } .only button + button { border-left: 1.5px solid #160a04; }
     .only i { position: relative; flex: none; width: 50px; height: 28px; border-radius: 999px; border: 2px solid #8a5426; background: #170a04; transition: background 0.15s, border-color 0.15s; }
     .only i::after { content: ''; position: absolute; left: 2px; top: 2px; width: 20px; height: 20px; border-radius: 50%; background: #b98f5c; transition: transform 0.15s, background 0.15s; }
     .only [aria-checked=true] { color: #ffd76a; } .only [aria-checked=true] i { background: #f5ac1d; border-color: #ffe48c; } .only [aria-checked=true] i::after { transform: translateX(22px); background: #fff; }
+    .only .how { display: grid; grid-template-columns: 1fr 1fr; margin: 5px 6px; border-left: 0; border-radius: 12px; border: 2px solid #8a5426; background: #170a04; overflow: hidden; }
+    .only .how button { padding: 0 7px; border: 0; font-size: 15px; color: #8f7250; } .only .how [aria-pressed=true] { background: linear-gradient(#ffd964, #f5ac1d); color: #2a1409; }
+    .only button { white-space: nowrap; } @media (max-width: 372px) { .only > button { gap: 5px; font-size: 14px; } .only > button i { width: 40px; height: 24px; } .only > button i::after { width: 16px; height: 16px; } .only > button[aria-checked=true] i::after { transform: translateX(16px); } .only .how button { font-size: 14px; padding: 0 5px; } }
     .only button:focus-visible { outline: 3px solid #ffd21f; outline-offset: -3px; }
     .only-coop:not(.only-team) .pn[data-db]:not([data-kind~=coop]), .only-team:not(.only-coop) .pn[data-db]:not([data-kind~=team]), .only-coop.only-team .pn[data-db]:not([data-kind]) { filter: brightness(0.38) saturate(0.7); }
 
@@ -135,13 +138,13 @@
     <header class="top">
       <button class="hello" id="hello" type="button" hidden></button>
       <!-- Version: scripts/bump-version.mjs bumps this every time the site changes, so everyone can tell they have the latest. -->
-      <span class="version" aria-label="Version 2.83">v2.83</span>
+      <span class="version" aria-label="Version 2.84">v2.84</span>
       <button class="gear" id="open-settings" type="button" aria-label="Settings">⚙</button>
     </header>
     <div class="only" role="group" aria-label="Light up">
       <button type="button" role="switch" data-only="coop" aria-checked="false">Co-op<i aria-hidden="true"></i></button>
       <button type="button" role="switch" data-only="team" aria-checked="false">Teams<i aria-hidden="true"></i></button>
-      <button type="button" role="switch" data-long aria-checked="false" aria-label="Scroll down through the shelves instead of swiping">Scroll<i aria-hidden="true"></i></button>
+      <div class="how" role="group" aria-label="How to see more games"><button type="button" data-long="0" aria-pressed="true">Swipe</button><button type="button" data-long="1" aria-pressed="false">Scroll</button></div>
     </div>
     <!-- The games: one picture of a shelf (images/home-shelf.webp) with a real button over every box. Players are typed on top.
          data-db is the game's name in the database, data-max its biggest table: JOIN A LOBBY uses both to look for open lobbies.
@@ -225,13 +228,13 @@
     </div>
   </div>
 
-  <script src="shared/config.js?v=2.83"></script>
-  <script src="shared/audio.js?v=2.83" data-song="curious-motif.mp3"></script>
-  <script src="shared/faces.js?v=2.83"></script>
-  <script src="shared/update.js?v=2.83"></script>
-  <script src="shared/trophies.js?v=2.83"></script>
-  <script src="shared/arrange.js?v=2.83"></script>
-  <script src="shared/party.js?v=2.83"></script>
+  <script src="shared/config.js?v=2.84"></script>
+  <script src="shared/audio.js?v=2.84" data-song="curious-motif.mp3"></script>
+  <script src="shared/faces.js?v=2.84"></script>
+  <script src="shared/update.js?v=2.84"></script>
+  <script src="shared/trophies.js?v=2.84"></script>
+  <script src="shared/arrange.js?v=2.84"></script>
+  <script src="shared/party.js?v=2.84"></script>
   <script>
     // The Co-op and Teams switches: remembered on this phone. The darkened games still open.
     document.querySelectorAll('[data-only]').forEach((b) => {

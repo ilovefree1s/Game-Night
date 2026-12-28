@@ -2,7 +2,7 @@
    Swipe between shelves, tap a sign to name it, put up as many as eight. Hold a box until it lifts, drag it to any cubby on
    any shelf (hold it at the edge of the screen to flip to the next shelf) and it stays exactly there, gaps and all. Drop it on
    another box and the two trade places. Everything is saved on this phone only, and a quick tap still opens the game.
-   The Scroll switch stacks the shelves on top of each other instead, for anyone who'd rather scroll down than swipe.
+   Swipe / Scroll at the top: Scroll stacks the shelves on top of each other instead, for anyone who'd rather scroll down than swipe.
    A box added to the page later goes in the first empty cubby. */
 (() => {
   'use strict';
@@ -231,8 +231,8 @@
   reset.addEventListener('click', () => { if (!reset.dataset.sure) { reset.dataset.sure = '1'; reset.textContent = 'Tap again. This clears all your shelves'; setTimeout(() => { delete reset.dataset.sure; reset.textContent = 'Put my shelves back to normal'; }, 4000); return; } state = standard(); save(); render(); tidy(); go(0, false); settings.hidden = true; });
   reset.hidden = !custom();
   render(); tidy();
-  const sw = document.querySelector('[data-long]'); const paintSw = () => { if (sw) sw.setAttribute('aria-checked', String(long)); }; paintSw();
-  if (sw) sw.addEventListener('click', () => { const at = current; long = !long; put(LONG, long ? '1' : null); root.classList.toggle('long', long); paintSw(); render(); current = at; if (long) { track.style.transform = 'none'; if (at) go(at, false); } else { scrollTo({ top: 0, behavior: 'instant' }); current = -1; go(at, false); } drawDots(); });
+  const sws = [...document.querySelectorAll('[data-long]')]; const paintSw = () => sws.forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.long === '1') === long))); paintSw();
+  for (const b of sws) b.addEventListener('click', () => { if ((b.dataset.long === '1') === long) return; const at = current; long = !long; put(LONG, long ? '1' : null); root.classList.toggle('long', long); paintSw(); render(); current = at; if (long) { track.style.transform = 'none'; if (at) go(at, false); } else { scrollTo({ top: 0, behavior: 'instant' }); current = -1; go(at, false); } drawDots(); });
   let posAt = 0; addEventListener('scroll', () => {          // the dot for the shelf you're looking at, and where to come back to after a game
     if (!long || drag) return; const line = innerHeight * 0.4; const at = pages.findIndex((p) => line < bottomOf(p)); const now = at < 0 ? count() - 1 : at; if (now !== current) { current = now; drawDots(); }
     clearTimeout(posAt); posAt = setTimeout(() => { try { sessionStorage.setItem(POS, String(Math.round(scrollY))); sessionStorage.setItem(AT, String(current)); } catch { /* fine */ } }, 150);
