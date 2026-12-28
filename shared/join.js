@@ -4,9 +4,10 @@
    opens, nothing is pressed (it never creates a lobby) and the game's first screen is there as usual. */
 (() => {
   'use strict';
-  if (location.hash !== '#join') return;
+  const follow = location.hash === '#follow';      // following the host over from another game (shared/say.js)
+  if (location.hash !== '#join' && !follow) return;
   history.replaceState(null, '', location.pathname + location.search);      // a refresh later on must not join again
-  const until = Date.now() + 8000;
+  const until = Date.now() + (follow ? 20000 : 8000);
   const timer = setInterval(() => {
     const btn = document.querySelector('#main-btn'); const name = document.querySelector('#nick-in');
     if (Date.now() > until) { clearInterval(timer); return; }

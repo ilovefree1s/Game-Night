@@ -66,12 +66,48 @@ begin
   return (select coalesce(jsonb_agg(who order by at), '[]'::jsonb) from gnsay.ready where room_id = p_rid);
 end $$;
 
+-- ---------------------------------------------------------------- the host brings everybody to the next game
+-- While to_code is empty the host is still picking. Everyone in the old lobby reads this row and follows.
+create table if not exists gnsay.moves (
+  room_id uuid primary key,
+  who     uuid not null,
+  name    text not null,
+  to_slug text,                                -- the new game's folder, like short-fuse
+  to_name text,
+  at      timestamptz not null default clock_timestamp()
+);
+
+-- p_step: pick = I'm choosing, stay = never mind, go = here it is (p_to and p_to_code are a lobby the caller is already in).
+create or replace function public.gnsay_move(p_game text, p_code text, p_token uuid, p_step text, p_to text default null, p_to_code text default null, p_to_token uuid default null, p_slug text default null, p_name text default null) returns jsonb
+language plpgsql security definer set search_path = gnsay, public, pg_temp as $$
+declare m record; h uuid; mine boolean;
+begin
+  m := gnsay.me(p_game, p_code, p_token);
+  mine := exists (select 1 from gnsay.moves where room_id = m.rid and who = m.pid);
+  if p_step = 'pick' then
+    execute format('select host_id from %I.rooms where id = $1', p_game) into h using m.rid;
+    if h is distinct from m.pid then raise exception 'Only the host can pick the next game.'; end if;
+    delete from gnsay.moves where room_id = m.rid or at < now() - interval '1 hour';
+    insert into gnsay.moves (room_id, who, name) values (m.rid, m.pid, m.nm);
+  elsif p_step = 'stay' then
+    delete from gnsay.moves where room_id = m.rid and who = m.pid;
+  elsif p_step = 'go' and mine then
+    perform gnsay.me(p_to, p_to_code, p_to_token);
+    if coalesce(p_slug, '') !~ '^[a-z0-9-]{2,30}$' then raise exception 'Unknown game.'; end if;
+    update gnsay.moves set to_slug = p_slug, to_name = left(coalesce(p_name, 'the next game'), 40), at = clock_timestamp() where room_id = m.rid;
+  else raise exception 'That move is over.'; end if;
+  insert into public.gnsay_pings (room_id, version) values (m.rid, 1) on conflict (room_id) do update set version = public.gnsay_pings.version + 1;
+  return jsonb_build_object('ok', true);
+end $$;
+
 -- Who's ready, and who has left (some games keep a leaver on the scoreboard, so the phones can't tell by themselves).
 create or replace function gnsay.extra(p_game text, p_rid uuid) returns jsonb language plpgsql as $$
 declare g jsonb;
 begin
   execute format('select coalesce(jsonb_agg(id), ''[]''::jsonb) from %I.players where room_id = $1 and has_left', p_game) into g using p_rid;
-  return jsonb_build_object('ready', gnsay.ready_list(p_game, p_rid), 'left', g);
+  return jsonb_build_object('ready', gnsay.ready_list(p_game, p_rid), 'left', g, 'move',
+    (select jsonb_build_object('id', at, 'who', who, 'name', name, 'slug', to_slug, 'game', to_name) from gnsay.moves
+      where room_id = p_rid and at > now() - case when to_slug is null then interval '5 minutes' else interval '10 minutes' end));
 end $$;
 
 -- "Justin has left the table", in every game. It must never get in the way of leaving, so any trouble here is ignored.
@@ -134,7 +170,7 @@ end $$;
 do $$
 declare f text;
 begin
-  foreach f in array array['public.gnsay_ready(text,text,uuid,boolean)', 'public.gnsay_get(text,text,uuid,bigint)', 'public.gnsay_send(text,text,uuid,text,text,bigint)'] loop
+  foreach f in array array['public.gnsay_ready(text,text,uuid,boolean)', 'public.gnsay_move(text,text,uuid,text,text,text,uuid,text,text)', 'public.gnsay_get(text,text,uuid,bigint)', 'public.gnsay_send(text,text,uuid,text,text,bigint)'] loop
     execute format('revoke all on function %s from public', f);
     if exists (select 1 from pg_roles where rolname = 'anon') then execute format('grant execute on function %s to anon', f); end if;
     if exists (select 1 from pg_roles where rolname = 'authenticated') then execute format('grant execute on function %s to authenticated', f); end if;

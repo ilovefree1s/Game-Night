@@ -3,6 +3,8 @@
    - In a lobby or on an end screen: a chat box under the page, and a speech-bubble button at the top that jumps to it.
    - In a lobby or after a game: "Justin has left the table" when somebody goes.
    - After a game: a Ready button for everyone. Once everybody's ready, the host's phone starts the next one by itself.
+   - Between games the host can pick a new game for everyone (the home page half is shared/party.js). When he opens a
+     lobby there, everybody else's phone counts down and follows him in, unless they tap Stay here.
    - During a game: a smiley at the top. Pick a face and it floats up on everyone's phone with your picture and name,
      wherever on the screen it covers the least.
    - One Mind is played in silence, so there are no emotes while its cards are out.
@@ -61,6 +63,11 @@
     #gn-ready { box-sizing: border-box; width: calc(100% - 32px); max-width: 488px; margin: 6px auto 0; padding: 11px 12px 12px; border-radius: 18px; border: 2px solid #58b858; background: rgba(24, 10, 3, 0.78); color: #fff3dc; font: 600 16px/1.3 'Outfit', system-ui, sans-serif; text-align: center; text-shadow: none; } #gn-ready[hidden] { display: none; } #gn-ready * { box-sizing: border-box; }
     #gn-ready .gr-p { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 0 0 10px; } #gn-ready .gr-p span.gr { display: flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border-radius: 18px; background: rgba(255, 255, 255, 0.09); border: 1.5px solid transparent; opacity: 0.6; font-size: 14px; } #gn-ready .gr-p span.gr.on { opacity: 1; border-color: #58b858; background: rgba(88, 184, 88, 0.26); }
     #gn-ready button { width: 100%; min-height: 50px; margin: 0; padding: 11px; border-radius: 14px; border: 2px solid #14542a; background: linear-gradient(#58b858, #23783a); color: #fff; font: 400 20px/1.2 'Bree Serif', 'Outfit', serif; text-shadow: none; text-transform: none; letter-spacing: 0; box-shadow: 0 4px 0 #14542a; cursor: pointer; touch-action: manipulation; } #gn-ready button.on { background: rgba(24, 10, 3, 0.7); border-color: #58b858; color: #a6e58e; box-shadow: none; } #gn-ready p { margin: 0 0 9px; }
+    #gn-move { box-sizing: border-box; width: calc(100% - 32px); max-width: 488px; margin: 10px auto 0; color: #fff3dc; font: 600 16px/1.3 'Outfit', system-ui, sans-serif; text-align: center; text-shadow: none; } #gn-move[hidden] { display: none; } #gn-move p { margin: 0; padding: 14px; border-radius: 18px; border: 2px solid #ffc53d; background: rgba(24, 10, 3, 0.85); }
+    #gn-move button, #gn-follow button { box-sizing: border-box; width: 100%; min-height: 50px; margin: 0; padding: 11px; border-radius: 14px; border: 2px solid #ffc53d; background: rgba(24, 10, 3, 0.78); color: #ffc53d; font: 400 19px/1.2 'Bree Serif', 'Outfit', serif; text-shadow: none; text-transform: none; letter-spacing: 0; box-shadow: none; cursor: pointer; touch-action: manipulation; }
+    #gn-move p + button { margin-top: 8px; } #gn-move button.main, #gn-follow button.main { border-color: #8a4e0a; background: linear-gradient(#ffe48c, #eba020); color: #3a1804; }
+    #gn-follow { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 20px; background: rgba(10, 4, 0, 0.82); } #gn-follow > div { box-sizing: border-box; width: 100%; max-width: 340px; display: grid; justify-items: center; gap: 12px; padding: 24px 18px 18px; border-radius: 24px; border: 3px solid #ffc53d; background: #2a1409; color: #fff3dc; font: 600 17px/1.35 'Outfit', system-ui, sans-serif; text-align: center; text-shadow: none; }
+    #gn-follow .gn-av { width: 84px; height: 84px; border: 3px solid #ffc53d; font-size: 36px; } #gn-follow h2 { margin: 0; color: #fff3dc; font: 400 28px/1.15 'Bree Serif', 'Outfit', serif; text-shadow: none; text-transform: none; letter-spacing: 0; } #gn-follow b { font-size: 60px; line-height: 1; color: #ffc53d; } #gn-follow p { margin: 0; }
     #gn-say .gs-er { margin: 6px 0 0; color: #ffb3a6; font-size: 14px; } #gn-say .gs-er:empty { display: none; }
     @media (prefers-reduced-motion: reduce) { .gn-pop { animation-name: gn-still !important; animation-duration: 3.2s !important; } @keyframes gn-still { 0%, 90% { opacity: 1; } 100% { opacity: 0; } } }`;
   document.head.appendChild(css);
@@ -74,6 +81,7 @@
   (document.querySelector('#app') || document.body.lastElementChild).after(box); document.body.append(tray);
   const $ = (s) => box.querySelector(s);
   const strip = make('section', 'gn-ready', ''); strip.hidden = true; strip.setAttribute('aria-live', 'polite'); box.before(strip);
+  const mv = make('section', 'gn-move', ''); mv.hidden = true; mv.setAttribute('aria-live', 'polite'); box.before(mv);
 
   // ------------------------------------------------------------------ talking to the server
   let G = null; let last = -1; let lines = []; let unread = 0; let waitUntil = 0; let live = false; let channel = null; let busy = false; let again = false;
@@ -103,7 +111,7 @@
       else if (l.kind === 'c') { lines.push(l); chat = true; if (!first && l.who !== G.me) unread++; }
       else if (!first && l.who !== G.me) show(l.name, l.body);
     }
-    if (r.left) left = r.left;
+    if (r.left) left = r.left; if ('move' in r) { move = r.move; mv.dataset.ok = '1'; }
     if (r.ready) { ready = r.ready; strip.dataset.ok = '1'; }
     last = Math.max(last, r.last); if (lines.length > 80) lines = lines.slice(-80);
     if (chat) draw(); if (seen()) unread = 0; paint();
@@ -123,10 +131,10 @@
   const checkSoon = () => setTimeout(check, 300);
   window.GNSay = (game, state, token) => {
     const r = state.room; const fresh = !G || G.room !== r.id;
-    if (fresh) { last = -1; lines = []; unread = 0; ready = []; left = []; draw(); } else if (G.phase !== phaseOf(game, r)) { ready = []; checkSoon(); }
+    if (fresh) { last = -1; lines = []; unread = 0; ready = []; left = []; move = null; unfollow(); draw(); } else if (G.phase !== phaseOf(game, r)) { ready = []; checkSoon(); }
     G = { game, room: r.id, code: r.code, token, me: state.me, phase: phaseOf(game, r), host: r.host_id, people: (state.players || []).filter((p) => !p.gone && !p.has_left && !p.is_bot && !p.left && p.connected !== false), names: Object.fromEntries((state.players || []).map((p) => [p.id, p.nickname])) };
     if (fresh) { listen(); check(); }
-    paint();
+    arrived(); paint();
   };
 
   // ------------------------------------------------------------------ what shows
@@ -138,7 +146,7 @@
   const ended = () => between() && G.phase !== 'lobby' && !!strip.dataset.ok && here().length > 1;
   const isReady = (id) => (id === G.me && mine !== null ? mine : ready.includes(id));
   function paintReady() {
-    const on = ended(); if (!on) { if (!strip.hidden) { strip.hidden = true; mine = null; } return; }
+    const on = ended() && !move; if (!on) { if (!strip.hidden) { strip.hidden = true; mine = null; } return; }
     const list = here(); const n = list.filter((p) => isReady(p.id)).length; const all = n === list.length; const me = isReady(G.me); const host = G.names[G.host];
     const html = `<p>${all ? 'Everybody’s ready. Here we go!' : n ? `<b>${n} of ${list.length}</b> ready for another` : 'Up for another one?'}</p><div class="gr-p">${list.map((p) => `<span class="gr ${isReady(p.id) ? 'on' : ''}">${photo(p.nickname)}${esc(p.id === G.me ? 'You' : p.nickname)}${isReady(p.id) ? ' ✓' : ''}</span>`).join('')}</div>${all ? '' : `<button type="button" class="${me ? 'on' : ''}">${me ? '✓ You’re ready (tap to undo)' : 'I’m ready!'}</button>`}`;
     if (strip.dataset.h !== html) { strip.dataset.h = html; strip.innerHTML = html; } strip.hidden = false;
@@ -156,10 +164,54 @@
     if (lobby || b.dataset.act === 'start') goAt = 0; else goAt = Date.now() + 1200; b.click();
   }, 300);
 
+  // ------------------------------------------------------------------ the host brings everybody to the next game
+  // gn_party on the host's phone remembers which lobby he's bringing people from.
+  const P = { get() { try { return JSON.parse(localStorage.getItem('gn_party')); } catch { return null; } }, set(v) { try { v ? localStorage.setItem('gn_party', JSON.stringify(v)) : localStorage.removeItem('gn_party'); } catch { /* private mode */ } } };
+  const slug = (location.pathname.match(/games\/([^/]+)/) || [])[1]; const dev = LOCAL ? '?dev' : '';
+  const dropCode = (game) => { try { localStorage.removeItem(game + '_code'); } catch { /* private mode */ } };
+  let move = null; let stay = null; let following = null; let telling = false; let retryAt = 0;
+  // The host just got into a lobby in another game: tell the old one. Back in the old lobby: call it off.
+  async function arrived() {
+    const p = P.get(); if (!p || !p.code || telling || Date.now() < retryAt || !G) return;
+    if (p.game === G.game && p.code === G.code) { if (!p.leaveAt) rpc('gnsay_move', { p_game: p.game, p_code: p.code, p_token: p.token, p_step: 'stay' }).then(check).catch(() => {}); P.set(null); return; }
+    if (p.leaveAt || G.phase !== 'lobby') return; if (Date.now() - p.at > 300000) { P.set(null); return; }
+    telling = true; const to = { p_to: G.game, p_to_code: G.code, p_to_token: G.token, p_slug: slug, p_name: p.picked === G.game && p.name ? p.name : document.title.split(' · ')[0] };
+    try { await rpc('gnsay_move', { p_game: p.game, p_code: p.code, p_token: p.token, p_step: 'go', ...to }); dropCode(p.game); P.set({ ...p, leaveAt: Date.now() + (['auc', 'fb'].includes(p.game) ? 90000 : 25000) }); }      // he stays on the old list a moment: some games close when the host goes
+    catch (e) { if (e.code || LOCAL) P.set(null); else retryAt = Date.now() + 3000; } finally { telling = false; }
+  }
+  const leaveOld = (p) => rpc(p.game + '_leave_room', { p_code: p.code, p_token: p.token }).catch(() => {});
+  setInterval(() => { const p = P.get(); if (p && p.leaveAt && Date.now() > p.leaveAt) { P.set(null); leaveOld(p); } else if (p && !p.leaveAt) arrived(); }, 1000);
+
+  function paintMove() {
+    const host = G && G.me === G.host; const on = !!mv.dataset.ok && between(); let html = '';
+    if (on && move && move.who !== G.me) html = !move.slug ? `<p>${esc(move.name)} is picking the next game…</p>` : `<p>${esc(move.name)} is in ${esc(move.game)}.</p><button type="button" class="main" data-m="go">Join them</button>`;
+    else if (on && host && here().length > 1) html = '<button type="button" data-m="pick">Pick a new game for everyone</button>';
+    if (mv.dataset.h !== html) { mv.dataset.h = html; mv.innerHTML = html; } mv.hidden = !html;
+    if (on && move && move.slug && move.who !== G.me && stay !== move.id && !following) follow(); else if (following && (!on || !move || !move.slug)) unfollow();
+  }
+  mv.addEventListener('click', async (ev) => {
+    ev.stopPropagation(); const b = ev.target.closest('button'); if (!b || !G) return; if (b.dataset.m === 'go') { jump(); return; }
+    b.disabled = true; const old = P.get(); if (old && old.leaveAt) leaveOld(old);
+    try { await rpc('gnsay_move', { p_game: G.game, p_code: G.code, p_token: G.token, p_step: 'pick' }); P.set({ game: G.game, code: G.code, token: G.token, slug, n: here().length, at: Date.now() }); telling = true; location.href = '../../' + dev; }
+    catch (e) { b.disabled = false; $('.gs-er').textContent = e.message; }
+  });
+  function unfollow() { if (following) { clearInterval(following.t); following.el.remove(); following = null; } }
+  function follow() {
+    let n = 3; const el = make('div', 'gn-follow', `<div role="alertdialog" aria-label="Next game">${photo(move.name)}<h2>${esc(move.name)} is taking everyone to ${esc(move.game)}</h2><b>3</b><button type="button" class="main">Go now</button><button type="button">Stay here</button></div>`);
+    const id = move.id; const [go, no] = el.querySelectorAll('button'); go.onclick = jump; no.onclick = () => { stay = id; unfollow(); };
+    for (const t of ['pointerdown', 'pointerup', 'click', 'touchstart', 'touchend', 'touchmove', 'keydown']) el.addEventListener(t, (ev) => ev.stopPropagation());
+    document.body.append(el); following = { el, t: setInterval(() => { if (document.hidden) return; n -= 1; if (n <= 0) jump(); else el.querySelector('b').textContent = n; }, 1000) };
+  }
+  let jumping = false; addEventListener('pageshow', (ev) => { if (ev.persisted) { telling = false; jumping = false; unfollow(); check(); } });      // came back with the back button
+  async function jump() {
+    if (jumping || !move || !move.slug) return; jumping = true; const to = move.slug; if (following) clearInterval(following.t);
+    const old = { game: G.game, code: G.code, token: G.token }; await Promise.race([leaveOld(old), new Promise((ok) => setTimeout(ok, 1500))]); dropCode(old.game); location.href = `../${to}/${dev}#follow`;
+  }
+
   const playing = () => !!G && !off && document.body.dataset.phase !== 'menu' && !between() && !inPhase(SILENT) && G.phase !== 'closed';
   const seen = () => { if (box.hidden) return false; const b = $('form').getBoundingClientRect(); return b.top < innerHeight - 20 && b.bottom > 0; };
   function paint() {
-    paintReady(); const chat = between(); const play = playing();
+    paintReady(); paintMove(); const chat = between(); const play = playing();
     if (box.hidden === chat) { box.hidden = !chat; document.body.classList.toggle('gn-between', chat); if (chat) { const ls = $('.gs-ls'); ls.scrollTop = ls.scrollHeight; } else if (box.contains(document.activeElement)) document.activeElement.blur(); }
     if (!play) tray.hidden = true;
     let btn = document.querySelector('#app .gn-say-btn');
@@ -235,7 +287,7 @@
   field.addEventListener('focus', () => { if (touch.matches) box.classList.add('gs-typing'); settle.forEach(clearTimeout); settle = [80, 300, 600, 1000, 1600].map((t) => setTimeout(clear, t)); });
   field.addEventListener('blur', () => { settle.forEach(clearTimeout); settle = [setTimeout(() => { if (document.activeElement !== field) box.classList.remove('gs-typing'); }, 350)]; });
   field.addEventListener('input', clear); if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { clear(); setTimeout(clear, 120); });
-  for (const el of [box, tray, strip]) for (const t of ['pointerdown', 'pointerup', 'keydown', 'keyup', 'keypress', 'input', 'touchstart']) el.addEventListener(t, (ev) => ev.stopPropagation(), { passive: true });
+  for (const el of [box, tray, strip, mv]) for (const t of ['pointerdown', 'pointerup', 'keydown', 'keyup', 'keypress', 'input', 'touchstart']) el.addEventListener(t, (ev) => ev.stopPropagation(), { passive: true });
   for (const el of [box, tray]) el.addEventListener('click', (ev) => { ev.stopPropagation(); const b = ev.target.closest('[data-e]'); if (b) emote(b.dataset.e); });
   document.addEventListener('pointerdown', (ev) => {
     if (ev.target.closest('.gn-say-btn')) { ev.stopPropagation(); return; }
