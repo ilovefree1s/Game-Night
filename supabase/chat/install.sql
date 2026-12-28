@@ -31,7 +31,7 @@ end $$;
 
 create or replace function gnsay.me(p_game text, p_code text, p_token uuid, out rid uuid, out pid uuid, out nm text) language plpgsql as $$
 begin
-  if p_game <> all (array['ou','insync','walls','wolf','fakeit','bomb','wrongq','dpath','inkc','szero','auc','fb','crew','link','snap','dial','said','tale','draw','race','screw','scram','ball','stick']) then
+  if p_game <> all (array['ou','insync','walls','wolf','fakeit','bomb','wrongq','dpath','inkc','szero','auc','fb','crew','link','snap','dial','said','tale','draw','race','screw','scram','ball','stick','fill']) then
     raise exception 'Unknown game.';
   end if;
   execute format('select r.id, p.id, p.nickname from %1$I.rooms r join %1$I.players p on p.room_id = r.id where r.code = upper(btrim($1)) and p.token = $2 and not p.has_left', p_game)

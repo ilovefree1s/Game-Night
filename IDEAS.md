@@ -31,8 +31,7 @@ Co-op WORD games for playing apart, all on at the same time (what Justin actuall
 
 - **Split Keys**: The keyboard is split up between everybody's phones. A clue shows up and the team has to type the answer together, each person hitting only their own letters.
 - **Four of a Kind**: 16 words, four hidden groups of four. Everybody picks in secret, then all the picks show at once. Four mistakes and it's over.
-- **Fill It In**: A hidden phrase. Everyone picks a letter in secret at the same time; wrong letters cost the team.
 - **Crossed Words**: One crossword everybody fills in live, against the clock.
 - **Ballgle team mode**: Same tray, one shared list, and a number of words to reach before time runs out.
 
-Built already: **Dial It In**, **Who Said It** and **Tall Tale** (December 26, 2026), **Draw N Guess**, **Photo Finish**, **Loose Screw**, **Scrambled**, **Ballgle** and **Sticky Fingers** (December 27, 2026).
+Built already: **Dial It In**, **Who Said It** and **Tall Tale** (December 26, 2026), **Draw N Guess**, **Photo Finish**, **Loose Screw**, **Scrambled**, **Ballgle**, **Sticky Fingers** and **Fill It In** (December 27, 2026).
