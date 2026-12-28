@@ -86,7 +86,7 @@ do $go$
 declare r record;
 begin
   for r in select * from (values ('ou','final'), ('insync','won,lost'), ('walls','done'), ('wolf','over'), ('fakeit','result'), ('bomb','over'), ('wrongq','result'), ('dpath','over'), ('szero','over'),
-      ('auc','done'), ('fb','done'), ('crew','done'), ('link','done'), ('snap','over'), ('dial','over'), ('said','over'), ('tale','over'), ('draw','over'), ('race','over'), ('screw','over'), ('scram','over'), ('ball','over'), ('stick','over'), ('dead','over')) v(s, ends) loop
+      ('auc','done'), ('fb','done'), ('crew','done'), ('link','done'), ('snap','over'), ('dial','over'), ('said','over'), ('tale','over'), ('draw','over'), ('race','over'), ('screw','over'), ('scram','over'), ('ball','over'), ('stick','over'), ('dead','over'), ('euch','over')) v(s, ends) loop
     continue when to_regclass(r.s || '.rooms') is null;
     execute format('drop trigger if exists gn_ended on %I.rooms', r.s);
     execute format('create constraint trigger gn_ended after update of phase on %I.rooms deferrable initially deferred for each row

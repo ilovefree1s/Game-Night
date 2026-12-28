@@ -32,5 +32,5 @@ Co-op WORD games for playing apart, all on at the same time (what Justin actuall
 - **Crossed Words**: One crossword everybody fills in live, against the clock.
 - **Ballgle team mode**: Same tray, one shared list, and a number of words to reach before time runs out.
 
-Built already: **Dial It In**, **Who Said It** and **Tall Tale** (December 26, 2026), **Draw N Guess**, **Photo Finish**, **Loose Screw**, **Scrambled**, **Ballgle**, **Sticky Fingers**, **Fill It In**, **Split Keys** and **Dead Weight** (December 27, 2026).
+Built already: **Dial It In**, **Who Said It** and **Tall Tale** (December 26, 2026), **Draw N Guess**, **Photo Finish**, **Loose Screw**, **Scrambled**, **Ballgle**, **Sticky Fingers**, **Fill It In**, **Split Keys**, **Dead Weight** and **Euchre** (December 27, 2026).
 
