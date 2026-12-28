@@ -34,7 +34,7 @@ revoke all on schema gnhost from public;
 do $keep$
 declare s text; d text; old_line text; new_line text; n int := 0;
 begin
-  foreach s in array array['ou','insync','walls','wolf','fakeit','bomb','wrongq','dpath','inkc','szero','auc','fb','crew','link','snap','dial','said','tale','draw','race','screw','scram','ball','stick','fill','skey'] loop
+  foreach s in array array['ou','insync','walls','wolf','fakeit','bomb','wrongq','dpath','inkc','szero','auc','fb','crew','link','snap','dial','said','tale','draw','race','screw','scram','ball','stick','fill','skey','dead'] loop
     continue when to_regclass(s || '.rooms') is null or to_regclass(s || '.players') is null;
     d := null;
     select pg_get_functiondef(p.oid) into d from pg_proc p join pg_namespace x on x.oid = p.pronamespace

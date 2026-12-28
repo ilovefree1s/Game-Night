@@ -34,3 +34,5 @@ Co-op WORD games for playing apart, all on at the same time (what Justin actuall
 - **Ballgle team mode**: Same tray, one shared list, and a number of words to reach before time runs out.
 
 Built already: **Dial It In**, **Who Said It** and **Tall Tale** (December 26, 2026), **Draw N Guess**, **Photo Finish**, **Loose Screw**, **Scrambled**, **Ballgle**, **Sticky Fingers**, **Fill It In** and **Split Keys** (December 27, 2026).
+
+**Dead Weight** (pictures shown December 27, 2026, waiting for a yes): trivia with a shared money chain. Bank it or risk it on your turn, then everyone votes somebody out of the balloon each round. Voted-off players play on as ghosts, the best one gets back in before the last round, and the last two go head to head for the bank.
