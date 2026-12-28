@@ -645,6 +645,23 @@ begin
   return walls.state(a.rid, a.pid);
 end $$;
 
+-- Give up: only when everyone else still playing is a computer. The one closest to its line wins.
+create or replace function public.walls_give_up(p_code text, p_token uuid) returns jsonb
+language plpgsql security definer set search_path = walls, public, pg_temp as $$
+declare a record; rm walls.rooms; w uuid;
+begin
+  a := walls.auth(p_code, p_token);
+  select * into rm from walls.rooms where id = a.rid for update;
+  if rm.phase <> 'play' or not exists (select 1 from walls.players where id = a.pid and playing) then return walls.state(a.rid, a.pid); end if;
+  if exists (select 1 from walls.players where room_id = a.rid and playing and not has_left and not is_bot and id <> a.pid) then raise exception 'You can only give up against computer players.'; end if;
+  select id into w from walls.players where room_id = a.rid and playing and is_bot
+   order by case goal when 'r0' then r when 'r8' then 8 - r when 'c0' then c else 8 - c end, turn_order limit 1;
+  perform walls.say(a.rid, jsonb_build_object('type', 'quit', 'player_id', a.pid));
+  update walls.rooms set phase = 'done', winner_id = w, turn_id = null, turn_ends_at = null where id = a.rid;
+  perform walls.bump(a.rid);
+  return walls.state(a.rid, a.pid);
+end $$;
+
 -- ---------------------------------------------------------------- permissions
 do $$
 declare f text;

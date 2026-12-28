@@ -136,3 +136,4 @@ body.offline::after { content: 'Reconnecting…'; position: fixed; top: calc(8px
 .tag.lvl { background: rgba(255, 255, 255, 0.12); color: var(--dim); text-transform: capitalize; }
 .players .x { flex: none; width: 28px; height: 28px; border-radius: 50%; background: rgba(255, 255, 255, 0.08); color: var(--dim); font-size: 13px; }
 .screen-lobby .players { grid-template-columns: 1fr; }
+#r-quit { display: grid; justify-items: center; } #r-quit:empty { display: none; } #r-quit .link { min-height: 44px; padding: 8px 18px; font-size: 16px; } #r-controls:has(+ #r-quit:not(:empty)) { min-height: 92px; }

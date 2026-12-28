@@ -326,7 +326,7 @@
     const r = S.room;
     if (r.phase === 'done') {
       const w = player(r.winner_id);
-      return `<div class="status done" style="--c:${COLORS[w.slot % 4]}">${r.winner_id === S.me ? '🏆 You win!' : `🏆 ${esc(w.nickname)} wins!`}</div>`;
+      return `<div class="status done" style="--c:${COLORS[w.slot % 4]}">${r.winner_id === S.me ? '🏆 You win!' : `🏆 ${esc(w.nickname)} wins!`}${S.event && S.event.type === 'quit' ? `<small>${S.event.player_id === S.me ? 'You' : esc(player(S.event.player_id).nickname)} gave up.</small>` : ''}</div>`;
     }
     const t = player(r.turn_id); const ev = S.event;
     const note = ev && ev.type === 'skip' ? `<small>${esc(player(ev.player_id).nickname)}'s turn was skipped.</small>`
@@ -335,6 +335,8 @@
       ${myTurn() ? 'Your turn' : t.is_bot ? `🤖 ${esc(t.nickname)} is thinking…` : `${esc(t.nickname)}'s turn`}${r.turn_ends_at ? ' · <b id="turn-clock"></b>' : ''}${note}</div>`;
   }
 
+  // Against nothing but computer players, there's no need to play out a lost game.
+  const canQuit = () => S.room.phase === 'play' && !!(me() || {}).playing && pawns().every((p) => p.is_bot || p.id === S.me);
   function controlsHtml() {
     const r = S.room; const mine = me() || {};
     if (r.phase === 'done') {
@@ -404,12 +406,13 @@
         : `<p class="dim center">Waiting for <b>${esc(player(r.host_id).nickname)}</b> to start…</p>`}`);
       return;
     }
-    screen('game', '<div id="r-top"></div><section class="game"><div id="r-status"></div><div id="r-players"></div><div id="r-board"></div><div id="r-controls"></div></section>');
+    screen('game', '<div id="r-top"></div><section class="game"><div id="r-status"></div><div id="r-players"></div><div id="r-board"></div><div id="r-controls"></div><div id="r-quit"></div></section>');
     patch('r-top', topbar());
     patch('r-status', statusHtml());
     patch('r-players', playersHtml());
     patch('r-board', boardSvg());
     patch('r-controls', controlsHtml());
+    patch('r-quit', canQuit() ? '<button class="link" data-act="quit">Give up</button>' : '');
     driveBots();
   }
 
@@ -490,6 +493,10 @@
         } catch { /* share sheet dismissed */ }
         break;
       }
+      case 'quit':
+        if (d.sure) act('walls_give_up', {}, b);
+        else { sfx.tap(); d.sure = '1'; b.textContent = 'Tap again to give up'; setTimeout(() => { if (b.isConnected) { delete d.sure; b.textContent = 'Give up'; } }, 3000); }
+        break;
       case 'leave':
         if (d.sure) { rpc('walls_leave_room', { p_code: code, p_token: token }).catch(() => {}); leaveLocal(); }
         else { d.sure = '1'; b.textContent = 'Leave?'; b.classList.add('danger'); setTimeout(() => { if (b.isConnected) { delete d.sure; b.textContent = '✕'; b.classList.remove('danger'); } }, 2500); }
