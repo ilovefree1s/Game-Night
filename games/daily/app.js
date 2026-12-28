@@ -1,4 +1,5 @@
 /* The daily word games: Pile Up, Today's Tray, Use Em Up and Five Racks (?g=pile | tray | use | racks).
+   With no ?g it's their shelf: the four boxes, with today's high score under each one.
    Everybody gets the same letters all day, made here from the date, and new ones come at midnight Eastern. No lobbies: play whenever.
    The server (supabase/daily/install.sql) says what day it is and keeps the scores. Pile Up can be played over and over and keeps
    your best; the others are one try a day, and what you've done so far is kept on this phone in case the page gets closed.
@@ -6,14 +7,14 @@
 (() => {
   'use strict';
   const params = new URLSearchParams(location.search); const DEV = params.has('dev') && ['localhost', '127.0.0.1'].includes(location.hostname); const who = params.get('p') || '';
-  const G = ['pile', 'tray', 'use', 'racks'].includes(params.get('g')) ? params.get('g') : 'pile';
+  const G = ['pile', 'tray', 'use', 'racks'].includes(params.get('g')) ? params.get('g') : '';
   const INFO = {
     pile: { name: 'Pile Up', once: false, how: ['Letter blocks keep dropping. <b>Swipe across blocks that touch</b> to spell a word (or tap them, then Send it), and they disappear.', 'Bigger words are worth a lot more: 3 letters is 9 points, 5 is 25, 7 is 49. <b>J, X and Z</b> are 10 extra.', 'They fall faster and faster. If one lands <b>above the red line</b>, you’re done.', 'Same letters for everybody, all day. <b>Play as many times as you want.</b> Your best score counts.'] },
     tray: { name: 'Today’s Tray', once: true, how: ['<b>Swipe across balls that touch</b> to spell words. Let go to send it in. Or tap them, then tap the last one twice.', 'You have <b>2 minutes</b>. 3 or 4 letters is 1 point, 5 is 2, 6 is 3, 7 is 5, and 8 or more is 11.', '<b>One try a day.</b> Everybody gets the same tray.'] },
     use: { name: 'Use Em Up', once: true, how: ['You get <b>20 letters</b>. Make words until they’re gone.', 'Bigger words are worth a lot more: 4 letters is 16 points, 5 is 25, 7 is 49.', 'Every letter you can’t use <b>costs you 5</b>. Use all 20 and you get <b>50 extra</b>.', 'There’s no clock. You can take a word back until you say you’re done.', '<b>One try a day.</b> Same 20 letters for everybody.'] },
     racks: { name: 'Five Racks', once: true, how: ['Five racks of 7 letters. Make <b>one word from each</b>.', 'You’re trying to <b>use the most letters out of all 35</b>. Every rack has a 7-letter word hiding in it.', 'Just tap the letters. If it’s a word, it counts by itself, and you can go back and beat it with a longer one.', 'You have <b>2 and a half minutes</b>. If two people tie, whoever was faster wins.', '<b>One try a day.</b> Same racks for everybody.'] },
   };
-  const NAME = INFO[G].name; const ONCE = INFO[G].once; const LIMIT = { tray: 120, racks: 150 }[G] || 0;
+  const NAME = G ? INFO[G].name : 'Daily Games'; const ONCE = !!G && INFO[G].once; const LIMIT = { tray: 120, racks: 150 }[G] || 0;
   const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } }; const put = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* private mode */ } };
   const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16)));
   let token = get('day_token' + who); if (!token) { token = uuid(); put('day_token' + who, token); }
@@ -62,24 +63,34 @@
   }
 
   // ------------------------------------------------------------------ the page around the games
+  const link = (k) => `./?${[k && 'g=' + k, DEV && 'dev', who && 'p=' + who].filter(Boolean).join('&')}`; const SHELF = link('');
   let D = null; let stop = () => {}; const SAVE = `day_${G}${who}`; const LATE = 'day_owed' + who;
-  const top = (t) => `<div class="top"><a class="x" href="../../${DEV ? '?dev' : ''}" aria-label="Back to the games">✕</a><b>${t}</b><button class="x" data-act="mute" aria-label="Sound">${muted ? '🔇' : '🔊'}</button></div>`;
+  const top = (t) => `<div class="top"><a class="x" href="${G ? SHELF : `../../${DEV ? '?dev' : ''}${who ? '&p=' + who : ''}`}" aria-label="${G ? 'Back to the daily games' : 'Back to Game Night'}">${G ? '✕' : '←'}</a><b>${t}</b><button class="x" data-act="mute" aria-label="Sound">${muted ? '🔇' : '🔊'}</button></div>`;
   const page = (html, phase = 'menu') => { stop(); stop = () => {}; document.body.dataset.phase = phase; app.innerHTML = html; scrollTo(0, 0); };
   const board = () => (D.board.length ? `<ol class="bd">${D.board.slice(0, 12).map((b, i) => `<li class="${b.me ? 'me' : ''}"><em>${i + 1}</em>${face(b.name)}<div>${b.me ? 'You' : esc(b.name)}${ONCE ? '' : `<small>${b.tries} ${b.tries === 1 ? 'try' : 'tries'} today</small>`}</div><u>${b.score}</u></li>`).join('')}</ol>` : `<p class="sub">Nobody’s played yet today. Be the first.</p>`);
   const last = () => (D.yesterday ? `<p class="sub" style="margin-top:12px">Yesterday’s winner: <b>${esc(D.yesterday.name)}, ${D.yesterday.score}</b></p>` : '');
   const until = () => { const m = Math.max(1, Math.round(D.left_ms / 60000)); return m >= 90 ? `${Math.round(m / 60)} hours` : m > 59 ? 'about an hour' : `${m} minutes`; };
   async function others() {
-    try { const h = await rpc('day_home', { p_name: myName() }); const el = $('#others'); if (!el) return; el.innerHTML = Object.keys(INFO).filter((k) => k !== G).map((k) => { const g = h.games[k]; const mine = g.mine; return `<a class="${mine === null ? 'new' : ''}" href="?g=${k}${DEV ? '&dev' : ''}${who ? '&p=' + who : ''}">${INFO[k].name}<small>${mine !== null ? `You got ${mine}` : g.top ? `${esc(g.top.name)} has ${g.top.score}` : 'Nobody’s played yet'}</small></a>`; }).join(''); $('#others-h').hidden = false; } catch { /* leave it out */ }
+    try { const h = await rpc('day_home', { p_name: myName() }); const el = $('#others'); if (!el) return; el.innerHTML = Object.keys(INFO).filter((k) => k !== G).map((k) => { const g = h.games[k]; const mine = g.mine; return `<a class="${mine === null ? 'new' : ''}" href="${link(k)}">${INFO[k].name}<small>${mine !== null ? `You got ${mine}` : g.top ? `${esc(g.top.name)} has ${g.top.score}` : 'Nobody’s played yet'}</small></a>`; }).join(''); $('#others-h').hidden = false; } catch { /* leave it out */ }
   }
   const OTHERS = '<h3 id="others-h" hidden>The other games today</h3><div class="others" id="others"></div>';
 
+  const ART = (k) => `../../shared/boxes/daily-${k}.webp`;
+  function shelf(h) {
+    page(`${top('')}<h1 class="sign">Daily Games</h1><p class="sub">Same letters for everybody. New ones at midnight.</p>${Object.keys(INFO).map((k) => { const g = h && h.games[k]; const t = g && g.top; const me = t && t.name.toLowerCase() === myName().toLowerCase();
+      return `<a class="gb" href="${link(k)}"><img src="${ART(k)}" alt="${INFO[k].name}"><div class="st">${!h ? '' : t ? `${face(t.name)}<b>${me ? 'You' : esc(t.name)}</b>${g.mine === null ? '<em class="go">Your turn</em>' : me ? '' : `<em>You got ${g.mine}</em>`}<u>${t.score}</u>` : '<b class="go">Be the first today</b>'}</div></a>`; }).join('')}`);
+    document.body.classList.add('is-shelf');
+  }
+  async function openShelf() { if (!D) shelf(null); try { await payUp(); D = await rpc('day_home', { p_name: myName() }); shelf(D); } catch (e) { shelf(null); app.insertAdjacentHTML('beforeend', `<p class="err">${esc(e.message)}</p>`); } }
+
   async function open() {
+    if (!G) { openShelf(); return; }
     if (!myName()) { page(`${top(NAME)}<h1 class="big">${NAME}</h1><p class="sub" style="margin:10px 0 18px">What’s your name?</p><form id="nf"><input id="nm" maxlength="16" placeholder="Your name" aria-label="Your name" required><button class="btn" style="width:100%">That’s me</button></form>`); return; }
     if (!D) page(`${top(NAME)}<h1 class="big">${NAME}</h1><p class="sub">One second…</p>`);
     try { await payUp(); D = await rpc('day_look', { p_game: G, p_name: myName() }); } catch (e) { page(`${top(NAME)}<h1 class="big">${NAME}</h1><p class="err">${esc(e.message)}</p><div class="foot"><button class="btn" data-act="again-open">Try again</button></div>`); return; }
     if (D.mine && D.mine.done) { results(null); return; }
     const going = ONCE && D.mine; const lead = D.board[0];
-    page(`${top(NAME)}<h1 class="big">${NAME}</h1><p class="sub">${lead ? `${lead.me ? 'You have' : `<b>${esc(lead.name)}</b> has`} today’s high score: <b>${lead.score}</b>` : 'New letters today, and nobody’s played yet.'}</p>
+    page(`${top(NAME)}<h1 class="bx"><img src="${ART(G)}" alt="${NAME}"></h1><p class="sub">${lead ? `${lead.me ? 'You have' : `<b>${esc(lead.name)}</b> has`} today’s high score: <b>${lead.score}</b>` : 'New letters today, and nobody’s played yet.'}</p>
       <button class="btn" id="go" data-act="go" style="margin-top:16px">${going ? 'Keep going' : 'Start'}</button><ul class="how">${INFO[G].how.map((x) => `<li>${x}</li>`).join('')}</ul>${D.board.length ? '<h3 style="margin-top:0">Today</h3>' + board() : ''}${last()}${OTHERS}`); others();
   }
   async function go() {
@@ -204,7 +215,7 @@
   const acts = { go, more: go, 'again-open': open, reload: () => location.reload(), mute: () => { muted = !muted; put('day_muted', muted ? '1' : null); if (window.GNAudio) window.GNAudio.mute(muted); $('[data-act=mute]').textContent = muted ? '🔇' : '🔊'; } };
   document.addEventListener('click', (ev) => { const b = ev.target.closest('[data-act]'); if (b && acts[b.dataset.act]) acts[b.dataset.act](); });
   document.addEventListener('submit', (ev) => { ev.preventDefault(); const v = $('#nm').value.trim().replace(/\s+/g, ' ').slice(0, 16); if (v) { put('gn_name' + who, v); open(); } });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && document.body.dataset.phase === 'menu' && D && myName()) rpc('day_look', { p_game: G, p_name: myName() }).then((d) => { if (d.day !== D.day && document.body.dataset.phase === 'menu') open(); }).catch(() => {}); });      // back after a while: maybe it's a whole new day
-  if (window.GNFaces) window.GNFaces.onChange(() => { if (document.body.dataset.phase === 'menu' && D) document.querySelectorAll('.bd li').forEach((li, i) => { const b = D.board[i]; if (b) $('.fc', li).outerHTML = face(b.name); }); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && document.body.dataset.phase === 'menu' && D && !G) openShelf(); else if (!document.hidden && document.body.dataset.phase === 'menu' && D && myName()) rpc('day_look', { p_game: G, p_name: myName() }).then((d) => { if (d.day !== D.day && document.body.dataset.phase === 'menu') open(); }).catch(() => {}); });      // back after a while: maybe it's a whole new day
+  if (window.GNFaces) window.GNFaces.onChange(() => { if (!G) { if (D) shelf(D); return; } if (document.body.dataset.phase === 'menu' && D) document.querySelectorAll('.bd li').forEach((li, i) => { const b = D.board[i]; if (b) $('.fc', li).outerHTML = face(b.name); }); });
   document.title = NAME; open();
 })();
