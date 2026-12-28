@@ -203,6 +203,7 @@
           <li>Everyone starts with <b>$1,000</b> and bets on a horse <b>in secret</b>. Horses that pay more are less likely to win.</li>
           <li>The race stops <b>three times</b>. At each stop, secretly give any horse a <b>carrot</b> (a big burst ahead) or a <b>banana</b> (a big wipeout). They add up, and one of each cancels out.</li>
           <li>You see what hit each horse, but not who did it.</li>
+          <li>The board shows every horse's <b>chance to win</b> right now, and it moves the whole race. Carrots and bananas can flip it in a second.</li>
           <li>If your horse <b>wins</b>, you get paid. If it comes in <b>second</b>, you get your bet back.</li>
           <li>After the race, every bet and every banana gets shown, <b>with names</b>.</li>
           <li>Most money after the last race wins. If you go broke, the house gives you $100.</li>
@@ -275,7 +276,7 @@
 
   function betHtml() {
     const r = S.room; const m = me(); const locked = m.bet !== null || !m.in_game; const h = locked ? m.bet_h : pick.h; const amt = locked ? m.bet : pick.amt || Math.min(m.score, 200);
-    const grid = `<div class="field ${locked ? 'shut' : ''}">${HORSES.map((x, i) => `<button class="hc ${h === i + 1 ? 'on' : ''}" data-horse="${i + 1}" ${locked ? 'disabled' : ''} aria-pressed="${h === i + 1}">${pic(i + 1)}<b>${x[0]}</b><small>pays <u>${r.pays[i]}×</u></small></button>`).join('')}</div>`;
+    const base = chances([0, 0, 0, 0, 0, 0], 1, 3); const grid = `<div class="field ${locked ? 'shut' : ''}">${HORSES.map((x, i) => `<button class="hc ${h === i + 1 ? 'on' : ''}" data-horse="${i + 1}" ${locked ? 'disabled' : ''} aria-pressed="${h === i + 1}">${pic(i + 1)}<b>${x[0]}</b><small>wins <u>${base[i]}%</u> · pays <u>${r.pays[i]}×</u></small></button>`).join('')}</div>`;
     if (!m.in_game) return `<h1 class="mid">You're in from the next race</h1>${grid}`;
     if (locked) return `<h1 class="mid">${money(amt)} on ${hn(h)}</h1>${grid}<p class="dim center">Win and you get back <b>${money(amt * r.pays[h - 1])}</b>. Keep a straight face.</p>${waitHtml()}`;
     return `<h1 class="mid">Who are you betting on?</h1>${grid}
@@ -285,23 +286,58 @@
   }
 
   const stageHtml = () => `<div class="track-view" id="stage"><i class="line start"></i><i class="line end"></i>
-    ${HORSES.map((x, i) => `<button class="lane" data-lane="${i + 1}" style="--n:${i};--c:${x[2]}" aria-label="${x[0]}"><span class="tagn">${i + 1} ${x[0]}</span></button>`).join('')}
+    ${HORSES.map((x, i) => `<button class="lane" data-lane="${i + 1}" style="--n:${i};--c:${x[2]}" aria-label="${x[0]}"><span class="tagn"><b>${i + 1}</b><span> ${x[0]}</span></span></button>`).join('')}
     ${HORSES.map((x, i) => `<div class="runner" data-run="${i + 1}" style="--n:${i};z-index:${i + 3}"><i class="shade"></i><i class="hp" style="background-image:url(art/${x[1]}.webp)"></i><span class="hit"></span></div>`).join('')}
     <i class="flash"></i><p class="snap">PHOTO FINISH</p></div>`;
 
-  // What's under the track
+  // ---- each horse's chance to win, from how far apart they are, how good each one is today, and how much can still happen.
+  // Every phone uses the same made-up races, so everybody sees the same numbers. gaps: how far behind; f: how much of this stretch is left; legs: stretches after it
+  const FORM = { 2: 2.7, 3: 1.6, 4: 0.3, 5: -0.6, 7: -1.4, 10: -2.4 }; const NONE = [0, 0, 0, 0, 0, 0];
+  const DICE = (() => { let x = 20260; const u = () => (x = (x * 16807) % 2147483647) / 2147483647; return Float32Array.from({ length: 700 * 24 }, () => Math.sqrt(-2 * Math.log(u())) * Math.cos(6.2832 * u())); })();
+  function chances(gaps, f, legs) {
+    const form = S.room.pays.map((x) => (FORM[x] || 0) / 4); const won = [0, 0, 0, 0, 0, 0]; const sd = 1.75 * Math.sqrt(f); const later = Math.hypot(1.75, 2.3);
+    for (let q = 0; q < 700; q++) { let top = -1e9; let who = 0; for (let h = 0; h < 6; h++) { let v = (-gaps[h] / 0.9) * (legs < 3 ? 1 - 0.3 * f : 1) + form[h] * f + DICE[q * 24 + h] * sd; for (let l = 1; l <= legs; l++) v = v * 0.7 + form[h] + DICE[q * 24 + l * 6 + h] * later; if (v > top) { top = v; who = h; } } won[who]++; }
+    const pct = won.map((x) => Math.round(x / 7)); return !f && !legs ? pct : pct.map((x) => Math.max(1, Math.min(99, x)));
+  }
+  // The board: six horses, their chances right now, and everything that's hit them so far
+  const boardHtml = () => HORSES.map((x, i) => `<button class="ch" data-lane="${i + 1}" style="--c:${x[2]}" aria-label="${x[0]}">${pic(i + 1)}<b class="pc">–</b><i class="ar"></i><small><span>${x[0]}</span><em class="ht"></em></small></button>`).join('');
+  let odds = []; let oddsWas = []; let oddsKey = ''; let oddsAt = 0;
+  function paintOdds(gaps, t) {
+    const r = S.room; const b = $('#r-board'); if (!b || !b.children.length) return; const now = Date.now(); if (now - oddsAt < 280) return; oddsAt = now;
+    const key = `${r.race_no}:${r.leg}`; odds = chances(gaps, 1 - t, 4 - r.leg); if (oddsKey !== key) { oddsWas = r.leg === 1 ? chances(NONE, 1, 3) : odds; oddsKey = key; }
+    const top = Math.max(...odds); const seen = serverNow() > r.starts_at - 700 ? r.hits.length : Math.max(0, r.hits.length - 1); const sum = (k, i) => r.hits.slice(0, seen).reduce((a, x) => a + x[k][i], 0);
+    [...b.children].forEach((el, i) => {
+      const d = odds[i] - oddsWas[i]; const set = (q, v) => { const n = $(q, el); if (n.textContent !== v) n.textContent = v; }; const c = sum('c', i); const n = sum('b', i);
+      set('.pc', odds[i] + '%'); set('.ar', Math.abs(d) < 3 || odds[i] === 100 ? '' : d > 0 ? '▲' : '▼'); $('.ar', el).className = 'ar ' + (d > 0 ? 'up' : 'dn');
+      set('.ht', (c ? ICON.carrot + (c > 1 ? c : '') : '') + (n ? ICON.banana + (n > 1 ? n : '') : '')); el.classList.toggle('top', odds[i] === top);
+    });
+  }
+  // The announcer
+  let lines = []; let lineAt = 0; let first = 0; let called = ''; const say = (t, now) => { if (now) lines = []; lines.push(t); };
+  function announce(gaps, t, early) {
+    const r = S.room; const el = $('#say'); if (!el) return; const stop = r.phase === 'stop'; const key = `${r.race_no}:${r.leg}:${stop}`; const hit = r.leg > 1 ? r.hits[r.leg - 2] : null; const order = gaps.map((g, i) => [g, i]).sort((a, b) => a[0] - b[0]); const nm = (i) => `<b>${hn(i + 1)}</b>`;
+    if (called !== key && r.phase !== 'finish' && (stop || early > (hit ? 550 : 1000))) {
+      called = key; first = order[0][1]; lineAt = 0;
+      if (stop) say(`Stop ${r.leg} of 3. ${nm(first)} is in front.`, true);
+      else if (!hit) say("And they're off!", true);
+      else { lines = []; HORSES.map((_, i) => [hit.c[i] - hit.b[i], hit.c[i] + hit.b[i], i]).filter((x) => x[1]).sort((a, b) => Math.abs(b[0]) - Math.abs(a[0])).slice(0, 3).forEach(([d, , i]) => say(`${nm(i)} ${d > 1 ? 'is absolutely flying!' : d > 0 ? 'takes off!' : d < -1 ? 'is flat on its face!' : d < 0 ? 'wipes out!' : 'got both. Nothing doing!'}`)); if (r.leg === 4) say('Here comes the finish line!'); }
+    }
+    if (r.phase === 'run' && t > 0.24 && t < 0.97) {
+      const lead = order[0][1]; const [g2, second] = order[1];
+      if (lead !== first && g2 > 0.25) { first = lead; say(`${nm(lead)} takes the lead!`, true); }
+      else if (!lines.length && Date.now() - lineAt > 1700) { const mine = me().bet_h; const at = order.findIndex((x) => x[1] + 1 === mine); say(g2 < 1.2 ? `${nm(lead)} and ${nm(second)}, neck and neck!` : mine && at > 0 && Math.floor(Date.now() / 1700) % 2 ? `Your horse, ${nm(mine - 1)}, is ${['', 'second', 'third', 'fourth', 'fifth', 'dead last'][at]}.` : g2 > 5 ? `${nm(lead)} is way out in front!` : `${nm(lead)} leads, ${nm(second)} second.`); }
+    }
+    if (lines.length && Date.now() - lineAt > 1000) { el.innerHTML = `<span>${lines.shift()}</span>`; lineAt = Date.now(); el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+  }
+
+  // What's under the board
   function panelHtml() {
-    const r = S.room; const m = me(); const mine = m.bet_h ? `<p class="mybet">${pic(m.bet_h)}<span>Your secret bet<b>${money(m.bet)} on ${hn(m.bet_h)}</b></span></p>` : '';
-    const hit = r.phase === 'run' && r.leg > 1 && r.hits[r.leg - 2];      // what everybody did at the last stop, spelled out
-    if (hit) return `<ul class="news">${HORSES.map((x, i) => ({ i, c: hit.c[i], b: hit.b[i] })).filter((x) => x.c || x.b).sort((x, y) => (y.c - y.b) - (x.c - x.b)).map((x) => `<li class="${x.c > x.b ? 'up' : x.c < x.b ? 'down' : ''}">${pic(x.i + 1)}<b>${hn(x.i + 1)}</b><span>${ICON.carrot.repeat(Math.min(4, x.c))}${ICON.banana.repeat(Math.min(4, x.b))}</span><i>${x.c > x.b ? 'took off!' : x.c < x.b ? 'wiped out!' : 'broke even'}</i></li>`).join('')}</ul>`;
-    if (r.phase !== 'stop') return `${mine}<p class="dim center">${r.leg === 4 ? "Here comes the finish line!" : `Stop ${r.leg} of 3 is coming up`}</p>`;
-    const got = (m.picks || [])[r.leg - 1];
-    if (!m.in_game) return `<p class="dim center">You're in from the next race.</p>${waitHtml()}`;
-    if (m.done) return `<p class="gave">${got && got.k ? `<span>${ICON[got.k]}</span> for ${hn(got.h)}` : 'Picked'}</p>${waitHtml()}`;
+    const r = S.room; const m = me(); if (!m.in_game) return `<p class="dim center">You're in from the next race.</p>${r.phase === 'stop' ? waitHtml() : ''}`;
+    if (r.phase !== 'stop') return m.bet_h ? `<p class="mybet">${pic(m.bet_h)}<span>${money(m.bet)} on ${hn(m.bet_h)}<small>Win and you get back ${money(m.bet * r.pays[m.bet_h - 1])}</small></span></p>` : '';
+    const got = (m.picks || [])[r.leg - 1]; if (m.done) return `<p class="gave">${got && got.k ? `<span>${ICON[got.k]}</span> for ${hn(got.h)}` : 'Picked'}</p>${waitHtml()}`;
     const k = toy.k; const h = toy.h;
-    return `<div class="toys">${[['carrot', 'Carrot', 'a big burst ahead'], ['banana', 'Banana', 'a big wipeout']].map(([v, n, s]) => `<button class="toy ${v} ${k === v ? 'on' : ''}" data-toy="${v}" aria-pressed="${k === v}"><span>${ICON[v]}</span><b>${n}</b><small>${s}</small></button>`).join('')}</div>
-      <button class="btn primary" data-act="give" ${h ? '' : 'disabled'}>${h ? `${ICON[k]} ${k === 'carrot' ? 'Feed' : 'Trip up'} ${hn(h)}` : 'Tap a horse on the track'}</button>
-      <p class="dim center tiny">Stop ${r.leg} of 3${m.bet_h ? ` · you bet on <b>${hn(m.bet_h)}</b>` : ''}</p>`;
+    return `<div class="toys">${[['carrot', 'Carrot', 'big burst'], ['banana', 'Banana', 'big wipeout']].map(([v, n, s]) => `<button class="toy ${v} ${k === v ? 'on' : ''}" data-toy="${v}" aria-pressed="${k === v}"><span>${ICON[v]}</span><b>${n}</b><small>${s}</small></button>`).join('')}</div>
+      <button class="btn primary" data-act="give" ${h ? '' : 'disabled'}>${h ? `${ICON[k]} ${k === 'carrot' ? 'Feed' : 'Trip up'} ${hn(h)}` : 'Tap a horse'}</button>`;
   }
 
   function finishHtml() {
@@ -349,14 +385,14 @@
       return;
     }
     const r = S.room; const w = part(); document.body.dataset.part = w;
-    const fresh = screen(`${w}:${r.race_no}`, `<div id="r-top"></div><section>${w === 'track' ? `${stageHtml()}<div id="r-panel"></div>` : '<div id="r-main"></div>'}</section>`);
+    const fresh = screen(`${w}:${r.race_no}`, `<div id="r-top"></div><section>${w === 'track' ? `${stageHtml()}<p id="say" aria-live="polite"></p><div id="r-board"></div><div id="r-panel"></div>` : '<div id="r-main"></div>'}</section>`);
     patch('r-top', topbar());
     if (w !== 'track') { patch('r-main', { lobby: lobbyHtml, bet: betHtml, finish: finishHtml, over: overHtml }[w]()); if (fresh && w === 'finish') { const g = me().gain; if (g > 0) { sfx.mine(); buzz([60, 40, 120]); } else sfx.done(); } return; }
-    patch('r-panel', panelHtml()); markLanes(); if (fresh) frame();
+    patch('r-board', boardHtml()); patch('r-panel', panelHtml()); markLanes(); if (fresh) { lines = []; called = ''; oddsKey = ''; oddsAt = 0; } frame();
   }
   function markLanes() {
     const r = S.room; const m = me(); const open = r.phase === 'stop' && m.in_game && !m.done; const st = $('#stage'); if (!st) return; st.classList.toggle('open', open); st.classList.toggle('bananas', toy.k === 'banana');
-    st.querySelectorAll('.lane').forEach((l) => { const h = +l.dataset.lane; l.classList.toggle('on', open && toy.h === h); l.classList.toggle('mine', m.bet_h === h); l.disabled = !open; });
+    const bd = $('#r-board'); bd.classList.toggle('open', open); bd.classList.toggle('bananas', toy.k === 'banana'); [...st.querySelectorAll('.lane'), ...bd.children].forEach((l) => { const h = +l.dataset.lane; l.classList.toggle('on', open && toy.h === h); l.classList.toggle('mine', m.bet_h === h); l.disabled = !open; });
   }
 
   // ------------------------------------------------------------------ the race itself, drawn from the server's clock
@@ -369,17 +405,20 @@
     const k = last ? 0.5 * t + 0.5 * t * t : t - (Math.sin(t * Math.PI * 2) / (Math.PI * 2)) * 0.6;      // eases out of a stop and into the next one; the last stretch only gets faster
     const hits = leg > 1 ? r.hits[leg - 2] : null; const from = Math.max(...r.pos[leg - 1]); const to = Math.max(...r.pos[leg]); const lead = from + (to - from) * k;
     // How far behind each one is. What hit it at the stop lands all at once, right out of the gate; its own running fills in the rest.
-    const j = Math.max(0, Math.min(1, (t * (last ? 7 : 5) - 0.15) / 1.25)); const jolt = j * j * (3 - 2 * j);
-    const gaps = HORSES.map((_, i) => { const a = from - r.pos[leg - 1][i]; const b = to - r.pos[leg][i]; const e = hits ? (hits.u || 0) * (hits.c[i] - hits.b[i]) : 0; return a - e * jolt + (b - a + e) * k - (going ? surge(i + 1, leg, t) * 0.7 * (last ? 1 - t * t : 1) : 0); });
-    const front = Math.min(...gaps); const W = st.clientWidth; const nose = W * 0.83; const world = lead * 26;
-    st.style.backgroundPositionX = `${-world}px`; $('.line.end', st).style.transform = `translateX(${nose + (100 - lead) * 26}px)`; $('.line.start', st).style.transform = `translateX(${nose - lead * 26 + 6}px)`;
-    const beat = Math.floor(now / 130) % 2; const early = now - (r.starts_at - 1200);
+    const early = now - (r.starts_at - 1200); const j = Math.max(0, Math.min(1, (t * (last ? 7 : 5) - 0.15) / 1.25)); const jolt = j * j * (3 - 2 * j);
+    const real = HORSES.map((_, i) => { const a = from - r.pos[leg - 1][i]; const b = to - r.pos[leg][i]; const e = hits ? (hits.u || 0) * (hits.c[i] - hits.b[i]) : 0; return a - e * jolt + (b - a + e) * k; });
+    const gaps = real.map((g, i) => g - (going ? surge(i + 1, leg, t) * 1.15 * (last ? 1 - t * t : 1) : 0)); const front = Math.min(...gaps); const realFront = Math.min(...real);
+    // Every stretch they run right across the screen, left to right. Coming out of a stop the camera swings back round in front of them.
+    const W = st.clientWidth; const pan = leg === 1 || t > 0 ? 1 : Math.max(0, Math.min(1, early / 1150)); const nose = W * (t > 0 ? 0.42 + (last ? 0.46 * k ** 2.2 : 0.48 * k) : 0.9 - 0.48 * pan * pan * (3 - 2 * pan)); const world = lead * 64 - nose; const room = nose - W * 0.2;
+    st.style.backgroundPositionX = `${-world}px`; $('.line.end', st).style.transform = `translateX(${last ? nose + (100 - lead) * 24 : -99}px)`; $('.line.start', st).style.transform = `translateX(${nose - lead * 64 + 6}px)`; st.classList.toggle('going', going); st.classList.toggle('bare', r.phase === 'run' && early > 150);
+    const beat = Math.floor(now / 105) % 2;
     st.querySelectorAll('.runner').forEach((el, i) => {
-      const back = (gaps[i] - front) * 10; const x = nose - 190 * (1 - Math.exp(-back / 190)); const off = hits ? hits.c[i] - hits.b[i] : 0; const show = hits && r.phase === 'run' && early > 500 && early < 3400 && (hits.c[i] || hits.b[i]);
+      const x = nose - room * (1 - Math.exp(-((gaps[i] - front) * 9.5) / room)); const off = hits ? hits.c[i] - hits.b[i] : 0; const show = hits && r.phase === 'run' && early > 500 && early < 3400 && (hits.c[i] || hits.b[i]);
       const b = going ? (beat + i) % 2 : 0; el.classList.toggle('two', going ? !!b : false); el.classList.toggle('trip', !!(show && off < 0)); el.classList.toggle('dash', !!(show && off > 0));
       el.style.transform = `translate3d(${x}px, ${going ? -Math.abs(Math.sin(now / 130 * 1.57 + i)) * 4 : 0}px, 0)`;
       const hit = el.lastElementChild; const txt = show ? [(hits.c[i] ? `🥕${hits.c[i] > 1 ? '×' + hits.c[i] : ''}` : '') + (hits.b[i] ? `🍌${hits.b[i] > 1 ? '×' + hits.b[i] : ''}` : ''), off > 0 ? 'ZOOM!' : off < 0 ? 'SPLAT!' : 'EVEN'].join('\n') : ''; if (hit.textContent !== txt) hit.textContent = txt;
     });
+    announce(gaps.map((g) => g - front), t, early); paintOdds(real.map((g) => g - realFront), t);
     const key = `${r.race_no}:${leg}`; if (hits && r.phase === 'run' && early > 500 && early < 1700 && went !== key) { went = key; hits.b.some(Boolean) ? sfx.slip() : sfx.yum(); } else if (leg === 1 && t > 0 && t < 0.2 && went !== key) { went = key; sfx.bell(); }
     if (going && now - step > 130) { step = now; sfx.hoof(beat); }
     const shot = last && t >= 1; if (shot && !st.classList.contains('shot')) { st.classList.add('shot'); if (now < r.ends_at + PHOTO) { photoAt = now; sfx.camera(); buzz(90); } }
