@@ -1,4 +1,4 @@
-/* The daily word games: Pile Up, Today's Tray, Use Em Up and Five Racks (?g=pile | tray | use | racks).
+/* The daily word games: Pile Up, Daily Ballgle, Use Em Up and Five Racks (?g=pile | tray | use | racks).
    With no ?g it's their shelf: the four boxes, with today's high score under each one.
    Everybody gets the same letters all day, made here from the date, and new ones come at midnight Eastern. No lobbies: play whenever.
    The server (supabase/daily/install.sql) says what day it is and keeps the scores. Pile Up can be played over and over and keeps
@@ -171,7 +171,7 @@
   // a clock that runs from when you first started, even if the page was closed in between
   function clock(began, secs, done) { let was = 99; const f = () => { const left = Math.max(0, secs - (Date.now() - began) / 1000); const c = Math.ceil(left); const el = $('#clk'); if (el) { el.textContent = `${Math.floor(c / 60)}:${String(c % 60).padStart(2, '0')}`; el.classList.toggle('low', c <= 10); } if (c <= 5 && c < was && c > 0) sfx.tick(); was = c; if (left <= 0) { clearInterval(id); done(); } }; const id = setInterval(f, 100); f(); return () => clearInterval(id); }
 
-  // ------------------------------------------------------------------ 2. Today's Tray
+  // ------------------------------------------------------------------ 2. Daily Ballgle
   function tray(P, kept, began) {
     const got = kept || []; const pts = (w) => (w.length < 5 ? 1 : w.length === 5 ? 2 : w.length === 6 ? 3 : w.length === 7 ? 5 : 11); const total = () => got.reduce((a, w) => a + pts(w), 0); const L = [...P.letters].map((c) => (c === 'q' ? 'Qu' : c.toUpperCase())); let ended = false;
     page(`${top(NAME)}<div class="nums"><div><small>Time left</small><b id="clk"></b></div><div class="rt"><small>Your score</small><b id="sc"></b></div></div><div class="tray" id="tray">${L.map((l) => `<b>${l}</b>`).join('')}<svg viewBox="0 0 4 4" aria-hidden="true"><polyline points=""/></svg></div><p class="word msg">Swipe a word</p><div class="chips scroll" id="got"></div><button class="early" data-act="early">I’m done early</button>`, 'play');

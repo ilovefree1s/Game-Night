@@ -1,4 +1,4 @@
--- Daily word games: Pile Up, Today's Tray, Use Em Up and Five Racks. Everybody gets the same letters all day; new ones at midnight Eastern.
+-- Daily word games: Pile Up, Daily Ballgle, Use Em Up and Five Racks. Everybody gets the same letters all day; new ones at midnight Eastern.
 -- There are no lobbies. The phone makes the day's puzzle from the date, plays it, and sends in the score. This only keeps the scoreboard.
 -- Run this in Supabase (SQL Editor). Safe to run again.
 create schema if not exists day;
