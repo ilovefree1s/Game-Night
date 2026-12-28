@@ -17,7 +17,6 @@ Co-op ideas (pitched December 27, 2026):
 - **Backseat Drivers**: One getaway car. Each phone has one control: left, right, gas or brake. The controls swap around as you go.
 - **Wrong Wire**: One phone has the bomb, and the instructions are torn up across everybody else's phones.
 - **Dinner Rush**: One kitchen. You chop, cook and flick food to other people's phones before the customers walk out.
-- **Locked In**: An escape room where every phone sees a different part of the room.
 
 Co-op ideas for people who aren't in the same room (no talking needed):
 
