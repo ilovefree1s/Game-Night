@@ -192,7 +192,7 @@
   mv.addEventListener('click', async (ev) => {
     ev.stopPropagation(); const b = ev.target.closest('button'); if (!b || !G) return; if (b.dataset.m === 'go') { jump(); return; }
     b.disabled = true; const old = P.get(); if (old && old.leaveAt) leaveOld(old);
-    try { await rpc('gnsay_move', { p_game: G.game, p_code: G.code, p_token: G.token, p_step: 'pick' }); P.set({ game: G.game, code: G.code, token: G.token, slug, n: here().length, at: Date.now() }); telling = true; location.href = '../../' + dev; }
+    try { await rpc('gnsay_move', { p_game: G.game, p_code: G.code, p_token: G.token, p_step: 'pick' }); P.set({ game: G.game, code: G.code, token: G.token, slug, n: here().length, at: Date.now() }); telling = true; if (window.GNBack) window.GNBack.home(); else location.href = '../../' + dev; }
     catch (e) { b.disabled = false; $('.gs-er').textContent = e.message; }
   });
   function unfollow() { if (following) { clearInterval(following.t); following.el.remove(); following = null; } }
@@ -205,7 +205,7 @@
   let jumping = false; addEventListener('pageshow', (ev) => { if (ev.persisted) { telling = false; jumping = false; unfollow(); check(); } });      // came back with the back button
   async function jump() {
     if (jumping || !move || !move.slug) return; jumping = true; const to = move.slug; if (following) clearInterval(following.t);
-    const old = { game: G.game, code: G.code, token: G.token }; await Promise.race([leaveOld(old), new Promise((ok) => setTimeout(ok, 1500))]); dropCode(old.game); location.href = `../${to}/${dev}#follow`;
+    const old = { game: G.game, code: G.code, token: G.token }; await Promise.race([leaveOld(old), new Promise((ok) => setTimeout(ok, 1500))]); dropCode(old.game); location.replace(`../${to}/${dev}#follow`);
   }
 
   const playing = () => !!G && !off && document.body.dataset.phase !== 'menu' && !between() && !inPhase(SILENT) && G.phase !== 'closed';

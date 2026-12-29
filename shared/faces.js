@@ -44,14 +44,14 @@
       localStorage.setItem('gn_face_token', token);
     }
   } catch { /* private mode: can look, can't add */ }
-  async function call(fn, args) {
+  async function call(fn, args, last) {          // last: the page is going away, so let it finish on its own
     if (LOCAL) {
-      const res = await fetch('/rpc/' + fn, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(args) });
+      const res = await fetch('/rpc/' + fn, { method: 'POST', keepalive: !!last, headers: { 'content-type': 'application/json' }, body: JSON.stringify(args) });
       const body = await res.json(); if (body.error) throw new Error(body.error); return body.data;
     }
     if (!cfg.supabaseUrl) throw new Error('The game server is not set up yet.');
     const res = await fetch(cfg.supabaseUrl + '/rest/v1/rpc/' + fn, {
-      method: 'POST', body: JSON.stringify(args),
+      method: 'POST', body: JSON.stringify(args), keepalive: !!last,
       headers: { 'content-type': 'application/json', apikey: cfg.supabaseKey, authorization: 'Bearer ' + cfg.supabaseKey },
     });
     const body = await res.json().catch(() => null);
@@ -139,11 +139,22 @@
       const b = ev.target.closest && ev.target.closest('[data-act="rename"]');
       if (!b) return;
       ev.preventDefault(); ev.stopPropagation();
-      location.href = home + '?settings=1' + (who ? '&p=' + who : '');
+      const url = home + (who ? '?p=' + who : ''); if (window.GNBack) { try { sessionStorage.setItem('gn_settings', '1'); } catch { /* private mode */ } window.GNBack.to(url); } else location.href = home + '?settings=1' + (who ? '&p=' + who : '');
     }, true);
   }
 
+  // ---- who's online: this phone checks in while the site is on its screen. Only the admin phone gets a list back.
+  const WHO = LOCAL ? new URLSearchParams(location.search).get('p') || '' : ''; let online = null;
+  const spot = () => (document.title === 'Game Night' ? 'Home page' : document.title);
+  function checkIn(open = true) {
+    if (!token) return Promise.resolve(); let name = ''; try { name = localStorage.getItem('gn_name' + WHO) || ''; } catch { /* private mode */ }
+    return call('gnface_here', { p_token: token, p_name: name, p_spot: spot(), p_open: open }, !open).then((r) => { if (open) { online = Array.isArray(r) ? r : null; for (const fn of onlineFns) fn(online); } }).catch(() => {});
+  }
+  const onlineFns = []; setTimeout(() => { if (!document.hidden) checkIn(); }, 700); setInterval(() => { if (!document.hidden) checkIn(); }, 30000);
+  document.addEventListener('visibilitychange', () => checkIn(!document.hidden)); addEventListener('pageshow', (ev) => { if (ev.persisted) checkIn(); });
+
   window.GNFaces = {
+    checkIn, onOnline(fn) { onlineFns.push(fn); if (online) fn(online); },
     get list() { return list; },
     find,
     onChange(fn) { listeners.push(fn); },

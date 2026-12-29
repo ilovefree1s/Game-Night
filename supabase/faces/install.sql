@@ -121,6 +121,37 @@ begin
   return public.gnface_list(p_token);
 end $$;
 
+-- Who's online. Every phone checks in twice a minute while the site is open on its screen: its name, the page it's on, and the time.
+-- Only the admin phone gets the list back. Everybody else gets nothing.
+create table if not exists gnface.here (
+  token uuid primary key,
+  name  text not null default '',
+  spot  text not null default '',
+  open  boolean not null default true,
+  seen  timestamptz not null default now()
+);
+
+create or replace function public.gnface_here(p_token uuid, p_name text, p_spot text, p_open boolean default true) returns jsonb
+language plpgsql security definer set search_path = gnface, public, pg_temp as $$
+declare nm text := left(btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g')), 16); sp text := left(btrim(coalesce(p_spot, '')), 30);
+begin
+  if p_token is null then return null; end if;
+  if p_open then
+    if not exists (select 1 from gnface.here where token = p_token) then
+      delete from gnface.here where seen < now() - interval '30 days' or token in (select token from gnface.here order by seen desc offset 299);
+    end if;
+    insert into gnface.here (token, name, spot) values (p_token, nm, sp) on conflict (token) do update set name = excluded.name, spot = excluded.spot, open = true, seen = now();
+  else
+    update gnface.here set open = false, seen = now() where token = p_token and spot = sp;
+    return null;
+  end if;
+  if not gnface.is_admin(p_token) then return null; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('name', name, 'spot', spot, 'on', live, 'ago', ago) order by live desc, ago), '[]'::jsonb) from (
+    select * from (select distinct on (coalesce(nullif(lower(name), ''), token::text)) name, spot, open and seen > now() - interval '80 seconds' as live, extract(epoch from now() - seen)::int as ago
+      from gnface.here where seen > now() - interval '7 days' order by coalesce(nullif(lower(name), ''), token::text), (open and seen > now() - interval '80 seconds') desc, seen desc) a
+    order by live desc, ago limit 40) b);
+end $$;
+
 do $$
 declare f text;
 begin
