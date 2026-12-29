@@ -135,6 +135,7 @@
     G = { game, room: r.id, code: r.code, token, me: state.me, phase: phaseOf(game, r), host: r.host_id, people: (state.players || []).filter((p) => !p.gone && !p.has_left && !p.is_bot && !p.left && p.connected !== false), names: Object.fromEntries((state.players || []).map((p) => [p.id, p.nickname])) };
     if (fresh) { listen(); check(); }
     arrived(); paint();
+    if (window.GNSeat) window.GNSeat.seen({ game, code: G.code, token, lobby: G.phase === 'lobby', over: G.phase !== 'lobby' && (BETWEEN.includes(G.phase) || inPhase(ALSO)), others: (state.players || []).filter((p) => p.id !== G.me && !p.gone && !p.has_left && !p.left && !p.is_bot && !p.bot).length });
   };
 
   // ------------------------------------------------------------------ what shows
@@ -205,7 +206,7 @@
   let jumping = false; addEventListener('pageshow', (ev) => { if (ev.persisted) { telling = false; jumping = false; unfollow(); check(); } });      // came back with the back button
   async function jump() {
     if (jumping || !move || !move.slug) return; jumping = true; const to = move.slug; if (following) clearInterval(following.t);
-    const old = { game: G.game, code: G.code, token: G.token }; await Promise.race([leaveOld(old), new Promise((ok) => setTimeout(ok, 1500))]); dropCode(old.game); location.replace(`../${to}/${dev}#follow`);
+    const old = { game: G.game, code: G.code, token: G.token }; await Promise.race([leaveOld(old), new Promise((ok) => setTimeout(ok, 1500))]); dropCode(old.game); const on = `../${to}/${dev}#follow`; if (window.GNBack) window.GNBack.swap(on); else location.replace(on);
   }
 
   const playing = () => !!G && !off && document.body.dataset.phase !== 'menu' && !between() && !inPhase(SILENT) && G.phase !== 'closed';
