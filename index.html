@@ -76,7 +76,7 @@
     .panel.lobbies .ghost-btn { color: #ecd3ab; }
 
     /* settings: a gear in the corner, and a name prompt the first time anyone visits */
-    .gear { flex: none; width: 38px; height: 38px; border-radius: 50%; border: 1.5px solid #c98d3f; background: rgba(0, 0, 0, 0.5); color: #ffe9c4; font-size: 19px; cursor: pointer; }
+    .gear { flex: none; width: 46px; height: 46px; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 2px solid #d99a3f; background: radial-gradient(circle at 50% 30%, #5a3216, #1d0d05 75%); box-shadow: 0 2px 5px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 226, 160, 0.35); cursor: pointer; } .gear svg { width: 29px; height: 29px; display: block; filter: drop-shadow(0 1.5px 1px rgba(0, 0, 0, 0.7)); transition: transform 0.25s; } .gear:active svg { transform: rotate(45deg); }
     .gear:active, .gear:focus-visible { outline: 3px solid #ffd21f; }
     .hello { display: flex; align-items: center; min-width: 0; padding: 3px 14px 3px 3px; border-radius: 999px; border: 1.5px solid #c98d3f; background: rgba(0, 0, 0, 0.5); color: #ffe9c4; font: 700 15px 'Outfit', sans-serif; cursor: pointer; }
     .hello b { display: flex; align-items: center; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -140,8 +140,8 @@
     <header class="top">
       <button class="hello" id="hello" type="button" hidden></button>
       <!-- Version: scripts/bump-version.mjs bumps this every time the site changes, so everyone can tell they have the latest. -->
-      <span class="version" aria-label="Version 3.21">v3.21</span>
-      <button class="gear" id="open-settings" type="button" aria-label="Settings">⚙</button>
+      <span class="version" aria-label="Version 3.22">v3.22</span>
+      <button class="gear" id="open-settings" type="button" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0b0"/><stop offset=".5" stop-color="#ffc53d"/><stop offset="1" stop-color="#d98b12"/></linearGradient></defs><path fill="url(#gg)" stroke="url(#gg)" stroke-width="1.1" stroke-linejoin="round" fill-rule="evenodd" d="M10.00 3.94L10.36 1.12L13.64 1.12L14.00 3.94L16.28 4.89L18.54 3.15L20.85 5.46L19.11 7.72L20.06 10.00L22.88 10.36L22.88 13.64L20.06 14.00L19.11 16.28L20.85 18.54L18.54 20.85L16.28 19.11L14.00 20.06L13.64 22.88L10.36 22.88L10.00 20.06L7.72 19.11L5.46 20.85L3.15 18.54L4.89 16.28L3.94 14.00L1.12 13.64L1.12 10.36L3.94 10.00L4.89 7.72L3.15 5.46L5.46 3.15L7.72 4.89ZM12 8.1a3.9 3.9 0 1 0 0 7.8a3.9 3.9 0 1 0 0-7.8Z"/></svg></button>
     </header>
     <div class="only" role="group" aria-label="Light up">
       <button type="button" role="switch" data-only="coop" aria-checked="false">Co-op<i aria-hidden="true"></i></button>
@@ -235,15 +235,15 @@
     </div>
   </div>
 
-  <script src="shared/config.js?v=3.21"></script>
-  <script src="shared/audio.js?v=3.21"></script>
-  <script src="shared/back.js?v=3.21"></script>
-  <script src="shared/faces.js?v=3.21"></script>
-  <script src="shared/update.js?v=3.21"></script>
-  <script src="shared/trophies.js?v=3.21"></script>
-  <script src="shared/arrange.js?v=3.21"></script>
-  <script src="shared/daily.js?v=3.21"></script>
-  <script src="shared/party.js?v=3.21"></script>
+  <script src="shared/config.js?v=3.22"></script>
+  <script src="shared/audio.js?v=3.22"></script>
+  <script src="shared/back.js?v=3.22"></script>
+  <script src="shared/faces.js?v=3.22"></script>
+  <script src="shared/update.js?v=3.22"></script>
+  <script src="shared/trophies.js?v=3.22"></script>
+  <script src="shared/arrange.js?v=3.22"></script>
+  <script src="shared/daily.js?v=3.22"></script>
+  <script src="shared/party.js?v=3.22"></script>
   <script>
     // The Co-op and Teams switches: remembered on this phone. The darkened games still open.
     document.querySelectorAll('[data-only]').forEach((b) => {
