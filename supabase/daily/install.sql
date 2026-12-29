@@ -92,10 +92,21 @@ language sql stable security definer set search_path = day, public, pg_temp as $
     'best', (select jsonb_build_object('name', (array_agg(nickname order by day desc))[1], 'n', count(*)) from w group by who order by count(*) desc, max(day) desc limit 1))
 $$;
 
+-- Tap a name on the board to see their words, but only once you have a score of your own that day.
+create or replace function public.day_words(p_game text, p_day date, p_name text, p_who text) returns jsonb
+language plpgsql stable security definer set search_path = day, public, pg_temp as $$
+declare me text := lower(day.check_in(p_game, p_name)); r day.scores;
+begin
+  if not exists (select 1 from day.scores where day = p_day and game = p_game and who = me and score is not null) then raise exception 'Play it first, then you can look.'; end if;
+  select * into r from day.scores where day = p_day and game = p_game and who = lower(btrim(p_who)) and score is not null;
+  if not found then raise exception 'They haven''t played yet.'; end if;
+  return jsonb_build_object('name', r.nickname, 'score', r.score, 'secs', r.secs, 'w', case when jsonb_typeof(r.detail -> 'w') = 'array' then r.detail -> 'w' else '[]'::jsonb end);
+end $$;
+
 do $$
 declare f text; r text;
 begin
-  foreach f in array array['day_home(text)', 'day_look(text, text)', 'day_start(text, text, uuid)', 'day_finish(text, date, text, uuid, int, int, jsonb)', 'day_wins(text)'] loop
+  foreach f in array array['day_home(text)', 'day_look(text, text)', 'day_start(text, text, uuid)', 'day_finish(text, date, text, uuid, int, int, jsonb)', 'day_wins(text)', 'day_words(text, date, text, text)'] loop
     execute 'revoke all on function public.' || f || ' from public';
     foreach r in array array['anon', 'authenticated'] loop
       if exists (select 1 from pg_roles where rolname = r) then execute 'grant execute on function public.' || f || ' to ' || r; end if;

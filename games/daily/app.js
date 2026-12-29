@@ -68,7 +68,8 @@
   let D = null; let stop = () => {}; const SAVE = `day_${G}${who}`; const LATE = 'day_owed' + who;
   const top = (t) => `<div class="top"><a class="x" href="${G ? SHELF : `../../${DEV ? '?dev' : ''}${who ? '&p=' + who : ''}`}" aria-label="${G ? 'Back to the daily games' : 'Back to Game Night'}">${G ? '✕' : '←'}</a><b>${t}</b><button class="x" data-act="mute" aria-label="Sound">${muted ? '🔇' : '🔊'}</button></div>`;
   const page = (html, phase = 'menu') => { stop(); stop = () => {}; document.body.dataset.phase = phase; app.innerHTML = html; scrollTo(0, 0); };
-  const board = () => (D.board.length ? `<ol class="bd">${D.board.slice(0, 12).map((b, i) => `<li class="${b.me ? 'me' : ''}"><em>${i + 1}</em>${face(b.name)}<div>${b.me ? 'You' : esc(b.name)}${ONCE ? '' : `<small>${b.tries} ${b.tries === 1 ? 'try' : 'tries'} today</small>`}</div><u>${b.score}</u></li>`).join('')}</ol>` : `<p class="sub">Nobody’s played yet today. Be the first.</p>`);
+  const canSee = () => !!(D.mine && D.mine.score !== null && D.mine.score !== undefined);       // you've got a score of your own, so you can look at everybody else's words
+  const board = () => (D.board.length ? `${canSee() && D.board.some((b) => !b.me) ? '<p class="peek">Tap a name to see their words</p>' : ''}<ol class="bd">${D.board.slice(0, 12).map((b, i) => `<li class="${b.me ? 'me' : canSee() ? 'tap' : ''}"${!b.me && canSee() ? ` data-who="${esc(b.name)}" role="button" tabindex="0" aria-expanded="false"` : ''}><em>${i + 1}</em>${face(b.name)}<div>${b.me ? 'You' : esc(b.name)}${ONCE ? '' : `<small>${b.tries} ${b.tries === 1 ? 'try' : 'tries'} today</small>`}</div><u>${b.score}</u></li>`).join('')}</ol>` : `<p class="sub">Nobody’s played yet today. Be the first.</p>`);
   const last = () => (D.yesterday ? `<p class="sub" style="margin-top:12px">Yesterday’s winner: <b>${esc(D.yesterday.name)}, ${D.yesterday.score}</b></p>` : '');
   const until = () => { const m = Math.max(1, Math.round(D.left_ms / 60000)); return m >= 90 ? `${Math.round(m / 60)} hours` : m > 59 ? 'about an hour' : `${m} minutes`; };
   async function others() {
@@ -78,18 +79,28 @@
 
   // What a word is worth in each game
   const worthOf = { pile: (w) => w.length ** 2 + 10 * w.replace(/[^jxz]/gi, '').length, tray: (w) => (w.length < 5 ? 1 : w.length === 5 ? 2 : w.length === 6 ? 3 : w.length === 7 ? 5 : 11), use: (w) => w.length ** 2, racks: (w) => w.length };
+  const chips = (ws) => `<div class="chips">${ws.slice(0, 60).map((w) => `<span>${esc(w).toUpperCase()}<i>${worthOf[G](w)}</i></span>`).join('')}</div>`;
+  function sums(words, score) { const sum = words.reduce((a, w) => a + w.length ** 2, 0); const left = 20 - words.join('').length; return `<div class="sums"><p><span>Words</span><b>${sum}</b></p><p class="${left ? 'bad' : ''}"><span>${left ? `${left} ${left === 1 ? 'letter' : 'letters'} left over` : 'Used all 20 letters'}</span><b>${left ? '−' + left * 5 : '+50'}</b></p><p class="tot"><span>Score</span><b>${score}</b></p></div>`; }
+  // Tap a name on the board: their words open up under it. Tap again and they fold away.
+  async function peek(li) {
+    const open = li.getAttribute('aria-expanded') === 'true'; document.querySelectorAll('.bd .ws').forEach((x) => x.remove()); document.querySelectorAll('.bd .tap').forEach((x) => x.setAttribute('aria-expanded', 'false')); if (open) return;
+    li.setAttribute('aria-expanded', 'true'); sfx.pick(3); const el = document.createElement('li'); el.className = 'ws'; el.innerHTML = '<p>One second…</p>'; li.after(el);
+    try { const r = await rpc('day_words', { p_game: G, p_day: D.day, p_name: myName(), p_who: li.dataset.who }); const t = `${Math.floor(r.secs / 60)}:${String(r.secs % 60).padStart(2, '0')}`;
+      el.innerHTML = r.w.length ? `${G === 'pile' ? '<p>Best words</p>' : G === 'racks' && r.secs ? `<p>Finished in ${t}</p>` : ''}${chips(r.w)}${G === 'use' ? sums(r.w, r.score) : ''}` : '<p>No words this time.</p>'; } catch (e) { el.innerHTML = `<p>${esc(e.message)}</p>`; }
+  }
   const rules = (short) => { const I = INFO[G]; return `<h3>How you score</h3><div class="score">${I.pay ? `<div class="pay">${I.pay.map(([n, p]) => `<div><small>${n} letters</small><b>${p}</b></div>`).join('')}</div>` : ''}${I.plus.map(([n, t]) => `<p><b class="${n[0] === '−' ? 'bad' : ''}">${n}</b><span>${t}</span></p>`).join('')}</div>${short ? '' : `<h3>How to play</h3><ul class="how">${I.how.map((x) => `<li>${x}</li>`).join('')}</ul>`}`; };
   const facts = () => `<div class="facts">${INFO[G].facts.map(([a, b]) => `<div><b>${a}</b><small>${b}</small></div>`).join('')}</div>`;
 
+  const tag = (k, g) => { const got = g && g.mine !== null && g.mine !== undefined; return `<span class="trs ${!INFO[k].once ? 'un' : got ? 'dn' : ''}">${!INFO[k].once ? 'Unlimited' : got ? '✓ Played' : '1 try'}</span>`; };
   const ART = (k) => `../../shared/boxes/daily-${k}.webp`;
   // A box with its high score built in, spelled out in that game's own pieces: blocks, balls on a tray, tiles on the chef's table, tiles in a rack.
   function box(k, g) {
     const t = g && g.top; const me = t && t.name.toLowerCase() === myName().toLowerCase(); const got = g && g.mine !== null && g.mine !== undefined;
     const pieces = [...(t ? String(t.score) : '?')].map((c) => `<i>${c}</i>`).join('');
-    return `<img src="${ART(k)}" alt="${INFO[k].name}">${G ? '' : `<span class="trs ${!INFO[k].once ? 'un' : got ? 'dn' : ''}">${!INFO[k].once ? 'Unlimited' : got ? '✓ Played' : '1 try'}</span>`}<div class="st">${g ? `${t ? face(t.name) : ''}<span class="nm"><b>${t ? (me ? 'You' : esc(t.name)) : 'Be the first'}</b><small>${!t ? 'No score yet today' : me ? 'Today’s high score' : got ? `You got ${g.mine}` : 'Your turn to beat it'}</small></span><span class="pcs" role="img" aria-label="${t ? t.score : 'No score yet'}">${pieces}</span>` : ''}</div>`;
+    return `<img src="${ART(k)}" alt="${INFO[k].name}"><div class="st">${g ? `${t ? face(t.name) : ''}<span class="nm"><b>${t ? (me ? 'You' : esc(t.name)) : 'Be the first'}</b><small>${!t ? 'No score yet today' : me ? 'Today’s high score' : got ? `You got ${g.mine}` : 'Your turn to beat it'}</small></span><span class="pcs" role="img" aria-label="${t ? t.score : 'No score yet'}">${pieces}</span>` : ''}</div>`;
   }
   function shelf(h) {
-    page(`${top('')}<h1 class="sign">Daily Games</h1><p class="sub">Same letters for everybody. New ones at midnight.</p>${Object.keys(INFO).map((k) => `<div class="cub"><a class="gb g-${k}" href="${link(k)}">${box(k, h && h.games[k])}</a></div>`).join('')}`);
+    page(`${top('')}<h1 class="sign">Daily Games</h1><p class="sub">Same letters for everybody. New ones at midnight.</p>${Object.keys(INFO).map((k) => `<div class="cub"><a class="gb g-${k}" href="${link(k)}">${box(k, h && h.games[k])}</a>${tag(k, h && h.games[k])}</div>`).join('')}`);
     document.body.classList.add('is-shelf');
   }
   async function openShelf() { if (!D) shelf(null); try { await payUp(); D = await rpc('day_home', { p_name: myName() }); shelf(D); } catch (e) { shelf(null); app.insertAdjacentHTML('beforeend', `<p class="err">${esc(e.message)}</p>`); } }
@@ -125,8 +136,8 @@
     if (now && now.err) { h = 'Nice game'; } else if (first && now && (now.mineWas === null || score > now.mineWas)) { h = 'New high score!'; s = now.before && !now.before.me ? `You just knocked ${esc(now.before.name)} off the top` : now.before ? 'You beat your own high score' : 'You’re the one to beat today'; } else if (first) { h = 'You’re on top'; s = 'Nobody’s beaten you yet'; }
     else if (now && !ONCE && now.mineWas !== null && score <= now.mineWas) { h = 'Good run'; s = `Your best today is still ${now.mineWas}`; } else { h = now ? ['', '', 'So close', 'Not bad', 'Nice game'][Math.min(4, at)] || 'Nice game' : 'You’ve played today'; s = lead ? `${esc(lead.name)} is ${lead.score - score === 0 ? 'tied with you, but got there first' : `${lead.score - score} ahead of you`}` : ''; }
     const words = (det.w || []); let extra = '';
-    if (words.length) extra += `<h3>Your ${G === 'pile' ? 'best ' : ''}words</h3><div class="chips">${words.slice(0, 60).map((w) => `<span>${esc(w).toUpperCase()}<i>${worthOf[G](w)}</i></span>`).join('')}</div>`;
-    if (G === 'use' && score !== null && score !== undefined) { const sum = words.reduce((a, w) => a + w.length ** 2, 0); const left = 20 - words.join('').length; extra += `<div class="sums"><p><span>Your words</span><b>${sum}</b></p><p class="${left ? 'bad' : ''}"><span>${left ? `${left} ${left === 1 ? 'letter' : 'letters'} left over` : 'Used all 20 letters'}</span><b>${left ? '−' + left * 5 : '+50'}</b></p><p class="tot"><span>Your score</span><b>${score}</b></p></div>`; }
+    if (words.length) extra += `<h3>Your ${G === 'pile' ? 'best ' : ''}words</h3>${chips(words)}`;
+    if (G === 'use' && score !== null && score !== undefined) extra += sums(words, score);
     if (det.miss && det.miss.length) extra += `<h3>${{ tray: 'Big ones you missed', use: 'One way to use all 20', racks: 'What was hiding in them' }[G] || ''}</h3><div class="chips miss">${det.miss.map((w) => `<span>${esc(w).toUpperCase()}</span>`).join('')}</div>`;
     page(`${top(NAME)}<h1 class="big">${h}</h1><p class="huge">${score}</p><p class="sub">${s}</p>${now && now.err ? `<p class="err">${esc(now.err)}<br>Your score is saved on this phone and gets sent the next time you open a daily game.</p>` : ''}<h3>Today</h3>${board()}${last()}<div class="foot">${ONCE ? `<p class="sub">New letters in <b>${until()}</b></p>` : '<button class="btn" data-act="more">Play again</button>'}</div>${extra}${rules(true)}${OTHERS}`);
     if (now) { if (first) sfx.win(); else sfx.end(); } others();
@@ -226,8 +237,9 @@
   // ------------------------------------------------------------------ buttons
   const acts = { go, more: go, 'again-open': open, reload: () => location.reload(), mute: () => { muted = !muted; put('day_muted', muted ? '1' : null); if (window.GNAudio) window.GNAudio.mute(muted); $('[data-act=mute]').textContent = muted ? '🔇' : '🔊'; } };
   document.addEventListener('click', (ev) => { const b = ev.target.closest('[data-act]'); if (b && acts[b.dataset.act]) acts[b.dataset.act](); });
+  document.addEventListener('click', (ev) => { const li = ev.target.closest('.bd .tap'); if (li) peek(li); }); document.addEventListener('keydown', (ev) => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('.bd .tap')) { ev.preventDefault(); peek(ev.target); } });
   document.addEventListener('submit', (ev) => { ev.preventDefault(); const v = $('#nm').value.trim().replace(/\s+/g, ' ').slice(0, 16); if (v) { put('gn_name' + who, v); open(); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && document.body.dataset.phase === 'menu' && D && !G) openShelf(); else if (!document.hidden && document.body.dataset.phase === 'menu' && D && myName()) rpc('day_look', { p_game: G, p_name: myName() }).then((d) => { if (d.day !== D.day && document.body.dataset.phase === 'menu') open(); }).catch(() => {}); });      // back after a while: maybe it's a whole new day
-  if (window.GNFaces) window.GNFaces.onChange(() => { if (!G) { if (D) shelf(D); return; } if (document.body.dataset.phase === 'menu' && D) document.querySelectorAll('.bd li').forEach((li, i) => { const b = D.board[i]; if (b) $('.fc', li).outerHTML = face(b.name); }); });
+  if (window.GNFaces) window.GNFaces.onChange(() => { if (!G) { if (D) shelf(D); return; } if (document.body.dataset.phase === 'menu' && D) document.querySelectorAll('.bd li:not(.ws)').forEach((li, i) => { const b = D.board[i]; if (b) $('.fc', li).outerHTML = face(b.name); }); });
   document.title = NAME; open();
 })();
