@@ -7,10 +7,10 @@
    phone can never mix a new page with old saved files. The pages themselves can be saved too, so the home page pulls
    fresh copies of all of them the first time it opens on a new version. */
 (function () {
-  const BUILD = '3.28';
+  const BUILD = '3.29';
   const me = document.currentScript && document.currentScript.src;
   const base = me ? new URL('../', me) : new URL('./', location.href);
-  let shown = null; let dismissed = null;
+  let shown = null; let dismissed = null; let label = '';
 
   const newer = (a, b) => parseFloat(a) > parseFloat(b);
 
@@ -18,7 +18,7 @@
     try {
       const res = await fetch(new URL('version.json?t=' + Date.now(), base), { cache: 'no-store' });
       if (!res.ok) return;
-      const v = String((await res.json()).version || '');
+      const j = await res.json(); const v = String(j.version || ''); label = String(j.show || v);       // version: hidden, only goes up. show: the number people see
       if (!v || !newer(v, BUILD)) return;
       // A page marked data-auto-update has nothing to lose while it's on a menu: it gets the new version by itself, once.
       const b = document.body; let tried = true; try { tried = sessionStorage.getItem('gn_auto') === v; } catch (e) { /* then just show the bar */ }
@@ -49,7 +49,7 @@
       bar.querySelector('.x').addEventListener('click', () => { dismissed = shown; bar.remove(); });
       document.body.appendChild(bar);
     }
-    bar.querySelector('span').textContent = `New version of Game Night (v${v})`;
+    bar.querySelector('span').textContent = `New version of Game Night (v${label || v})`;
   }
 
   async function update() {
