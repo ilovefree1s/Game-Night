@@ -83,7 +83,7 @@
     return `<img src="${ART(k)}" alt="${INFO[k].name}"><div class="st">${g ? `${t ? face(t.name) : ''}<span class="nm"><b>${t ? (me ? 'You' : esc(t.name)) : 'Be the first'}</b><small>${!t ? 'No score yet today' : me ? 'Today’s high score' : got ? `You got ${g.mine}` : 'Your turn to beat it'}</small></span><span class="pcs" role="img" aria-label="${t ? t.score : 'No score yet'}">${pieces}</span>` : ''}</div>`;
   }
   function shelf(h) {
-    page(`${top('')}<h1 class="sign">Daily Games</h1><p class="sub">Same letters for everybody. New ones at midnight.</p>${Object.keys(INFO).map((k) => `<a class="gb g-${k}" href="${link(k)}">${box(k, h && h.games[k])}</a>`).join('')}`);
+    page(`${top('')}<h1 class="sign">Daily Games</h1><p class="sub">Same letters for everybody. New ones at midnight.</p>${Object.keys(INFO).map((k) => `<div class="cub"><a class="gb g-${k}" href="${link(k)}">${box(k, h && h.games[k])}</a></div>`).join('')}`);
     document.body.classList.add('is-shelf');
   }
   async function openShelf() { if (!D) shelf(null); try { await payUp(); D = await rpc('day_home', { p_name: myName() }); shelf(D); } catch (e) { shelf(null); app.insertAdjacentHTML('beforeend', `<p class="err">${esc(e.message)}</p>`); } }
