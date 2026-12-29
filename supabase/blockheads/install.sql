@@ -171,7 +171,7 @@ begin
 end $$;
 
 create or replace function cube.deal(rid uuid) returns void language plpgsql as $$
-declare rm cube.rooms; f numeric; r numeric := random(); w boolean; q text := 'all'; n int; hues int[]; it int[]; a int; sp numeric := 0; d numeric; c int; dur numeric; st int[]; sz int; lit int[]; lf int[]; rt int[]; cnt int; z text; o int; hue int; slide int := 0;
+declare rm cube.rooms; f numeric; r numeric := random(); w boolean; q text := 'all'; n int; hues int[]; it int[]; a int; sp numeric := 0; d numeric; c int; dur numeric; st int[]; sz int; lit int[]; lf int[]; rt int[]; cnt int; tn int[]; gl text; z text; o int; hue int; slide int := 0;
 begin
   select * into rm from cube.rooms where id = rid;
   f := case when rm.rounds > 1 then rm.round_no::numeric / (rm.rounds - 1) else 0 end;      -- 0 in the first round, 1 in the last
@@ -195,7 +195,7 @@ begin
     a := n; select array_agg(floor(random() * 5)::int) into it from generate_series(1, n);
   end if;
   -- what comes out this round. Mixed games never give the same thing twice in a row.
-  z := case when rm.round_no = 0 or rm.plan is null then '' when rm.plan ->> 'q' in ('stack', 'lit', 'side') then rm.plan ->> 'q' else 'fly' end;      -- last time
+  z := case when rm.round_no = 0 or rm.plan is null then '' when rm.plan ->> 'q' in ('stack', 'lit', 'side') then rm.plan ->> 'q' when rm.plan ->> 'q' = 'glow' then 'lit' else 'fly' end;      -- last time
   z := case rm.kind when 'stack' then case when z = 'stack' and random() < 0.45 then 'fly' else 'stack' end
     when 'mix' then (select x from unnest(array['stack', 'fly', 'lit', 'side']) x where x <> z order by random() limit 1) else rm.kind end;
   if z <> 'fly' then q := z; w := false; it := '{}'; end if;
@@ -203,13 +203,21 @@ begin
   elsif q = 'lit' then
     a := least(12, 6 + round(f * 6 + random() * 0.9)::int); sz := case when f < 0.3 then 4 when f < 0.7 then 5 else 6 end;
     select array_agg(x) into lit from (select x from generate_series(0, sz * sz - 1) x order by random() limit a) y;
+    d := 1.0 + a * 0.06 - f * 0.35;
+    loop                                                 -- three colors. About half the time it asks for a number and not where they were: usually one color, sometimes all of them
+      select array_agg(hues[1 + floor(random() * 3)::int]) into tn from generate_series(1, a);
+      select count(*) into cnt from unnest(tn) x where x = hues[1];
+      exit when cnt between 2 and a - 2;
+    end loop;
+    if random() < 0.55 then q := 'glow'; if random() < 0.75 then gl := hues[1]::text; a := cnt; else gl := 'all'; end if; end if;
+    cnt := a;
   elsif q = 'side' then                                 -- one side has more of the color, and usually the other one has more cubes (not always, or you'd just pick the small pile)
     hue := floor(random() * 5)::int; cnt := 4 + round(f * 3 + random())::int; o := cnt + 2 + round(random() + f)::int; c := cnt - (3 - round(f * 2)::int);
     select array_agg(v order by random()) into lf from (select case when g <= cnt then hue else (hue + 1 + floor(random() * 4)::int) % 5 end v from generate_series(1, o) g) y;
     select array_agg(v order by random()) into rt from (select case when g <= c then hue else (hue + 1 + floor(random() * 4)::int) % 5 end v from generate_series(1, case when random() < 0.75 then o + 3 + round(random())::int else greatest(c + 2, o - 2) end) g) y;
     a := 1; if random() < 0.5 then a := 2; st := lf; lf := rt; rt := st; st := null; end if;
   end if;
-  if q = 'lit' then d := 1.0 + a * 0.06 - f * 0.35;
+  if q in ('lit', 'glow') then null;
   elsif q = 'side' then d := 2.1 - f * 0.7;
   elsif q = 'stack' then                                 -- a flash, and it's gone. Or the whole floor slides away while you're still counting.
     if rm.round_no > 0 and random() < 0.35 then slide := 1 + floor(random() * 4)::int; end if;
@@ -221,7 +229,7 @@ begin
   update cube.rooms set step = 'watch', round_no = rm.round_no + 1, go_at = now() + case when rm.round_no = 0 then interval '3.4 seconds' else interval '2.4 seconds' end,
     phase_ends_at = now() + case when rm.round_no = 0 then interval '3.4 seconds' else interval '2.4 seconds' end + make_interval(secs => dur),
     plan = jsonb_build_object('seed', floor(random() * 2000000000)::bigint + 1, 'wall', w, 'items', to_jsonb(it), 'spread', round(sp, 3), 'd', round(d, 3), 'q', q,
-      'stack', to_jsonb(st), 'slide', slide, 'grid', sz, 'lit', to_jsonb(lit), 'left', to_jsonb(lf), 'right', to_jsonb(rt), 'cnt', coalesce(cnt, a), 'hue', hue, 'ask', case when q = 'hue' then c::text when q = 'stack' then 'all' else q end, 'n', a, 'lo', greatest(1, a - floor(random() * 8)::int)) where id = rid;
+      'stack', to_jsonb(st), 'slide', slide, 'grid', sz, 'lit', to_jsonb(lit), 'tint', to_jsonb(tn), 'left', to_jsonb(lf), 'right', to_jsonb(rt), 'cnt', coalesce(cnt, a), 'hue', hue, 'ask', case when q = 'glow' then gl when q = 'hue' then c::text when q = 'stack' then 'all' else q end, 'n', a, 'lo', greatest(1, a - floor(random() * 8)::int)) where id = rid;
 end $$;
 
 -- First right answer 3, second 2, every other right one 1

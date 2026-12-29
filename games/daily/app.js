@@ -156,7 +156,7 @@
     o.el.addEventListener('pointerdown', start); o.el.addEventListener('pointermove', move); o.el.addEventListener('pointerup', up); o.el.addEventListener('pointercancel', () => { down = null; path = []; show(); });
     // typing on a computer: finds a way to spell it
     const find = (w) => { const all = o.keys(); const step = (p, rest) => { if (!rest) return p; for (const k of all) { if (p.includes(k) || (p.length && !o.near(p[p.length - 1], k))) continue; const l = o.letter(k).toLowerCase(); if (rest.startsWith(l)) { const r = step([...p, k], rest.slice(l.length)); if (r) return r; } } return null; }; return step([], w); };
-    const key = (ev) => { if (ev.ctrlKey || ev.metaKey || ev.altKey) return; if (ev.key === 'Enter') { ev.preventDefault(); send(); } else if (ev.key === 'Backspace') { ev.preventDefault(); path.pop(); show(); } else if (/^[a-z]$/i.test(ev.key)) { const p = find(word() + ev.key.toLowerCase()) || (word().endsWith('q') ? find(word() + 'u' + ev.key.toLowerCase()) : null); if (p) { path = p; sfx.pick(p.length); show(); } } };
+    const key = (ev) => { if (ev.ctrlKey || ev.metaKey || ev.altKey || $('.pause')) return; if (ev.key === 'Enter') { ev.preventDefault(); send(); } else if (ev.key === 'Backspace') { ev.preventDefault(); path.pop(); show(); } else if (/^[a-z]$/i.test(ev.key)) { const p = find(word() + ev.key.toLowerCase()) || (word().endsWith('q') ? find(word() + 'u' + ev.key.toLowerCase()) : null); if (p) { path = p; sfx.pick(p.length); show(); } } };
     addEventListener('keydown', key); return { send, clear: () => { path = []; show(); }, drop: (ks) => { if (path.some((k) => ks.includes(k))) { path = []; show(); } }, path: () => path, off: () => removeEventListener('keydown', key) };
   }
   function line(msg, cls = '', plus = '') { const w = $('.word'); if (!w) return; w.className = 'word'; void w.offsetWidth; w.className = `word ${cls}`; w.innerHTML = `${esc(msg)}${plus ? `<i>${plus}</i>` : ''}`; }
@@ -183,7 +183,8 @@
         if (T.path().length) T.clear(); warn(); if (spot.size < 11) wait = Math.min(wait, 0.5); } });
     for (let i = 0; i < 18; i++) drop(true);
     const every = () => (spot.size < 10 ? 0.5 : 1) * Math.max(0.55, 3.4 * 0.984 ** (n - 18)); wait = every();
-    const hold = () => { if (over || paused) return; paused = true; T.clear(); const b = document.createElement('button'); b.className = 'pause'; b.innerHTML = 'Paused<small>Tap to keep going</small>'; b.addEventListener('pointerdown', (ev) => ev.stopPropagation()); b.addEventListener('click', () => { b.remove(); paused = false; prev = performance.now(); }); well.append(b); };
+    const hold = () => { if (over || paused) return; paused = true; T.clear(); const b = document.createElement('button'); b.className = 'pause'; b.innerHTML = `<b>Paused</b><span>${score} so far</span><i>Keep going</i><small>No peeking. Your blocks are still there.</small>`; b.addEventListener('pointerdown', (ev) => ev.stopPropagation()); b.addEventListener('click', () => { b.remove(); paused = false; prev = performance.now(); }); app.append(b); };
+    $('.top [data-act=mute]').insertAdjacentHTML('beforebegin', '<button class="x pz" data-act="pause" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/></svg></button>'); acts.pause = hold;
     const hid = () => { if (document.hidden) hold(); }; document.addEventListener('visibilitychange', hid);
     const tick = (t) => {
       const dt = Math.min(0.25, (t - prev) / 1000); prev = t; if (!paused && !over) { wait -= dt; if (wait <= 0) { drop(false); wait += every(); } }
