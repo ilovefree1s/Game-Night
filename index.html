@@ -139,7 +139,7 @@
     <header class="top">
       <button class="hello" id="hello" type="button" hidden></button>
       <!-- Version: scripts/bump-version.mjs bumps this every time the site changes, so everyone can tell they have the latest. -->
-      <span class="version" aria-label="Version 3.12">v3.12</span>
+      <span class="version" aria-label="Version 3.13">v3.13</span>
       <button class="gear" id="open-settings" type="button" aria-label="Settings">⚙</button>
     </header>
     <div class="only" role="group" aria-label="Light up">
@@ -192,6 +192,7 @@
     <form class="panel" id="settings-form" autocomplete="off">
       <h2 id="settings-title">Settings</h2>
       <button class="trophy-btn" type="button" id="open-trophies">🏆 Trophy Room</button>
+      <button class="trophy-btn" type="button" id="share-link" aria-live="polite">🔗 Share Game Night</button>
       <p id="settings-sub"></p>
       <div class="faces" id="faces" aria-label="Pick your picture"></div>
       <p class="not-here" id="not-here">Not here? Tap + to add yourself.</p>
@@ -233,14 +234,14 @@
     </div>
   </div>
 
-  <script src="shared/config.js?v=3.12"></script>
-  <script src="shared/audio.js?v=3.12"></script>
-  <script src="shared/faces.js?v=3.12"></script>
-  <script src="shared/update.js?v=3.12"></script>
-  <script src="shared/trophies.js?v=3.12"></script>
-  <script src="shared/arrange.js?v=3.12"></script>
-  <script src="shared/daily.js?v=3.12"></script>
-  <script src="shared/party.js?v=3.12"></script>
+  <script src="shared/config.js?v=3.13"></script>
+  <script src="shared/audio.js?v=3.13"></script>
+  <script src="shared/faces.js?v=3.13"></script>
+  <script src="shared/update.js?v=3.13"></script>
+  <script src="shared/trophies.js?v=3.13"></script>
+  <script src="shared/arrange.js?v=3.13"></script>
+  <script src="shared/daily.js?v=3.13"></script>
+  <script src="shared/party.js?v=3.13"></script>
   <script>
     // The Co-op and Teams switches: remembered on this phone. The darkened games still open.
     document.querySelectorAll('[data-only]').forEach((b) => {
@@ -262,7 +263,7 @@
       const open = (first) => {
         $('settings-title').textContent = first ? 'Welcome to Game Night' : 'Settings';
         $('settings-sub').textContent = first ? 'Tap your picture. You only do this once.' : 'Tap your picture.';
-        $('open-trophies').hidden = first; $('close-settings').hidden = first;      // first time through, a name is required
+        $('open-trophies').hidden = first; $('share-link').hidden = first; $('close-settings').hidden = first;      // first time through, a name is required
         $('name-in').value = get(); $('settings').hidden = false; adding(false); markFace(); checkAdmin();
         $('not-here').textContent = 'Not here? Tap + to add yourself.';
         if (!window.GNFaces) $('name-in').focus();
@@ -540,6 +541,16 @@
       $('open-settings').addEventListener('click', () => open(false));
       $('hello').addEventListener('click', () => open(false));
       $('close-settings').addEventListener('click', () => { $('settings').hidden = true; });
+      // Share: copies the plain link to this page, ready to paste to somebody.
+      let shareT = 0;
+      $('share-link').addEventListener('click', async () => {
+        const url = new URL('./', location.href.split(/[?#]/)[0]).href; const b = $('share-link'); let ok = false;
+        try { await navigator.clipboard.writeText(url); ok = true; } catch {                       // older phones: copy it the old way
+          const t = document.createElement('textarea'); t.value = url; t.readOnly = true; t.style.cssText = 'position:fixed;left:0;top:0;opacity:0'; b.after(t); t.select(); try { ok = document.execCommand('copy'); } catch { /* can't */ } t.remove();
+        }
+        if (!ok) { prompt('Copy this link:', url); return; }
+        if (window.GNAudio) window.GNAudio.blip(); b.textContent = '✓ Link copied! Now paste it to them'; clearTimeout(shareT); shareT = setTimeout(() => { b.textContent = '🔗 Share Game Night'; }, 2600);
+      });
       paint();
       if (!get()) open(true);
       else if (new URLSearchParams(location.search).has('settings')) open(false);     // sent here by a game's "Change" link
