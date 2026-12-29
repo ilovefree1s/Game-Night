@@ -201,7 +201,7 @@ begin
   if z <> 'fly' then q := z; w := false; it := '{}'; end if;
   if q = 'stack' then a := round(4 + f * 16 + random() * 3); sz := case when f > 0.55 then 5 else 4 end; st := cube.build(a, sz);
   elsif q = 'lit' then
-    a := least(9, 3 + round(f * 5 + random())::int); sz := case when f < 0.15 then 3 when f < 0.65 then 4 else 5 end;
+    a := least(12, 6 + round(f * 6 + random() * 0.9)::int); sz := case when f < 0.3 then 4 when f < 0.7 then 5 else 6 end;
     select array_agg(x) into lit from (select x from generate_series(0, sz * sz - 1) x order by random() limit a) y;
   elsif q = 'side' then                                 -- one side has more of the color, and usually the other one has more cubes (not always, or you'd just pick the small pile)
     hue := floor(random() * 5)::int; cnt := 4 + round(f * 3 + random())::int; o := cnt + 2 + round(random() + f)::int; c := cnt - (3 - round(f * 2)::int);
@@ -209,7 +209,7 @@ begin
     select array_agg(v order by random()) into rt from (select case when g <= c then hue else (hue + 1 + floor(random() * 4)::int) % 5 end v from generate_series(1, case when random() < 0.75 then o + 3 + round(random())::int else greatest(c + 2, o - 2) end) g) y;
     a := 1; if random() < 0.5 then a := 2; st := lf; lf := rt; rt := st; st := null; end if;
   end if;
-  if q = 'lit' then d := 1.05 + a * 0.07 - f * 0.35;
+  if q = 'lit' then d := 1.0 + a * 0.06 - f * 0.35;
   elsif q = 'side' then d := 2.1 - f * 0.7;
   elsif q = 'stack' then                                 -- a flash, and it's gone. Or the whole floor slides away while you're still counting.
     if rm.round_no > 0 and random() < 0.35 then slide := 1 + floor(random() * 4)::int; end if;

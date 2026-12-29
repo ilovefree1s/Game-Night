@@ -196,7 +196,7 @@
           <li>Boxes flash up on the floor for about a second, then they're <b>gone</b>. Count them.</li>
           <li>Some hide behind others. Nothing floats, so if one's up high, there's something under it.</li>
           <li>Sometimes the whole floor <b>slides away</b> while you're still counting.</li>
-          <li>Tap <b>+1</b> up to your number, then <b>Done</b>. Hold it down to go faster. Be quick, but be right.</li>
+          <li>Tap your number on the <b>number pad</b>, then <b>Done</b>. Be quick, but be right.</li>
           <li>First right answer gets <b>3 points</b>. Second gets <b>2</b>. Everybody else who's right gets <b>1</b>. If nobody's right, the closest gets <b>1</b>.</li>
           <li>Now and then, single cubes come <b>flying in from every side</b> instead. It might ask how many <b>red ones</b> there were, after they're gone. If there are other shapes mixed in, only count the cubes.</li>
           <li>It starts with a few and goes past 20. Most points at the end wins.</li>
@@ -279,7 +279,7 @@
     const r = S.room; const p = r.plan; const at = part(); const inIt = me().in_game;
     if (at === 'watch') { const ready = serverNow() < r.go_at - 100; return `<div class="qq ${ready && p.ask === 'cubes' ? 'cb' : ''}">${p.ask === 'cubes' ? 'Only count the cubes!' : p.lit ? (ready ? 'Watch the blocks…' : 'Remember them!') : p.left ? (ready ? 'Two bunches coming…' : 'Look at both sides!') : ready ? (p.stack ? 'Watch the floor…' : 'Get ready…') : p.stack ? 'Count the boxes!' : 'Count them!'}</div>`; }
     const faces = facesHtml();
-    if (at === 'answer') { const my = picked(); if (p.lit) return `<div class="qq">${my !== null ? 'Locked in!' : question()}</div><p class="left">${my !== null ? '&nbsp;' : inIt ? `<b>${p.lit.length - tiles.length}</b> to go. Tap one again to take it back.` : '&nbsp;'}</p>${S.players.length > 1 ? faces : ''}`; if (p.left) return `<div class="qq">${question()}</div><div class="kk sd ${my !== null ? 'lk' : ''}">${[[1, '← Left'], [2, 'Right →']].map(([v, t]) => `<button data-n="${v}" class="${my === v ? 'on' : ''}" ${my !== null || !inIt ? 'disabled' : ''}>${t}</button>`).join('')}</div>${S.players.length > 1 ? faces : ''}`; return `<div class="qq">${my !== null ? 'Locked in!' : question()}</div><p class="tally" id="tally" aria-live="polite">0</p>${inIt ? `<div class="pad ${my !== null ? 'lk' : ''}"><button data-by="-1" aria-label="Take one off">−1</button><button data-by="1" aria-label="Add one">+1</button><button data-by="0" id="done">Done</button></div>` : ''}${S.players.length > 1 ? '<div id="who-in"></div>' : ''}`; }
+    if (at === 'answer') { const my = picked(); if (p.lit) return `<div class="qq">${my !== null ? 'Locked in!' : question()}</div><p class="left">${my !== null ? '&nbsp;' : inIt ? `<b>${p.lit.length - tiles.length}</b> to go. Tap one again to take it back.` : '&nbsp;'}</p>${S.players.length > 1 ? faces : ''}`; if (p.left) return `<div class="qq">${question()}</div><div class="kk sd ${my !== null ? 'lk' : ''}">${[[1, '← Left'], [2, 'Right →']].map(([v, t]) => `<button data-n="${v}" class="${my === v ? 'on' : ''}" ${my !== null || !inIt ? 'disabled' : ''}>${t}</button>`).join('')}</div>${S.players.length > 1 ? faces : ''}`; return `<div class="qq">${my !== null ? 'Locked in!' : question()}</div><div class="pad">${inIt ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((d) => `<button data-key="${d}">${d}</button>`).join('') : ''}${inIt ? '<button data-key="back" class="bk" aria-label="Erase">⌫</button>' : ''}<p class="tally" id="tally" aria-live="polite"></p>${inIt ? '<button data-key="done" id="done">Done</button>' : ''}</div>${S.players.length > 1 ? '<div id="who-in"></div>' : ''}`; }
     const list = S.players.filter((x) => x.in_game).sort((x, y) => (y.pts || 0) - (x.pts || 0) || (x.ms ?? 1e9) - (y.ms ?? 1e9)); const what = p.ask.length === 1 ? ` ${HUES[hx(p.ask)]}` : p.ask === 'cubes' ? ' cubes' : p.stack ? ' boxes' : '';
     if (!p.lit && !p.left && !revealed()) { const all = S.players.filter((x) => x.in_game); return `<div class="qq sm" id="was">Count them out…</div><ul class="res ${all.length > 4 ? 'two' : ''}">${all.map((x) => `<li class="${x.id === S.me ? 'me' : ''}">${face(x)}<span><b>${x.id === S.me ? 'You' : esc(x.nickname)}</b><small>${x.pick === null ? 'No answer' : 'said'}</small></span><u>${x.pick ?? '–'}</u></li>`).join('')}</ul>`; }
     const note = (x) => (x.pick === null ? 'No answer' : x.pick === p.n ? (x.pts === 3 && list.filter((y) => y.pick === p.n).length > 1 ? 'First! ' : '') + secs(x.ms) : p.lit ? `Got ${x.pick} of ${p.n}` : p.left ? `Said ${x.pick === 1 ? 'left' : 'right'}` : `${x.pts ? 'Closest! ' : ''}Said ${x.pick}, off by ${Math.abs(x.pick - p.n)}`);
@@ -433,9 +433,9 @@
   }
 
   // Nudging the server when a step is over
-  let sent = null; let tileRound = 0; let tally = 0; let holding = 0;
+  let sent = null; let tileRound = 0; let tally = 0;
   function paintTally() { const t = $('#tally'); if (!t) return; const w = $('#who-in'); if (w) { const h = facesHtml(); if (w.dataset.h !== h) { w.dataset.h = h; w.innerHTML = h; } }      // on its own, so the buttons stay put under your thumb when somebody else locks in
-    const my = picked(); t.textContent = my !== null ? my : tally; t.classList.toggle('z', my === null && !tally); for (const b of document.querySelectorAll('.pad button')) b.disabled = my !== null || (b.dataset.by !== '1' && !tally); }
+    const my = picked(); t.textContent = my !== null ? my : tally || '?'; t.classList.toggle('z', my === null && !tally); for (const b of document.querySelectorAll('.pad button')) b.disabled = my !== null || (!(b.dataset.key > 0) && !tally); }
   function paintClock() {
     const r = S && S.room; if (!r || r.phase !== 'play' || !r.phase_ends_at) return; const late = serverNow() - r.phase_ends_at;
     if (late > (r.step === 'answer' ? 720 : 15) && Date.now() - asked > 350) { asked = Date.now(); refresh(); }
@@ -450,14 +450,17 @@
     const b = ev.target.closest('[data-n]'); if (!b || b.disabled || picked() !== null || part() !== 'answer') return; ev.preventDefault();
     send({ p_pick: Number(b.dataset.n) });
   });
-  // Boxes: tap up your count, then Done. Hold a button down to keep going.
-  const letGo = () => { clearTimeout(holding); holding = 0; };
+  // A number pad: tap your number, then Done. A keyboard works too.
+  function press(k) {
+    if (!S || S.room.phase !== 'play' || S.room.plan.lit || S.room.plan.left || part() !== 'answer' || picked() !== null || !me().in_game) return;
+    if (k === 'done') { if (tally) send({ p_pick: tally }); return; }
+    if (k === 'back') { if (!tally) return; tally = Math.floor(tally / 10); sfx.back(); } else { const n = tally * 10 + Number(k); if (!n) return; tally = n > 99 ? Number(k) : n; sfx.key(); }
+    buzz(10); paintTally();
+  }
+  document.addEventListener('keydown', (ev) => { if (ev.ctrlKey || ev.metaKey || ev.altKey || /INPUT|TEXTAREA/.test(ev.target.tagName)) return; const k = /^[0-9]$/.test(ev.key) ? ev.key : ev.key === 'Backspace' ? 'back' : ev.key === 'Enter' ? 'done' : ''; if (k && $('.pad')) { ev.preventDefault(); if (!ev.repeat) press(k); } });
   document.addEventListener('pointerdown', (ev) => {
-    const b = ev.target.closest('[data-by]'); if (!b || b.disabled || picked() !== null || part() !== 'answer') return; ev.preventDefault(); letGo(); const by = Number(b.dataset.by);
-    if (!by) { if (tally) send({ p_pick: tally }); return; }
-    const step = (wait) => { if (!S || S.room.phase !== 'play' || part() !== 'answer' || picked() !== null) return; tally = Math.max(0, Math.min(99, tally + by)); sfx.key(); buzz(10); paintTally(); holding = setTimeout(() => step(110), wait); }; step(420);
+    const b = ev.target.closest('[data-key]'); if (!b || b.disabled) return; ev.preventDefault(); press(b.dataset.key);
   });
-  for (const t of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(t, letGo);
   document.addEventListener('contextmenu', (ev) => { if (ev.target.closest('.pad')) ev.preventDefault(); });
   document.addEventListener('pointerdown', (ev) => {       // squares: the last one locks it in
     if (ev.target.id !== 'cv' || !S || S.room.phase !== 'play' || !S.room.plan.lit || part() !== 'answer' || picked() !== null || !me().in_game) return; ev.preventDefault();
