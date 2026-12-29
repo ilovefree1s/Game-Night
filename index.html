@@ -109,6 +109,7 @@
     .add-face { display: grid; gap: 10px; justify-items: stretch; padding: 14px; border-radius: 16px; border: 2px dashed rgba(45, 226, 255, 0.5); }
     .add-face[hidden], #remove-face[hidden], #edit-face[hidden], .admin-box[hidden], .admin-box [hidden], #admin-claim[hidden] { display: none; }
     .admin-box { position: relative; margin: 14px 0 12px; border-top: 2px solid rgba(255, 128, 149, 0.55); } .admin-box.open { padding: 26px 12px 12px; border-radius: 16px; border: 2px solid rgba(255, 128, 149, 0.55); } #admin-in:not([hidden]) { display: grid; gap: 8px; } #admin-err:empty { display: none; }
+    .lately { max-height: 264px; overflow-y: auto; overscroll-behavior: contain; } .lately[hidden] { display: none; } .lately h4 { margin: 0 0 4px; font: 700 15px 'Outfit', sans-serif; color: #fff; } .lately > div { display: flex; align-items: center; gap: 10px; padding: 5px 2px; text-align: left; color: #d7d3e0; } .lately span { flex: none; width: 36px; height: 36px; box-sizing: border-box; display: grid; place-items: center; border-radius: 50%; border: 2.5px solid rgba(255, 255, 255, 0.3); background: #3a2c63 center / cover; font: 800 15px 'Outfit', sans-serif; } .lately b { font: 700 16px/1.15 'Outfit', sans-serif; } .lately small { display: block; font: 500 14px/1.2 'Outfit', sans-serif; color: #b9b3c7; } .lately em { margin-left: auto; font: 600 14px 'Outfit', sans-serif; color: #b9b3c7; white-space: nowrap; } .lately .on span { border-color: #3fe03a; box-shadow: 0 0 9px #2fd02a; } .lately .on em { color: #7ef27a; }
     .panel .admin-h { position: absolute; left: 50%; top: -15px; transform: translateX(-50%); display: flex; align-items: center; gap: 7px; height: 29px; padding: 0 15px; border-radius: 15px; border: 2px solid rgba(255, 128, 149, 0.7); background: #1b0b14; font: 700 13px 'Outfit', sans-serif; letter-spacing: 0.12em; text-transform: uppercase; color: #ff8095; cursor: pointer; } .admin-h::after { content: '▾'; font-size: 15px; letter-spacing: 0; } .admin-box.open .admin-h::after { transform: rotate(180deg); } .admin-h::before { content: ''; position: absolute; inset: -8px -14px; }
     .ghost-btn.danger { color: #ff8095; border-color: rgba(255, 128, 149, 0.6); }
     .add-face input[readonly] { opacity: 0.7; }
@@ -140,7 +141,7 @@
     <header class="top">
       <button class="hello" id="hello" type="button" hidden></button>
       <!-- Version: scripts/bump-version.mjs bumps this every time the site changes, so everyone can tell they have the latest. -->
-      <span class="version" aria-label="Version 3.23">v3.23</span>
+      <span class="version" aria-label="Version 3.24">v3.24</span>
       <button class="gear" id="open-settings" type="button" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0b0"/><stop offset=".5" stop-color="#ffc53d"/><stop offset="1" stop-color="#d98b12"/></linearGradient></defs><path fill="url(#gg)" stroke="url(#gg)" stroke-width="1.1" stroke-linejoin="round" fill-rule="evenodd" d="M10.00 3.94L10.36 1.12L13.64 1.12L14.00 3.94L16.28 4.89L18.54 3.15L20.85 5.46L19.11 7.72L20.06 10.00L22.88 10.36L22.88 13.64L20.06 14.00L19.11 16.28L20.85 18.54L18.54 20.85L16.28 19.11L14.00 20.06L13.64 22.88L10.36 22.88L10.00 20.06L7.72 19.11L5.46 20.85L3.15 18.54L4.89 16.28L3.94 14.00L1.12 13.64L1.12 10.36L3.94 10.00L4.89 7.72L3.15 5.46L5.46 3.15L7.72 4.89ZM12 8.1a3.9 3.9 0 1 0 0 7.8a3.9 3.9 0 1 0 0-7.8Z"/></svg></button>
     </header>
     <div class="only" role="group" aria-label="Light up">
@@ -214,6 +215,7 @@
       <div class="admin-box" id="admin-box" hidden>
         <button class="admin-h" type="button" id="admin-tab" aria-expanded="false" aria-controls="admin-in">Admin</button>
         <div id="admin-in" hidden>
+        <div class="lately" id="admin-lately" hidden></div>
         <button class="ghost-btn danger" type="button" id="admin-del" hidden></button>
         <button class="ghost-btn" type="button" id="admin-reset" hidden></button>
         <button class="ghost-btn" type="button" id="admin-restore" hidden></button>
@@ -237,15 +239,15 @@
     </div>
   </div>
 
-  <script src="shared/config.js?v=3.23"></script>
-  <script src="shared/audio.js?v=3.23"></script>
-  <script src="shared/back.js?v=3.23"></script>
-  <script src="shared/faces.js?v=3.23"></script>
-  <script src="shared/update.js?v=3.23"></script>
-  <script src="shared/trophies.js?v=3.23"></script>
-  <script src="shared/arrange.js?v=3.23"></script>
-  <script src="shared/daily.js?v=3.23"></script>
-  <script src="shared/party.js?v=3.23"></script>
+  <script src="shared/config.js?v=3.24"></script>
+  <script src="shared/audio.js?v=3.24"></script>
+  <script src="shared/back.js?v=3.24"></script>
+  <script src="shared/faces.js?v=3.24"></script>
+  <script src="shared/update.js?v=3.24"></script>
+  <script src="shared/trophies.js?v=3.24"></script>
+  <script src="shared/arrange.js?v=3.24"></script>
+  <script src="shared/daily.js?v=3.24"></script>
+  <script src="shared/party.js?v=3.24"></script>
   <script>
     // The Co-op and Teams switches: remembered on this phone. The darkened games still open.
     document.querySelectorAll('[data-only]').forEach((b) => {
@@ -292,14 +294,23 @@
         if (!$('remove-face').dataset.sure) $('remove-face').textContent = f && f.builtIn ? 'Go back to my old picture' : 'Remove my picture';
         const hid = window.GNFaces ? window.GNFaces.hidden : [];
         $('admin-box').hidden = !isAdmin || (!f && !hid.length);
-        $('admin-del').hidden = !f; if (f && !$('admin-del').dataset.sure) $('admin-del').textContent = `Delete ${f.name}'s profile`;
+        const self = !!f && f.name.toLowerCase() === get().toLowerCase(); $('admin-del').hidden = !f || self; $('admin-lately').hidden = !self; if (f && !$('admin-del').dataset.sure) $('admin-del').textContent = `Delete ${f.name}'s profile`;
         $('admin-reset').hidden = !(f && f.swapped) || f.mine; if (f) $('admin-reset').textContent = `Put back ${f.name}'s original picture`;
         $('admin-restore').hidden = !hid.length; $('admin-restore').textContent = `Bring back deleted family pictures (${hid.join(', ')})`;
         $('admin-claim').hidden = !canClaim;
       };
       const F = window.GNFaces;
       const blank = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
-      let live = null; const markLive = (list) => { live = list; const on = new Set((list || []).filter((x) => x.on).map((x) => x.name.toLowerCase())); for (const b of $('faces').children) { const y = !!b.dataset.name && on.has(b.dataset.name.toLowerCase()); b.classList.toggle('live', y); b.title = y ? 'Online' : ''; } };
+      let live = null; const markLive = (list) => { live = list; const on = new Set((list || []).filter((x) => x.on).map((x) => x.name.toLowerCase())); for (const b of $('faces').children) { const y = !!b.dataset.name && on.has(b.dataset.name.toLowerCase()); b.classList.toggle('live', y); b.title = y ? 'Online' : ''; } drawLately(); };
+      // On your own picture the Admin box shows who's been on: green is on right now, with what they're in or were in last.
+      const ago = (n) => (n < 90 ? 'just now' : n < 3600 ? `${Math.round(n / 60)} min ago` : n < 86400 ? `${Math.round(n / 3600)} hr ago` : n < 172800 ? 'yesterday' : `${Math.round(n / 86400)} days ago`);
+      const drawLately = () => {
+        const box = $('admin-lately'); const rows = (live || []).filter((x) => x.name.toLowerCase() !== get().toLowerCase()); const was = box.scrollTop; box.replaceChildren();
+        const put = (tag, text, into = box) => { const e = document.createElement(tag); e.textContent = text; into.append(e); return e; };
+        put('h4', 'Been on this week'); if (!rows.length) put('p', live ? 'Nobody else yet. They show up once their phone has the new version.' : 'Checking…');
+        for (const x of rows) { const d = put('div', ''); if (x.on) d.className = 'on'; const f = window.GNFaces.find(x.name); const pic = put('span', f && f.src ? '' : (x.name || '?')[0].toUpperCase(), d); if (f && f.src) pic.style.backgroundImage = `url("${f.src}")`; const t = put('b', x.name || 'Somebody new', d); put('small', x.spot, t); put('em', x.on ? 'On now' : ago(x.ago), d); }
+        box.scrollTop = was;
+      };
       const drawFaces = () => {
         const grid = $('faces'); grid.innerHTML = '';
         for (const p of (F ? F.list : [])) {
