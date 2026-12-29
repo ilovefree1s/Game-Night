@@ -108,8 +108,8 @@
     .faces .plus i { border-style: dashed; font-size: 30px; color: #2de2ff; border-color: rgba(45, 226, 255, 0.6); }
     .add-face { display: grid; gap: 10px; justify-items: stretch; padding: 14px; border-radius: 16px; border: 2px dashed rgba(45, 226, 255, 0.5); }
     .add-face[hidden], #remove-face[hidden], #edit-face[hidden], .admin-box[hidden], .admin-box [hidden], #admin-claim[hidden] { display: none; }
-    .admin-box { display: grid; gap: 8px; padding: 12px; border-radius: 16px; border: 2px solid rgba(255, 128, 149, 0.55); }
-    .admin-h { margin: 0; font: 700 12px 'Outfit', sans-serif; letter-spacing: 0.12em; text-transform: uppercase; color: #ff8095; }
+    .admin-box { position: relative; margin: 14px 0 12px; border-top: 2px solid rgba(255, 128, 149, 0.55); } .admin-box.open { padding: 26px 12px 12px; border-radius: 16px; border: 2px solid rgba(255, 128, 149, 0.55); } #admin-in:not([hidden]) { display: grid; gap: 8px; } #admin-err:empty { display: none; }
+    .panel .admin-h { position: absolute; left: 50%; top: -15px; transform: translateX(-50%); display: flex; align-items: center; gap: 7px; height: 29px; padding: 0 15px; border-radius: 15px; border: 2px solid rgba(255, 128, 149, 0.7); background: #1b0b14; font: 700 13px 'Outfit', sans-serif; letter-spacing: 0.12em; text-transform: uppercase; color: #ff8095; cursor: pointer; } .admin-h::after { content: '▾'; font-size: 15px; letter-spacing: 0; } .admin-box.open .admin-h::after { transform: rotate(180deg); } .admin-h::before { content: ''; position: absolute; inset: -8px -14px; }
     .ghost-btn.danger { color: #ff8095; border-color: rgba(255, 128, 149, 0.6); }
     .add-face input[readonly] { opacity: 0.7; }
     .add-face .shot { display: grid; justify-items: center; gap: 8px; font-size: 15px; color: #fff; text-align: center; }
@@ -140,7 +140,7 @@
     <header class="top">
       <button class="hello" id="hello" type="button" hidden></button>
       <!-- Version: scripts/bump-version.mjs bumps this every time the site changes, so everyone can tell they have the latest. -->
-      <span class="version" aria-label="Version 3.22">v3.22</span>
+      <span class="version" aria-label="Version 3.23">v3.23</span>
       <button class="gear" id="open-settings" type="button" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0b0"/><stop offset=".5" stop-color="#ffc53d"/><stop offset="1" stop-color="#d98b12"/></linearGradient></defs><path fill="url(#gg)" stroke="url(#gg)" stroke-width="1.1" stroke-linejoin="round" fill-rule="evenodd" d="M10.00 3.94L10.36 1.12L13.64 1.12L14.00 3.94L16.28 4.89L18.54 3.15L20.85 5.46L19.11 7.72L20.06 10.00L22.88 10.36L22.88 13.64L20.06 14.00L19.11 16.28L20.85 18.54L18.54 20.85L16.28 19.11L14.00 20.06L13.64 22.88L10.36 22.88L10.00 20.06L7.72 19.11L5.46 20.85L3.15 18.54L4.89 16.28L3.94 14.00L1.12 13.64L1.12 10.36L3.94 10.00L4.89 7.72L3.15 5.46L5.46 3.15L7.72 4.89ZM12 8.1a3.9 3.9 0 1 0 0 7.8a3.9 3.9 0 1 0 0-7.8Z"/></svg></button>
     </header>
     <div class="only" role="group" aria-label="Light up">
@@ -212,11 +212,13 @@
       <button class="ghost-btn" type="button" id="edit-face" hidden>Change my name or picture</button>
       <button class="ghost-btn" type="button" id="remove-face" hidden>Remove my picture</button>
       <div class="admin-box" id="admin-box" hidden>
-        <p class="admin-h">Admin</p>
+        <button class="admin-h" type="button" id="admin-tab" aria-expanded="false" aria-controls="admin-in">Admin</button>
+        <div id="admin-in" hidden>
         <button class="ghost-btn danger" type="button" id="admin-del" hidden></button>
         <button class="ghost-btn" type="button" id="admin-reset" hidden></button>
         <button class="ghost-btn" type="button" id="admin-restore" hidden></button>
         <p class="err" id="admin-err"></p>
+        </div>
       </div>
       <button class="ghost-btn" type="button" id="admin-claim" hidden>Make this phone the admin</button>
       <input id="name-in" type="hidden">
@@ -235,15 +237,15 @@
     </div>
   </div>
 
-  <script src="shared/config.js?v=3.22"></script>
-  <script src="shared/audio.js?v=3.22"></script>
-  <script src="shared/back.js?v=3.22"></script>
-  <script src="shared/faces.js?v=3.22"></script>
-  <script src="shared/update.js?v=3.22"></script>
-  <script src="shared/trophies.js?v=3.22"></script>
-  <script src="shared/arrange.js?v=3.22"></script>
-  <script src="shared/daily.js?v=3.22"></script>
-  <script src="shared/party.js?v=3.22"></script>
+  <script src="shared/config.js?v=3.23"></script>
+  <script src="shared/audio.js?v=3.23"></script>
+  <script src="shared/back.js?v=3.23"></script>
+  <script src="shared/faces.js?v=3.23"></script>
+  <script src="shared/update.js?v=3.23"></script>
+  <script src="shared/trophies.js?v=3.23"></script>
+  <script src="shared/arrange.js?v=3.23"></script>
+  <script src="shared/daily.js?v=3.23"></script>
+  <script src="shared/party.js?v=3.23"></script>
   <script>
     // The Co-op and Teams switches: remembered on this phone. The darkened games still open.
     document.querySelectorAll('[data-only]').forEach((b) => {
@@ -291,7 +293,7 @@
         const hid = window.GNFaces ? window.GNFaces.hidden : [];
         $('admin-box').hidden = !isAdmin || (!f && !hid.length);
         $('admin-del').hidden = !f; if (f && !$('admin-del').dataset.sure) $('admin-del').textContent = `Delete ${f.name}'s profile`;
-        $('admin-reset').hidden = !(f && f.swapped); if (f) $('admin-reset').textContent = `Put back ${f.name}'s original picture`;
+        $('admin-reset').hidden = !(f && f.swapped) || f.mine; if (f) $('admin-reset').textContent = `Put back ${f.name}'s original picture`;
         $('admin-restore').hidden = !hid.length; $('admin-restore').textContent = `Bring back deleted family pictures (${hid.join(', ')})`;
         $('admin-claim').hidden = !canClaim;
       };
@@ -438,6 +440,10 @@
         adminDo(() => F.adminDelete(f.name), () => { if (get().toLowerCase() === f.name.toLowerCase()) { try { localStorage.removeItem(KEY); } catch { /* private mode */ } paint(); } $('name-in').value = ''; });
       });
       $('admin-reset').addEventListener('click', () => { const f = F.find($('name-in').value); if (f) adminDo(() => F.adminReset(f.name)); });
+      // The Admin tab folds the box up or opens it, and stays the way you left it.
+      const adminTab = (on) => { $('admin-in').hidden = !on; $('admin-box').classList.toggle('open', on); $('admin-tab').setAttribute('aria-expanded', on); };
+      try { adminTab(localStorage.getItem('gn_admin_open') === '1'); } catch { adminTab(false); }
+      $('admin-tab').addEventListener('click', () => { const on = $('admin-in').hidden; adminTab(on); try { localStorage.setItem('gn_admin_open', on ? '1' : '0'); } catch { /* private mode */ } });
       $('admin-restore').addEventListener('click', () => adminDo(() => F.adminRestore()));
       $('admin-claim').addEventListener('click', async () => {
         try { const st = await F.claimAdmin(); isAdmin = !!st.me; canClaim = false; markFace(); $('admin-err').textContent = ''; $('not-here').textContent = 'This phone is now the admin.'; }
