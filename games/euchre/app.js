@@ -306,6 +306,7 @@
     if (sitsOut(mySeat())) return `${count}<p class="say">${nick(partner)} is going alone. Sit back.</p>`;
     if (!myTurn()) return `${count}<p class="say">${p && !auto(p) && !p.connected ? `${esc(p.nickname)} is away. Waiting…` : `${esc(p ? p.nickname : '')} is ${r.step === 'order' ? 'deciding' : r.step === 'name' ? 'picking a suit' : r.step === 'discard' ? 'putting one back' : 'up'}…`}</p>`;
     if (laid) return `${count}<p class="say">&nbsp;</p>`;
+    if (held) return held.sent ? '<p class="say">&nbsp;</p>' : `<p class="say">${held.say}</p><button class="btn sec undo" data-act="undo"><i></i><span>↩ Undo</span></button><p class="say sm">Nobody sees it until the bar runs out.</p>`;
     const tog = `<button class="al ${solo ? 'on' : ''}" data-act="solo" role="switch" aria-checked="${solo}"><i></i>Go alone</button>`;
     if (r.step === 'order') { const d = r.dealer; const u = r.up[1];
       return `<p class="say sm">${d === mySeat() ? 'You get this card if you say yes.' : d === partner ? `${nick(d)}, your partner, would get it.` : `Careful: ${nick(d)} is on the other team.`}</p><div class="two"><button class="btn primary" data-act="order">${SUIT[u]} ${d === mySeat() ? 'Pick it up' : 'Order it up'}</button><button class="btn sec" data-act="pass">Pass</button></div>${tog}`; }
@@ -356,14 +357,14 @@
       return;
     }
     const r = S.room; const part = r.phase === 'play' && r.step === 'score' ? 'score' : r.phase; document.body.dataset.part = part;
-    const key = `${r.hand_no}:${r.step}:${r.turn}:${r.trick_no}`; if (key !== asking) { asking = key; want = null; solo = false; } if (laid && !(r.hand || []).includes(laid)) laid = null;
+    const key = `${r.hand_no}:${r.step}:${r.turn}:${r.trick_no}`; if (key !== asking) { asking = key; want = null; solo = false; clearTimeout(heldT); held = null; } if (laid && !(r.hand || []).includes(laid)) laid = null;
     const fresh = screen(part, '<div id="r-top"></div><section><div id="r-main"></div></section>');
     if (fresh && part === 'over') { holdUntil = Date.now() + 1000; setTimeout(render, 1050); }
     patch('r-top', topbar()); patch('r-main', { lobby: lobbyHtml, play: playHtml, score: scoreHtml, over: overHtml }[part]()); paintClock();
   }
 
   // Clock work: nudging the server when a computer player is up or a step is over
-  let asking = ''; let want = null; let solo = false; let laid = null;
+  let asking = ''; let want = null; let solo = false; let laid = null; let held = null; let heldT = 0;
   function paintClock() {
     const r = S && S.room; if (!r || r.phase !== 'play' || !r.phase_ends_at) return; const left = r.phase_ends_at - serverNow();
     const b = $('#cdn'); if (b) b.style.transform = `scaleX(${Math.max(0, Math.min(1, left / 12000))})`;
@@ -373,6 +374,11 @@
 
   // ------------------------------------------------------------------ taps
   const doIt = (what, more = {}, btn) => act('euch_act', { p_do: what, ...more }, btn);
+  // Calls and passes wait 3 seconds on this phone first, so a wrong tap can be undone. Leaving the screen sends it right away.
+  const UNDO = 3000;
+  function hold(what, more, say) { clearTimeout(heldT); held = { what, more, say, at: Date.now() }; heldT = setTimeout(sendHeld, UNDO); render(); }
+  async function sendHeld() { clearTimeout(heldT); const h = held; if (!h || h.sent) return; if (!S || !myTurn()) { held = null; render(); return; } h.sent = true; render(); await doIt(h.what, h.more); if (held === h) held = null; render(); }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) sendHeld(); });
   document.addEventListener('click', async (ev) => {
     const b = ev.target.closest('[data-card]'); if (!b || b.disabled || laid || !myTurn()) return; const c = b.dataset.card; const toss = S.room.step === 'discard';
     laid = c; sfx.key(); buzz(15); render(); await doIt(toss ? 'toss' : 'play', { p_card: c }); laid = null; render();
@@ -384,9 +390,10 @@
     if (d.sit) { sfx.tap(); act('euch_sit', { p_seat: Number(d.sit) }, b); return; }
     if (d.suit) { sfx.tap(); want = d.suit; render(); return; }
     switch (d.act) {
-      case 'pass': sfx.back(); doIt('pass', {}, b); break;
-      case 'order': sfx.tap(); doIt('order', { p_alone: solo }, b); break;
-      case 'name': if (want) { sfx.tap(); doIt('name', { p_suit: want, p_alone: solo }, b); } break;
+      case 'pass': sfx.back(); hold('pass', {}, 'You passed.'); break;
+      case 'undo': if (held && !held.sent && Date.now() - held.at > 350) { clearTimeout(heldT); held = null; sfx.back(); render(); } break;
+      case 'order': sfx.tap(); hold('order', { p_alone: solo }, `${S.room.dealer === mySeat() ? 'You picked it up' : 'You ordered it up'}${solo ? ', alone' : ''}. ${sym(S.room.up[1])} is trump.`); break;
+      case 'name': if (want) { sfx.tap(); hold('name', { p_suit: want, p_alone: solo }, `You called ${sym(want)}${solo ? ', alone' : ''}.`); } break;
       case 'solo': solo = !solo; sfx.tap(); render(); break;
       case 'ok': sfx.tap(); doIt('ok', {}, b); break;
       case 'mix': sfx.tap(); act('euch_set_options', { p_mix: true }, b); break;
