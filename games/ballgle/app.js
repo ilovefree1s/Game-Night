@@ -188,7 +188,7 @@
       lay(S); render();
     } catch { setTimeout(() => loadBoards(Math.min(wait * 1.6, 6000)), wait); }
   }
-  const board = () => { const b = BOARDS && BOARDS[S.room.board]; if (b && !b.all) b.all = new Set([...b.easy, ...b.rare].filter(Boolean)); return b; };
+  const board = () => { const b = BOARDS && BOARDS[S.room.board]; if (b && !b.all) { b.all = new Set([...b.easy, ...b.rare].filter(Boolean)); if (window.GNWords) window.GNWords.tray(b.all, b.letters, '', true); } return b; };
   // Where a word (or the start of one) lies in the tray: the balls in order, or null
   function trail(word, letters) {
     const L = [...letters].map((c) => ball(c).toUpperCase());

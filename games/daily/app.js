@@ -66,7 +66,8 @@
   // ------------------------------------------------------------------ the page around the games
   const link = (k) => { const q = [k && 'g=' + k, DEV && 'dev', who && 'p=' + who].filter(Boolean).join('&'); return './' + (q ? '?' + q : ''); }; const SHELF = link('');
   let D = null; let stop = () => {}; const SAVE = `day_${G}${who}`; const LATE = 'day_owed' + who;
-  const top = (t) => `<div class="top"><a class="x" href="${G ? SHELF : `../../${DEV ? '?dev' : ''}${who ? '&p=' + who : ''}`}" aria-label="${G ? 'Back to the daily games' : 'Back to Game Night'}">${G ? '✕' : '←'}</a><b>${t}</b><button class="x" data-act="mute" aria-label="Sound">${muted ? '🔇' : '🔊'}</button></div>`;
+  // The bar on top: the game's own picture, small. The start page has the big one right under it, so that one says the name.
+  const top = (t, plain) => `<div class="top"><a class="x" href="${G ? SHELF : `../../${DEV ? '?dev' : ''}${who ? '&p=' + who : ''}`}" aria-label="${G ? 'Back to the daily games' : 'Back to Game Night'}">${G ? '✕' : '←'}</a>${G && !plain ? `<img class="tart" src="${ART(G)}" alt="${t}">` : `<b>${t}</b>`}<button class="x" data-act="mute" aria-label="Sound">${muted ? '🔇' : '🔊'}</button></div>`;
   const page = (html, phase = 'menu') => { stop(); stop = () => {}; document.body.dataset.phase = phase; app.innerHTML = html; scrollTo(0, 0); };
   const canSee = () => !!(D.mine && D.mine.score !== null && D.mine.score !== undefined);       // you've got a score of your own, so you can look at everybody else's words
   const board = () => (D.board.length ? `${canSee() && D.board.some((b) => !b.me) ? '<p class="peek">Tap a name to see their words</p>' : ''}<ol class="bd">${D.board.map((b, i) => `<li class="${b.me ? 'me' : canSee() ? 'tap' : ''}"${!b.me && canSee() ? ` data-who="${esc(b.name)}" role="button" tabindex="0" aria-expanded="false"` : ''}><em>${i + 1}</em>${face(b.name)}<div>${b.me ? 'You' : esc(b.name)}${ONCE ? '' : `<small>${b.tries} ${b.tries === 1 ? 'try' : 'tries'} today</small>`}</div><u>${b.score}</u></li>`).join('')}</ol>` : `<p class="sub">Nobody’s played yet today. Be the first.</p>`);
@@ -112,7 +113,7 @@
     try { await payUp(); D = await rpc('day_look', { p_game: G, p_name: myName() }); } catch (e) { page(`${top(NAME)}<h1 class="big">${NAME}</h1><p class="err">${esc(e.message)}</p><div class="foot"><button class="btn" data-act="again-open">Try again</button></div>`); return; }
     if (D.mine && D.mine.done) { results(null); return; }
     const going = ONCE && D.mine; const lead = D.board[0];
-    page(`${top(NAME)}<div class="gb g-${G}">${box(G, { top: lead || null, mine: D.mine ? D.mine.score : null })}</div>
+    page(`${top(NAME, true)}<div class="gb g-${G}">${box(G, { top: lead || null, mine: D.mine ? D.mine.score : null })}</div>
       ${facts()}<button class="btn" id="go" data-act="go">${going ? 'Keep going' : 'Start'}<small>${going ? 'Finish your 1 try' : ONCE ? 'You get 1 try today' : 'Play as many times as you want'}</small></button>${rules()}${D.board.length ? '<h3 style="margin-top:0">Today</h3>' + board() : ''}${last()}${OTHERS}`); others();
   }
   async function go() {
@@ -120,7 +121,7 @@
     try { await load; D = await rpc('day_start', { p_game: G, p_name: myName(), p_token: token }); } catch (e) { page(`${top(NAME)}<h1 class="big">${NAME}</h1><p class="err">${esc(DICT ? e.message : 'The word list didn’t load. Check your connection.')}</p><div class="foot"><button class="btn" data-act="reload">Try again</button></div>`); return; }
     if (D.mine.done) { results(null); return; }
     let kept = null; if (ONCE) { try { kept = JSON.parse(get(SAVE)); } catch { /* start clean */ } if (!kept || kept.day !== D.day || kept.name !== myName().toLowerCase()) kept = null; }
-    const began = Date.now() - D.mine.age_ms; const P = puzzle(D.day); ({ pile, tray, use, racks })[G](P, (kept && kept.s) || null, began);
+    const began = Date.now() - D.mine.age_ms; const P = puzzle(D.day); if (window.GNWords) { window.GNWords.fix(DICT, D.day); if (P.all) window.GNWords.tray(P.all, P.letters, D.day); } ({ pile, tray, use, racks })[G](P, (kept && kept.s) || null, began);
   }
   const keep = (s) => put(SAVE, JSON.stringify({ day: D.day, name: myName().toLowerCase(), s }));
   // A score that couldn't be sent waits on this phone and goes in the next time any daily game opens.

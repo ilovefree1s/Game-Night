@@ -59,3 +59,6 @@ h3 { margin: 18px 2px 8px; font: 800 14px 'Outfit', sans-serif; letter-spacing: 
 .peek { margin: -3px 2px 8px; font: 600 15px 'Outfit', sans-serif; color: #ecd3ab; } .bd .tap { cursor: pointer; } .bd .tap::after { content: '▾'; margin-left: -2px; font: 800 17px 'Outfit', sans-serif; color: #8a4e0a; } .bd .tap[aria-expanded='true']::after { transform: rotate(180deg); }
 .bd li.ws { display: block; margin-top: -4px; padding: 11px 10px; background: rgba(24, 10, 3, 0.75); border: 1.5px solid #d99a3f; color: #fff3dc; } .ws p { text-align: center; font: 600 16px 'Outfit', sans-serif; } .ws > p + .chips { margin-top: 8px; } .ws .sums { background: none; border: 0; padding-bottom: 0; margin-top: 4px; }
 .cub .trs { left: 7px; right: auto; top: -3px; padding: 3px 7px 4px; border-radius: 7px; font-size: 12px; pointer-events: none; }
+/* the game's picture on top, small */
+.top:has(.tart) { height: 60px; } .tart { display: block; height: 58px; width: auto; aspect-ratio: 1100 / 371; border-radius: 8px; border: 1.5px solid #1b0b04; box-shadow: 0 0 0 1.5px #d99a3f, 0 3px 6px rgba(0, 0, 0, 0.6); box-sizing: border-box; } .top:has(.pz) .tart { height: 52px; margin-right: 42px; }
+@media (max-height: 660px) { .top:has(.tart) { height: 50px; } .tart, .top:has(.pz) .tart { height: 48px; } }

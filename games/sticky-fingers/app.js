@@ -187,7 +187,7 @@
   // ------------------------------------------------------------------ the words
   let WORDS = '';                                          // one long string, "\ncat\ncats\n…": quick to load and quick to look in
   async function loadWords(wait = 800) { try { const res = await fetch('words.txt'); if (!res.ok) throw new Error(); WORDS = '\n' + (await res.text()).trim() + '\n'; } catch { setTimeout(() => loadWords(Math.min(wait * 1.6, 6000)), wait); } }
-  const real = (w) => WORDS.includes('\n' + w.toLowerCase() + '\n');
+  const real = (w) => { const x = w.toLowerCase(); const more = window.GNWords; if (more && more.on()) { if (more.has(x)) return true; if (more.dropped(x)) return false; } return WORDS.includes('\n' + x + '\n'); };
   const less = (a, b) => { for (const c of b) { const k = a.indexOf(c); if (k < 0) return null; a = a.slice(0, k) + a.slice(k + 1); } return a; };
   const CHEAP = ['S', 'D', 'ED', 'ES', 'ING'];
   // Whose letters would this word use? The same rules as stick_grab on the server: somebody else's longest word first, then just the middle, then one of my own.
