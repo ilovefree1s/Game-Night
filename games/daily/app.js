@@ -184,12 +184,19 @@
         if (T.path().length) T.clear(); warn(); if (spot.size < 11) wait = Math.min(wait, 0.5); } });
     for (let i = 0; i < 18; i++) drop(true);
     const every = () => (spot.size < 10 ? 0.5 : 1) * Math.max(0.55, 3.4 * 0.984 ** (n - 18)); wait = every();
-    const hold = () => { if (over || paused) return; paused = true; T.clear(); const b = document.createElement('button'); b.className = 'pause'; b.innerHTML = `<b>Paused</b><span>${score} so far</span><i>Keep going</i><small>No peeking. Your blocks are still there.</small>`; b.addEventListener('pointerdown', (ev) => ev.stopPropagation()); b.addEventListener('click', () => { b.remove(); paused = false; prev = performance.now(); }); app.append(b); };
+    const detail = () => ({ w: [...new Set(words)].sort((a, b) => worth(b) - worth(a)).slice(0, 12), n: words.length });
+    const hold = () => { if (over || paused) return; paused = true; T.clear(); const b = document.createElement('div'); b.className = 'pause'; b.innerHTML = `<b>Paused</b><span>${score} so far</span><button type="button" class="kg">Keep going</button><button type="button" class="ro">Start over</button><small>${score ? `Start over and your ${score} still counts if it’s your best.` : 'No peeking. Your blocks are still there.'}</small>`; b.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+      b.querySelector('.kg').addEventListener('click', () => { b.remove(); paused = false; prev = performance.now(); });
+      b.querySelector('.ro').addEventListener('click', async (ev) => {      // two taps, so a slip doesn't end a good run. What you had goes in first
+        const r = ev.currentTarget; if (!r.dataset.sure) { r.dataset.sure = '1'; r.textContent = 'Tap again to start over'; return; } if (over) return; over = true; stop(); stop = () => {}; b.querySelectorAll('button').forEach((x) => { x.disabled = true; }); r.textContent = 'Starting over…';
+        if (score && !(D.mine && D.mine.score >= score)) { put(LATE, JSON.stringify({ p_game: G, p_day: D.day, p_name: myName(), p_token: token, p_score: score, p_secs: 0, p_detail: detail() })); await payUp(); } go();
+      });
+      app.append(b); };
     $('.top [data-act=mute]').insertAdjacentHTML('beforebegin', '<button class="x pz" data-act="pause" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/></svg></button>'); acts.pause = hold;
     const hid = () => { if (document.hidden) hold(); }; document.addEventListener('visibilitychange', hid);
     const tick = (t) => {
       const dt = Math.min(0.25, (t - prev) / 1000); prev = t; if (!paused && !over) { wait -= dt; if (wait <= 0) { drop(false); wait += every(); } }
-      if (over) { cancelAnimationFrame(raf); T.clear(); line('That’s it!', 'no'); sfx.bad(); const w = [...new Set(words)].sort((a, b) => worth(b) - worth(a)).slice(0, 12); setTimeout(() => finish(score, 0, { w, n: words.length }), 1300); return; } raf = requestAnimationFrame(tick); };
+      if (over) { cancelAnimationFrame(raf); T.clear(); line('That’s it!', 'no'); sfx.bad(); setTimeout(() => finish(score, 0, detail()), 1300); return; } raf = requestAnimationFrame(tick); };
     raf = requestAnimationFrame(tick); acts.clear = T.clear; acts.send = T.send; stop = () => { cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', hid); T.off(); }; if (DEV) window.PILE = { cols, spot, words, state: () => ({ n, score, over, every: every() }) };
   }
 
